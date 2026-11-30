@@ -28,7 +28,7 @@ public static class RegisterUserEndpoint
 
 - **Always accept and forward `CancellationToken`** to `mediator.Send`. ASP.NET injects it.
 - Wire each endpoint in the module's `MapEndpoints()`. Endpoints group under `api/v{version:apiVersion}/{module}`.
-- Use `TypedResults` / `.Produces<T>(...)` for accurate OpenAPI. Add `.WithIdempotency()` on POSTs that must be replay-safe.
+- Return `TypedResults` (`Ok(x)`, `NoContent()`), never `Results`: only the typed results put the response in the OpenAPI document. A file download adds `.Produces<Stream>(200, "<content type>")`. Add `.WithIdempotency()` on POSTs that must be replay-safe.
 
 ## CQRS
 
@@ -79,7 +79,7 @@ The API, the `.Contracts` projects and the integration events are contracts: the
 - Errors are always ProblemDetails (RFC 9457) with `traceId`; validation errors in `errors` keyed by the field name. Don't invent another error shape.
 - Lists are pages: `IPagedQuery` in, `PagedResponse<T>` out, `PageSize` capped by the validator.
 - Times are UTC, named `…Utc` (`CreatedAtUtc`), ISO 8601 on the wire. Ids are `Guid` (`Guid.CreateVersion7()`). Money is `decimal` next to its `Currency`.
-- Document every endpoint for OpenAPI: `.WithName`, `.WithSummary`, `.Produces<T>()` and the error codes it returns. The front ends' hand-written types follow it.
+- Document every endpoint for OpenAPI: `.WithName`, `.WithSummary`, `.Produces<T>()` and the error codes it returns. The starters generate their front ends' types from the document, so it must say what the API sends: a success other than 204 declares its body, a `[Flags]` enum written as a number (`NumericEnumConverter`) is an integer, and an id that is always set is not nullable. `OpenApiDocumentTests` (Integration.Tests) checks it.
 
 ## Adding a feature (checklist)
 

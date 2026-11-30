@@ -13,7 +13,7 @@ public static class SetProfileImageEndpoint
                 async (SetProfileImageCommand command, IMediator mediator, CancellationToken ct) =>
                 {
                     await mediator.Send(command, ct);
-                    return Results.NoContent();
+                    return TypedResults.NoContent();
                 })
             .WithName("SetProfileImage")
             .WithSummary("Set the authenticated user's avatar URL")

@@ -14,7 +14,7 @@ public static class IssueDocumentEndpoint
     {
         return endpoints.MapPost("/documents/{documentId:guid}/issue",
                 async (Guid documentId, DateOnly? issueDate, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(new IssueDocumentCommand(documentId, issueDate), ct)))
+                    TypedResults.Ok(await mediator.Send(new IssueDocumentCommand(documentId, issueDate), ct)))
             .WithName("IssueInvoiceDocument")
             .WithSummary("Issue a draft: give it its number and lock it")
             .RequirePermission(InvoiceDocumentsPermissions.Documents.Issue);

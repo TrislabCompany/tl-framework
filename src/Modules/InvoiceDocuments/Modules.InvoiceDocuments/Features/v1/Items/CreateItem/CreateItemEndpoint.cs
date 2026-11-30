@@ -15,7 +15,7 @@ public static class CreateItemEndpoint
     {
         return endpoints.MapPost("/items",
                 async (CreateItemCommand command, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(command, ct)))
+                    TypedResults.Ok(await mediator.Send(command, ct)))
             .WithName("CreateInvoiceItem")
             .WithSummary("Create an item")
             .RequirePermission(InvoiceDocumentsPermissions.Items.Create)

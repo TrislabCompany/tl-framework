@@ -14,7 +14,7 @@ public static class GetIssuerProfileEndpoint
     {
         return endpoints.MapGet("/settings/issuer",
                 async (IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(new GetIssuerProfileQuery(), ct)))
+                    TypedResults.Ok(await mediator.Send(new GetIssuerProfileQuery(), ct)))
             .WithName("GetInvoiceIssuerProfile")
             .WithSummary("Get the tenant's business details")
             .RequirePermission(InvoiceDocumentsPermissions.Settings.View);

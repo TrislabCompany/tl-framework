@@ -14,7 +14,7 @@ public static class DeleteDocumentDraftEndpoint
     {
         return endpoints.MapDelete("/documents/{documentId:guid}",
                 async (Guid documentId, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(new DeleteDocumentDraftCommand(documentId), ct)))
+                    TypedResults.Ok(await mediator.Send(new DeleteDocumentDraftCommand(documentId), ct)))
             .WithName("DeleteInvoiceDocumentDraft")
             .WithSummary("Delete a draft document")
             .RequirePermission(InvoiceDocumentsPermissions.Documents.Delete);

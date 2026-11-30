@@ -14,7 +14,7 @@ public static class GetDocumentByIdEndpoint
     {
         return endpoints.MapGet("/documents/{documentId:guid}",
                 async (Guid documentId, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(new GetDocumentByIdQuery(documentId), ct)))
+                    TypedResults.Ok(await mediator.Send(new GetDocumentByIdQuery(documentId), ct)))
             .WithName("GetInvoiceDocumentById")
             .WithSummary("Get a document with its lines")
             .RequirePermission(InvoiceDocumentsPermissions.Documents.View);

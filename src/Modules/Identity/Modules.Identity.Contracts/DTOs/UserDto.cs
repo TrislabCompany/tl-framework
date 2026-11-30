@@ -4,7 +4,7 @@ namespace Trislab.Modules.Identity.Contracts.DTOs;
 
 public class UserDto
 {
-    public string? Id { get; set; }
+    public required string Id { get; set; }
 
     public string? UserName { get; set; }
 

@@ -75,6 +75,38 @@ public sealed class UserManagementGuardTests
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task AssignUserRoles_Should_ReturnBadRequest_When_ARoleHasNoName()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        var registered = await TestUsers.InviteAndAcceptAsync(_factory, client, "usr", "Nameless", "Role");
+        var (adminRole, _) = await GetSystemRolesAsync(client);
+
+        // The assignment goes by name: a role sent with only its id is rejected, never looked up by a null name.
+        var response = await client.PostAsJsonAsync(
+            $"{TestConstants.IdentityBasePath}/users/{registered.UserId}/roles",
+            new
+            {
+                userId = registered.UserId,
+                userRoles = new[] { new { roleId = adminRole.Id, enabled = true } }
+            });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task AssignUserRoles_Should_ReturnBadRequest_When_ARoleIsNull()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        var registered = await TestUsers.InviteAndAcceptAsync(_factory, client, "usr", "Null", "Role");
+
+        var response = await client.PostAsJsonAsync(
+            $"{TestConstants.IdentityBasePath}/users/{registered.UserId}/roles",
+            new { userId = registered.UserId, userRoles = new object?[] { null } });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     private static async Task<UserDto> GetCurrentProfileAsync(HttpClient client)
     {
         var response = await client.GetAsync($"{TestConstants.IdentityBasePath}/profile");

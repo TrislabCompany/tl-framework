@@ -14,7 +14,7 @@ public static class UpdateIssuerProfileEndpoint
     {
         return endpoints.MapPut("/settings/issuer",
                 async (UpdateIssuerProfileCommand command, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(command, ct)))
+                    TypedResults.Ok(await mediator.Send(command, ct)))
             .WithName("UpdateInvoiceIssuerProfile")
             .WithSummary("Save the tenant's business details")
             .RequirePermission(InvoiceDocumentsPermissions.Settings.Update);

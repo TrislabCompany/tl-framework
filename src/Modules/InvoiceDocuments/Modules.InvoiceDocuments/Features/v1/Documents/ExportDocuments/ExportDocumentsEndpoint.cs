@@ -16,11 +16,11 @@ public static class ExportDocumentsEndpoint
                 async (DateOnly from, DateOnly to, IMediator mediator, CancellationToken ct) =>
                 {
                     var file = await mediator.Send(new ExportDocumentsQuery(from, to), ct).ConfigureAwait(false);
-                    return Results.File(file.Content, file.ContentType, file.FileName);
+                    return TypedResults.File(file.Content, file.ContentType, file.FileName);
                 })
             .WithName("ExportInvoiceDocuments")
             .WithSummary("Download the documents issued in a period for the accountant (a zip with a CSV and the PDFs)")
             .RequirePermission(InvoiceDocumentsPermissions.Documents.Export)
-            .Produces(StatusCodes.Status200OK, contentType: "application/zip");
+            .Produces<Stream>(StatusCodes.Status200OK, "application/zip");
     }
 }

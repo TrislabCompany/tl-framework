@@ -14,7 +14,7 @@ public static class MarkDocumentPaidEndpoint
     {
         return endpoints.MapPost("/documents/{documentId:guid}/mark-paid",
                 async (Guid documentId, DateTime? paidOnUtc, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(new MarkDocumentPaidCommand(documentId, paidOnUtc), ct)))
+                    TypedResults.Ok(await mediator.Send(new MarkDocumentPaidCommand(documentId, paidOnUtc), ct)))
             .WithName("MarkInvoiceDocumentPaid")
             .WithSummary("Mark an issued invoice paid, by hand")
             .RequirePermission(InvoiceDocumentsPermissions.Documents.MarkPaid);
