@@ -101,7 +101,6 @@ public sealed class CatalogParityTests
 
         foreach (var marker in markers)
         {
-            
             var neutral = OwnEntries(marker, SupportedCultures.Default);
             if (neutral is null || neutral.Count == 0)
             {
@@ -159,7 +158,7 @@ public sealed class CatalogParityTests
 
         foreach (var marker in DiscoverCatalogMarkers())
         {
-                        var neutral = OwnEntries(marker, SupportedCultures.Default);
+            var neutral = OwnEntries(marker, SupportedCultures.Default);
             if (neutral is null) continue;
 
             foreach (var tag in SupportedCultures.Tags)
@@ -183,6 +182,7 @@ public sealed class CatalogParityTests
             "Every text ships in every supported language. Add the missing keys to the " +
             "Localization/<tag>/<Marker>.json beside the en-US one. Violations:\n  " + string.Join("\n  ", violations));
     }
+
     /// <summary>
     /// The most keys one catalog file may hold. A catalog is read whole on its first use and kept in
     /// memory, and a front end loads a namespace whole; a file past this is split by feature into
