@@ -266,6 +266,8 @@ public sealed class TenantHeaderOverrideTests : IAsyncLifetime
         var response = await client.PostAsync("/api/v1/sse/token", content: null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        body.RootElement.GetProperty("token").GetGuid().ShouldNotBe(Guid.Empty);
     }
 
     [Fact]

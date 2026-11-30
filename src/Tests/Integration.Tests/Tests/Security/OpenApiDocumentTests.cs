@@ -25,8 +25,6 @@ public sealed class OpenApiDocumentTests
         ["POST /api/v1/test/items"] = "The test module's endpoint (TestHost/Module).",
         ["POST /api/v1/test/limits/{meterKey}/consume"] = "The test module's endpoint (TestHost/Module).",
         ["POST /api/v1/test/notifications"] = "The test module's endpoint (TestHost/Module).",
-        ["POST /api/v1/sse/token"] = "Mapped by BuildingBlocks/Web (Sse), which changes only with its own approval (.claude/rules/buildingblocks-protection.md).",
-        ["GET /api/v1/realtime/presence"] = "Mapped by BuildingBlocks/Web (Realtime), which changes only with its own approval (.claude/rules/buildingblocks-protection.md).",
     };
 
     private readonly TrislabWebApplicationFactory _factory;

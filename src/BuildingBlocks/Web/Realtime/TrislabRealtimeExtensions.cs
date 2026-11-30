@@ -54,7 +54,7 @@ public static class TrislabRealtimeExtensions
                     var ids = (userIds ?? string.Empty)
                         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     var map = presence.GetStatus(ids);
-                    return Results.Ok(map.Select(kv => new { userId = kv.Key, online = kv.Value }));
+                    return TypedResults.Ok(map.Select(kv => new UserPresence(kv.Key, kv.Value)).ToList());
                 })
             .RequireAuthorization()
             .WithName("GetPresence")
