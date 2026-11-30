@@ -1,16 +1,14 @@
 using Trislab.Framework.Core.Localization;
 using Shouldly;
-using System.Collections;
 using System.Globalization;
 using System.Reflection;
-using System.Resources;
 using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Architecture.Tests;
 
 /// <summary>
-/// Generic key-parity guard across EVERY resx catalog, discovered by reflection.
+/// Generic key-parity guard across EVERY JSON catalog, discovered by reflection.
 ///
 /// Each module already has a hand-written parity test, but those only cover the modules
 /// someone remembered to write one for — Notifications shipped a catalog with no parity
@@ -27,9 +25,8 @@ namespace Architecture.Tests;
 public sealed class CatalogParityTests
 {
     /// <summary>
-    /// A catalog marker is a type with an embedded `.resources` manifest matching its own
-    /// full name — which is exactly the co-located `ResourcesPath = ""` convention the
-    /// framework relies on. Anything else named `*Resources` is skipped.
+    /// A catalog marker is a `*Resources` type whose assembly embeds an en-US catalog file for it,
+    /// `i18n/en-US/{Marker}.json` (TranslationCatalog). Anything else named `*Resources` is skipped.
     /// </summary>
     internal static List<Type> DiscoverCatalogMarkers()
     {
@@ -41,12 +38,11 @@ public sealed class CatalogParityTests
         var markers = new List<Type>();
         foreach (var assembly in assemblies)
         {
-            var manifests = assembly.GetManifestResourceNames();
             foreach (var type in SafeGetTypes(assembly))
             {
                 if (!type.IsClass || type.FullName is null) continue;
                 if (!type.Name.EndsWith("Resources", StringComparison.Ordinal)) continue;
-                if (manifests.Contains($"{type.FullName}.resources", StringComparer.Ordinal))
+                if (TranslationCatalog.Exists(type))
                 {
                     markers.Add(type);
                 }
@@ -63,26 +59,10 @@ public sealed class CatalogParityTests
     }
 
     /// <summary>
-    /// Keys declared by this culture's OWN catalog. `tryParents: false` is the whole point:
-    /// with parent fallback on, every neutral key would appear in sl-SI too, and its English
-    /// value would be compared against itself in the placeholder check.
+    /// Keys declared by this culture's OWN file, with no fallback, or null when there is no file.
     /// </summary>
-    internal static Dictionary<string, string>? OwnEntries(ResourceManager manager, CultureInfo culture)
-    {
-        var set = manager.GetResourceSet(culture, createIfNotExists: true, tryParents: false);
-        if (set is null) return null;
-
-        var entries = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (DictionaryEntry entry in set)
-        {
-            if (entry.Key is string key)
-            {
-                entries[key] = entry.Value as string ?? string.Empty;
-            }
-        }
-
-        return entries;
-    }
+    internal static Dictionary<string, string>? OwnEntries(Type marker, string culture) =>
+        TranslationCatalog.Load(marker, culture)?.ToDictionary(StringComparer.Ordinal);
 
     /// <summary>
     /// The `{0}`-style argument indexes a message consumes. Escaped braces (`{{`, `}}`) are
@@ -121,9 +101,7 @@ public sealed class CatalogParityTests
 
         foreach (var marker in markers)
         {
-            var manager = new ResourceManager(marker);
-
-            var neutral = OwnEntries(manager, CultureInfo.InvariantCulture);
+            var neutral = OwnEntries(marker, SupportedCultures.Default);
             if (neutral is null || neutral.Count == 0)
             {
                 violations.Add($"{marker.FullName}: neutral catalog is missing or empty");
@@ -132,12 +110,11 @@ public sealed class CatalogParityTests
 
             foreach (var tag in SupportedCultures.Tags)
             {
-                // The neutral catalog IS the default culture's catalog; there is no
-                // `*.en-US.resx` and there should not be one.
+                // The en-US file is the neutral catalog every other language is checked against.
                 if (tag == SupportedCultures.Default) continue;
 
                 // A catalog nobody has translated yet is the same case as a missing key, one level up.
-                var translated = OwnEntries(manager, new CultureInfo(tag));
+                var translated = OwnEntries(marker, tag);
                 if (translated is null) continue;
 
                 var extra = translated.Keys.Except(neutral.Keys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToList();
@@ -169,7 +146,7 @@ public sealed class CatalogParityTests
         }
 
         violations.ShouldBeEmpty(
-            "A translated resx catalog must not declare a key the neutral catalog lacks, " +
+            "A translated catalog must not declare a key the neutral catalog lacks, " +
             "nor change a message's placeholders. " +
             "Violations:\n  " + string.Join("\n  ", violations));
     }
@@ -181,15 +158,14 @@ public sealed class CatalogParityTests
 
         foreach (var marker in DiscoverCatalogMarkers())
         {
-            var manager = new ResourceManager(marker);
-            var neutral = OwnEntries(manager, CultureInfo.InvariantCulture);
+            var neutral = OwnEntries(marker, SupportedCultures.Default);
             if (neutral is null) continue;
 
             foreach (var tag in SupportedCultures.Tags)
             {
                 if (tag == SupportedCultures.Default) continue;
 
-                var translated = OwnEntries(manager, new CultureInfo(tag));
+                var translated = OwnEntries(marker, tag);
                 var missing = neutral.Keys
                     .Where(key => translated is null || !translated.ContainsKey(key))
                     .OrderBy(key => key, StringComparer.Ordinal)
@@ -204,6 +180,48 @@ public sealed class CatalogParityTests
 
         violations.ShouldBeEmpty(
             "Every text ships in every supported language. Add the missing keys to the " +
-            "*.<tag>.resx beside the neutral catalog. Violations:\n  " + string.Join("\n  ", violations));
+            "Localization/<tag>/<Marker>.json beside the en-US one. Violations:\n  " + string.Join("\n  ", violations));
+    }
+
+    /// <summary>
+    /// The most keys one catalog file may hold. A catalog is read whole on its first use and kept in
+    /// memory, and a front end loads a namespace whole; a file past this is split by feature into
+    /// its own catalog, so no request pays for texts it doesn't show.
+    /// </summary>
+    internal const int MaxKeysPerFile = 300;
+
+    [Fact]
+    public void Every_Catalog_File_Stays_Within_The_Size_Limit()
+    {
+        var violations = new List<string>();
+        foreach (var marker in DiscoverCatalogMarkers())
+        {
+            foreach (var culture in TranslationCatalog.CulturesOf(marker))
+            {
+                var count = OwnEntries(marker, culture)?.Count ?? 0;
+                if (count > MaxKeysPerFile)
+                {
+                    violations.Add($"{culture}/{marker.Name}.json: {count} keys");
+                }
+            }
+        }
+
+        violations.ShouldBeEmpty(
+            $"A catalog file holds at most {MaxKeysPerFile} keys; split it by feature into its own catalog. " +
+            "Violations:\n  " + string.Join("\n  ", violations));
+    }
+
+    [Fact]
+    public void Every_Catalog_File_Is_In_A_Language_The_Framework_Ships()
+    {
+        var violations = DiscoverCatalogMarkers()
+            .SelectMany(marker => TranslationCatalog.CulturesOf(marker)
+                .Where(culture => !SupportedCultures.Tags.Contains(culture))
+                .Select(culture => $"{culture}/{marker.Name}.json"))
+            .ToList();
+
+        violations.ShouldBeEmpty(
+            "A catalog file sits in a folder that is not a supported language (a typo such as 'sl-si' would never load). " +
+            "Violations:\n  " + string.Join("\n  ", violations));
     }
 }

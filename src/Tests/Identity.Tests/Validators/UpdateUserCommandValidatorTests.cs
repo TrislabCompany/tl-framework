@@ -1,3 +1,4 @@
+using Trislab.Framework.Core.Localization;
 using System.Globalization;
 using System.Linq;
 using Trislab.Modules.Identity.Contracts.v1.Users.UpdateUser;
@@ -10,7 +11,7 @@ namespace Identity.Tests.Validators;
 
 public sealed class UpdateUserCommandValidatorTests
 {
-    private readonly UpdateUserCommandValidator _sut = new(SharedResourcesLocalizerFactory.Create());
+    private readonly UpdateUserCommandValidator _sut = new(SharedResourcesLocalizerFactory.Create(), ProductLanguages.FrameworkDefault);
 
     private static TResult WithCulture<TResult>(string culture, Func<TResult> action)
     {

@@ -1,0 +1,17 @@
+{
+  "InvoiceDocuments.CustomerNotFound": "Customer {0} not found.",
+  "InvoiceDocuments.ItemNotFound": "Item {0} not found.",
+  "InvoiceDocuments.DocumentNotFound": "Document {0} not found.",
+  "InvoiceDocuments.IssuerProfileRequired": "Save your business details before creating a document.",
+  "InvoiceDocuments.RulePackMissing": "No country rule pack is installed for country {0}.",
+  "InvoiceDocuments.DocumentNotDraft": "Only a draft can be changed or deleted.",
+  "InvoiceDocuments.LineIncomplete": "Line {0} needs a description, a unit price and a tax code, or an item that has them.",
+  "InvoiceDocuments.RuleViolations": "The document does not meet the rules of the country: {0}",
+  "InvoiceDocuments.CreditNoteReferenceInvalid": "A credit note must refer to an issued or paid invoice.",
+  "InvoiceDocuments.CreditExceedsInvoice": "The credit notes would exceed the total of the invoice.",
+  "InvoiceDocuments.ConversionNotAllowed": "A {0} cannot be converted into a {1}.",
+  "InvoiceDocuments.NotPayable": "Only an issued invoice or advance invoice can be marked paid.",
+  "InvoiceDocuments.NotIssued": "Only an issued document has a PDF, can be sent or converted.",
+  "InvoiceDocuments.NumberingConflict": "The document number could not be reserved, try again.",
+  "InvoiceDocuments.CustomerEmailMissing": "The customer has no e-mail address and none was given."
+}

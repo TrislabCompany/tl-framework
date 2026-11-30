@@ -1,3 +1,4 @@
+using Trislab.Framework.Web.Localization;
 using System;
 using System.Globalization;
 using Trislab.Modules.SubscriptionsUsage.Contracts;
@@ -8,8 +9,8 @@ using Microsoft.Extensions.Localization;
 
 namespace SubscriptionsUsage.Tests.Localization;
 
-// Proves the BillingResources catalog is embedded under the correct manifest name (ResourcesPath="" =>
-// co-located marker + resx). A wrong manifest name flips ResourceNotFound and leaks raw keys; a
+// Proves the BillingResources catalog is embedded under the name the localizer reads
+// (i18n/{culture}/{Marker}.json). A wrong manifest name flips ResourceNotFound and leaks raw keys; a
 // sl-SI key the neutral catalog lacks is an orphan of a rename or delete. Both are caught here.
 // A missing sl-SI entry is allowed: it falls back to English.
 public sealed class BillingResourcesTests
@@ -18,7 +19,7 @@ public sealed class BillingResourcesTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         return services.BuildServiceProvider()
             .GetRequiredService<IStringLocalizerFactory>()
             .Create(typeof(BillingResources));
@@ -46,8 +47,8 @@ public sealed class BillingResourcesTests
     [Fact]
     public void Every_slSI_key_exists_in_the_neutral_catalog()
     {
-        var neutral = KeysFor(string.Empty);   // BillingResources.resx (English / fallback)
-        var sl = KeysFor("sl-SI");                 // BillingResources.sl-SI.resx
+        var neutral = KeysFor(string.Empty);   // en-US/BillingResources.json (English / fallback)
+        var sl = KeysFor("sl-SI");                 // sl-SI/BillingResources.json
 
         neutral.ShouldNotBeEmpty();
         sl.Except(neutral, StringComparer.Ordinal)
@@ -65,13 +66,13 @@ public sealed class BillingResourcesTests
             CultureInfo.CurrentUICulture = new CultureInfo("en-US");
             var en = localizer["Billing.OnlyRootOperatorMayGenerateInvoices"];
             en.ResourceNotFound.ShouldBeFalse(
-                "resx did not resolve 'Billing.OnlyRootOperatorMayGenerateInvoices' for en-US — check ResourcesPath/resx manifest name.");
+                "catalog did not resolve 'Billing.OnlyRootOperatorMayGenerateInvoices' for en-US — check the catalog's Localization/<culture>/<Marker>.json is embedded.");
             en.Value.ShouldBe("Only the root operator may generate invoices across tenants.");
 
             CultureInfo.CurrentUICulture = new CultureInfo("sl-SI");
             var sl = localizer["Billing.OnlyRootOperatorMayGenerateInvoices"];
             sl.ResourceNotFound.ShouldBeFalse(
-                "resx did not resolve 'Billing.OnlyRootOperatorMayGenerateInvoices' for sl-SI — check the .sl-SI catalog manifest name.");
+                "catalog did not resolve 'Billing.OnlyRootOperatorMayGenerateInvoices' for sl-SI — check the .sl-SI catalog manifest name.");
             sl.Value.ShouldBe("Račune za vse najemnike lahko ustvari samo korenski operater.");
 
             sl.Value.ShouldNotBe(en.Value);

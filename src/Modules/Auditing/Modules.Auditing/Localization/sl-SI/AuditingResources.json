@@ -1,0 +1,8 @@
+{
+  "Error.Auditing.CrossTenantAccessForbidden": "Dostop do revizijske sledi več najemnikov zahteva Permissions.AuditTrails.ViewCrossTenant.",
+  "Error.Auditing.CrossTenantSummaryForbidden": "Povzetek revizijske sledi več najemnikov zahteva Permissions.AuditTrails.ViewCrossTenant.",
+  "Validation.DateRangeOrder": "FromUtc mora biti manjši ali enak ToUtc.",
+  "Validation.WindowExceeded": "Okno poizvedbe po reviziji ne sme presegati {0} dni.",
+  "Validation.SummaryWindowExceeded": "Okno povzetka revizije ne sme presegati {0} dni.",
+  "Auditing.AuditRecordNotFound": "Revizijski zapis {0} ni najden."
+}

@@ -1,0 +1,19 @@
+{
+  "Billing.InvoiceNotFound": "Račun {0} ni najden.",
+  "Billing.PlanNotFound": "Paket {0} ni najden.",
+  "Billing.PlanNotFoundForTenant": "Paket {0} ni najden za najemnika {1}.",
+  "Billing.ActivePlanNotFound": "Aktivni paket s ključem »{0}« ni najden.",
+  "Billing.TopupRequestNotFound": "Zahtevek za polnitev {0} ni najden.",
+  "Billing.TopupRequestNotFoundOrNotPending": "Zahtevek za polnitev {0} ni najden ali ni v čakanju.",
+  "Billing.OnlyRootOperatorMayGenerateInvoices": "Račune za vse najemnike lahko ustvari samo korenski operater.",
+  "Billing.CannotRejectTopupForOtherTenant": "Zahtevke za polnitev lahko zavrnete samo za svojega najemnika.",
+  "Billing.CannotApproveTopupForOtherTenant": "Zahtevke za polnitev lahko odobrite samo za svojega najemnika.",
+  "Billing.TopupRequestCannotBeRejected": "Zahtevka za polnitev {0} ni mogoče zavrniti, ker je v stanju {1} (zavrnete lahko samo zahtevke v čakanju).",
+  "Billing.WalletCurrencyMismatch": "Polnitve v valuti {0} ni mogoče odobriti denarnici v valuti {1}.",
+  "TopupRequestStatus.Pending": "V čakanju",
+  "TopupRequestStatus.Invoiced": "Zaračunano",
+  "TopupRequestStatus.Completed": "Dokončano",
+  "TopupRequestStatus.Rejected": "Zavrnjeno",
+  "TopupRequestStatus.Cancelled": "Preklicano",
+  "Billing.LimitReached": "Paket dovoljuje {1} za {0}, porabljenih je {2}. Nadgradite paket ali najprej odstranite nekaj."
+}

@@ -66,6 +66,8 @@
     "Modules.Multitenancy": ["Multitenancy", "Tenancy", "Authentication", "Impersonation", "Security", "Health"],
     "Modules.Notifications.Contracts": ["Notifications", "Realtime", "Security", "Health"],
     "Modules.Notifications": ["Notifications", "Realtime", "Security", "Health"],
+    "Modules.Translations.Contracts": ["Translations", "Security", "Health"],
+    "Modules.Translations": ["Translations", "Security", "Health"],
     "Modules.SubscriptionsUsage.Contracts": ["Billing", "Security", "Health"],
     "Modules.SubscriptionsUsage": ["Billing", "Security", "Health"],
     "Modules.Webhooks.Contracts": ["Webhooks", "Security", "Health"],

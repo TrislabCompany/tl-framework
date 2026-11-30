@@ -84,7 +84,7 @@ public sealed class Get{Entity}QueryHandler({X}DbContext dbContext)
         var entity = await dbContext.{Entities}.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == query.Id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException($"{Entity} {query.Id} not found")
-                .Localized<{X}Resources>("{X}.{Entity}NotFound", query.Id);   // key in {X}Resources.resx
+                .Localized<{X}Resources>("{X}.{Entity}NotFound", query.Id);   // key in en-US/ and sl-SI/{X}Resources.json
         return entity.ToDto();
     }
 }

@@ -37,7 +37,7 @@ public class GlobalExceptionHandler(
     };
 
     // Resolves the localized Detail for an exception carrying a MessageKey, under the request culture.
-    // The [key, args] indexer runs string.Format; a stray '{' in the resx would throw FormatException
+    // The [key, args] indexer runs string.Format; a stray '{' in the catalog would throw FormatException
     // from inside the handler, so fall back to the (English) message on a format error or a missing key.
     // A null key keeps the literal message. Shared by the CustomException, Unauthorized and NotFound
     // branches so a localized BCL subclass (ILocalizableMessage) translates the same way.
@@ -104,7 +104,7 @@ public class GlobalExceptionHandler(
     // an assignment that belongs to that frame's ExecutionContext and is already gone by the time an
     // exception unwinds up to this handler. Every localizer below would therefore resolve under the
     // culture of the host process (the invariant one in a container with no LANG), and answer from the
-    // neutral resx no matter what the client asked for. The negotiated culture survives on the request
+    // en-US catalog no matter what the client asked for. The negotiated culture survives on the request
     // itself, so take it from there and restore the ambient one afterwards.
     //
     // CurrentUICulture only: AddTrislabLocalization pins CurrentCulture to invariant on purpose, so that

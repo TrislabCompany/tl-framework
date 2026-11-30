@@ -69,6 +69,13 @@
 		<PackageTags>trislab;tl-framework</PackageTags>
 	</PropertyGroup>
 
+	<!-- Translation catalogs: Localization/{culture}/{Marker}.json, embedded as i18n/{culture}/{Marker}.json and read by
+	     TranslationCatalog (Core). The culture is a folder, not a file suffix, so MSBuild never moves a file into a satellite
+	     assembly; WithCulture=false says so explicitly. -->
+	<ItemGroup>
+		<EmbeddedResource Include="Localization\**\*.json" LogicalName="i18n/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+	</ItemGroup>
+
 	<ItemGroup Condition="'$(IsPackable)' == 'true'">
 		<None Include="$(MSBuildThisFileDirectory)..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
 		<None Include="$(MSBuildThisFileDirectory)..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" Visible="false" />

@@ -7,9 +7,9 @@ using Microsoft.Extensions.Localization;
 
 namespace Framework.Tests.Localization;
 
-// Proves the whole resx wiring: SharedResources marker + co-located resx + ResourcesPath="" in
+// Proves the whole catalog wiring: SharedResources marker + its JSON catalog files + the JSON localizer in
 // AddTrislabLocalization resolve to the embedded catalog under the current UI culture. If the manifest
-// name or ResourcesPath is wrong, ResourceNotFound flips true and IStringLocalizer leaks the raw key.
+// name or folder is wrong, ResourceNotFound flips true and IStringLocalizer leaks the raw key.
 public sealed class SharedResourcesLocalizationTests
 {
     private static IStringLocalizer<SharedResources> BuildLocalizer()
@@ -21,7 +21,7 @@ public sealed class SharedResourcesLocalizationTests
         return services.BuildServiceProvider().GetRequiredService<IStringLocalizer<SharedResources>>();
     }
 
-    // Catalogs are named for specific cultures (SharedResources.sl-SI.resx), matching the front-end.
+    // Catalogs are named for specific cultures (sl-SI/SharedResources.json), matching the front-end.
     // The consequence is deliberate and pinned here: only sl-SI is served Slovenian. A bare `sl` or
     // an unsupported variant like pt-PT walks its parent chain, finds no catalog of its own and lands
     // on the neutral (English) one, rather than being silently handed Slovenian strings.
@@ -40,7 +40,7 @@ public sealed class SharedResourcesLocalizationTests
             var localized = localizer["Error.NotFound"];
 
             localized.ResourceNotFound.ShouldBeFalse(
-                $"resx for '{culture}' did not resolve 'Error.NotFound' — check ResourcesPath/resx manifest name.");
+                $"catalog for '{culture}' did not resolve 'Error.NotFound' — check the catalog's Localization/<culture>/<Marker>.json is embedded.");
             localized.Value.ShouldBe(expected);
         }
         finally
@@ -49,7 +49,7 @@ public sealed class SharedResourcesLocalizationTests
         }
     }
 
-    // A sl-SI translation is optional for contributors, which only holds if a key the .sl-SI resx
+    // A sl-SI translation is optional for contributors, which only holds if a key the .sl-SI catalog
     // lacks still resolves (to English) under the production wiring instead of leaking the raw key.
     [Fact]
     public void Key_missing_from_the_slSI_catalog_falls_back_to_English()

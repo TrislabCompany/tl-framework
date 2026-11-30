@@ -1,0 +1,6 @@
+{
+  "Webhooks.SubscriptionNotFound": "Naročnina na webhook {0} ni najdena.",
+  "Validation.WebhookUrlInvalid": "Potreben je veljaven absolutni URL.",
+  "Validation.WebhookUrlBlockedTarget": "URL ne sme ciljati na zasebni naslov, naslov povratne zanke, lokalni naslov povezave ali naslov metapodatkov.",
+  "Validation.WebhookEventsRequired": "Potrebna je vsaj ena vrsta dogodka."
+}

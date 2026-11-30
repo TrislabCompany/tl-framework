@@ -1,3 +1,4 @@
+using Trislab.Framework.Web.Localization;
 using System.Globalization;
 using System.Security.Claims;
 using System.Text;
@@ -268,7 +269,7 @@ public sealed class IdempotencyEndpointFilterReplayTests
             .Returns(ci => { capturedKey = ci.ArgAt<RedisKey>(0); return Task.FromResult(true); });
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         services.AddDistributedMemoryCache();
         services.AddSingleton<IOptions<IdempotencyOptions>>(Options.Create(new IdempotencyOptions()));
         services.AddSingleton<IOptions<CachingOptions>>(Options.Create(new CachingOptions { KeyPrefix = "MyApp:prod" }));
@@ -1303,7 +1304,7 @@ public sealed class IdempotencyEndpointFilterReplayTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         services.AddDistributedMemoryCache();
         services.AddSingleton<IOptions<IdempotencyOptions>>(Options.Create(options));
         if (multiplexer is not null)
@@ -1330,7 +1331,7 @@ public sealed class IdempotencyEndpointFilterReplayTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         services.AddSingleton(cache);
         services.AddSingleton<IOptions<IdempotencyOptions>>(Options.Create(new IdempotencyOptions()));
         if (tenantAccessor is not null)

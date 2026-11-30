@@ -43,6 +43,8 @@
 		<ProjectReference Include="..\..\Modules\InvoiceDocuments\Modules.InvoiceDocuments.Contracts\Modules.InvoiceDocuments.Contracts.csproj" />
 		<ProjectReference Include="..\..\Modules\Files\Modules.Files\Modules.Files.csproj" />
 		<ProjectReference Include="..\..\Modules\Files\Modules.Files.Contracts\Modules.Files.Contracts.csproj" />
+		<ProjectReference Include="..\..\Modules\Translations\Modules.Translations\Modules.Translations.csproj" />
+		<ProjectReference Include="..\..\Modules\Translations\Modules.Translations.Contracts\Modules.Translations.Contracts.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

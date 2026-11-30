@@ -1,0 +1,17 @@
+{
+  "InvoiceDocuments.CustomerNotFound": "Stranka {0} ni najdena.",
+  "InvoiceDocuments.ItemNotFound": "Postavka {0} ni najdena.",
+  "InvoiceDocuments.DocumentNotFound": "Dokument {0} ni najden.",
+  "InvoiceDocuments.IssuerProfileRequired": "Pred ustvarjanjem dokumenta shranite podatke o svojem podjetju.",
+  "InvoiceDocuments.RulePackMissing": "Za državo {0} ni nameščen noben paket pravil.",
+  "InvoiceDocuments.DocumentNotDraft": "Spremeniti ali izbrisati je mogoče samo osnutek.",
+  "InvoiceDocuments.LineIncomplete": "Vrstica {0} potrebuje opis, ceno in davčno kodo ali postavko, ki jih ima.",
+  "InvoiceDocuments.RuleViolations": "Dokument ne izpolnjuje pravil države: {0}",
+  "InvoiceDocuments.CreditNoteReferenceInvalid": "Dobropis se mora nanašati na izdan ali plačan račun.",
+  "InvoiceDocuments.CreditExceedsInvoice": "Dobropisi bi presegli znesek računa.",
+  "InvoiceDocuments.ConversionNotAllowed": "Dokumenta vrste {0} ni mogoče pretvoriti v {1}.",
+  "InvoiceDocuments.NotPayable": "Kot plačan je mogoče označiti le izdan račun ali predračun za avans.",
+  "InvoiceDocuments.NotIssued": "PDF ima, se pošlje ali pretvori le izdan dokument.",
+  "InvoiceDocuments.NumberingConflict": "Številke dokumenta ni bilo mogoče rezervirati, poskusite znova.",
+  "InvoiceDocuments.CustomerEmailMissing": "Stranka nima e-poštnega naslova in noben ni bil podan."
+}

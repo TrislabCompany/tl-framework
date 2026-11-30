@@ -1,11 +1,12 @@
+using Trislab.Framework.Web.Localization;
 using Trislab.Framework.Core.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 
 namespace Framework.Tests.Localization;
 
-// Builds a REAL IStringLocalizer<SharedResources> bound to the embedded resx catalog
-// (ResourcesPath="" — co-located marker + resx). Shared by the handler and validator tests
+// Builds a REAL IStringLocalizer<SharedResources> bound to the embedded JSON catalog
+// . Shared by the handler and validator tests
 // so they exercise the actual catalog resolution rather than a stub.
 internal static class SharedResourcesLocalizerFactory
 {
@@ -13,7 +14,7 @@ internal static class SharedResourcesLocalizerFactory
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         return services.BuildServiceProvider();
     }
 

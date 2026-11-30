@@ -46,6 +46,8 @@
     <ProjectReference Include="..\..\Modules\SubscriptionsUsage\Modules.SubscriptionsUsage.Contracts\Modules.SubscriptionsUsage.Contracts.csproj" />
     <ProjectReference Include="..\..\Modules\Webhooks\Modules.Webhooks\Modules.Webhooks.csproj" />
     <ProjectReference Include="..\..\Modules\Webhooks\Modules.Webhooks.Contracts\Modules.Webhooks.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\Translations\Modules.Translations\Modules.Translations.csproj" />
+    <ProjectReference Include="..\..\Modules\Translations\Modules.Translations.Contracts\Modules.Translations.Contracts.csproj" />
     <!-- The test host, the one host the framework has: HostArchitectureTests applies to it. -->
     <ProjectReference Include="..\TestHost\TestHost.csproj" />
   </ItemGroup>
