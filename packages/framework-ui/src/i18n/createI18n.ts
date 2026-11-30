@@ -70,7 +70,10 @@ export interface FrameworkI18n<Lazy extends string> {
    * rejects when a catalog fails to load, and then the language doesn't change.
    */
   changeLanguage: (language: string) => Promise<boolean>;
-  /** Loads route namespaces in en-US and in the language on screen, in parallel with the route's chunk. */
+  /**
+   * Loads route namespaces in en-US and in the language on screen, in parallel with the route's chunk.
+   * Rejects only when en-US fails: a translation that fails to load shows the route in English.
+   */
   loadNamespaces: (namespaces: readonly Lazy[]) => Promise<void>;
   namespaces: string[];
 }
@@ -178,8 +181,18 @@ export function createFrameworkI18n<Lazy extends string = never>(
 
   function loadNamespaces(requested: readonly Lazy[]): Promise<void> {
     for (const namespace of requested) inUse.add(namespace);
-    const loads = [loadIn(instance.language ?? DEFAULT_LANGUAGE, requested)];
-    if (switchingTo) loads.push(loadIn(switchingTo, requested));
+    // en-US is the terminal fallback: without it the route has no text, so its failure is the route's.
+    const loads = [loadIn(DEFAULT_LANGUAGE, requested)];
+    // The language on screen is the resolved one. `language` is the detected or requested one, which a
+    // failed start leaves on sl-SI while the screen shows English.
+    const translated = new Set([instance.resolvedLanguage, switchingTo]);
+    translated.delete(DEFAULT_LANGUAGE);
+    translated.delete(undefined);
+    for (const language of translated) {
+      // A translation that fails to load leaves the route's texts in English through the fallback
+      // chain, never the route broken; the next route or switch tries it again.
+      loads.push(loadIn(language as string, requested).catch(() => undefined));
+    }
     return Promise.all(loads).then(() => undefined);
   }
 

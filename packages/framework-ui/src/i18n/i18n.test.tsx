@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkCatalogs } from "./checkCatalogs";
 import { createFrameworkI18n, namespacesFromGlob } from "./createI18n";
 import { formatDate, formatMoney, formatNumber } from "./format";
@@ -42,6 +42,9 @@ describe("createFrameworkI18n", () => {
   // The detector reads the browser's language; pin it so the machine running the tests doesn't decide.
   beforeEach(() => {
     vi.stubGlobal("navigator", { language: "en-US", languages: ["en-US"] });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   const slovenian = {
@@ -115,6 +118,62 @@ describe("createFrameworkI18n", () => {
     await app.init("en-US");
     await expect(app.changeLanguage("sl-SI")).rejects.toThrow("offline");
     expect(app.i18n.language).toBe("en-US");
+  });
+
+  it("opens a route in English when the language's catalogs failed to load at start", async () => {
+    vi.stubGlobal("navigator", { language: "sl-SI", languages: ["sl-SI"] });
+    const failing = vi.fn(() => Promise.reject(new Error("offline")));
+    const app = createFrameworkI18n<"billing">({
+      storageKey: "test.failing-start",
+      eager: { common: { hello: "Hello" } },
+      lazy: { billing: async () => ({ default: { invoice: "Invoice" } }) },
+      languages: { "sl-SI": { common: failing, billing: failing } },
+    });
+    await app.init("en-US");
+    expect(app.i18n.resolvedLanguage).toBe("en-US");
+
+    // The screen is English, so the route loads nothing in sl-SI and opens in English.
+    await expect(app.loadNamespaces(["billing"])).resolves.toBeUndefined();
+    expect(failing).toHaveBeenCalledTimes(1);
+    expect(app.i18n.t("billing:invoice")).toBe("Invoice");
+  });
+
+  it("opens a route in English when its translation fails to load, and tries it again next time", async () => {
+    const billing = vi
+      .fn<() => Promise<{ default: Record<string, string> }>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ default: { invoice: "Račun" } });
+    const app = createFrameworkI18n<"billing">({
+      storageKey: "test.failing-route",
+      eager: { common: { hello: "Hello" } },
+      lazy: { billing: async () => ({ default: { invoice: "Invoice" } }) },
+      languages: {
+        "sl-SI": {
+          common: async () => ({ default: { hello: "Pozdravljeni" } }),
+          billing,
+        },
+      },
+    });
+    await app.init("en-US");
+    expect(await app.changeLanguage("sl-SI")).toBe(true);
+
+    await expect(app.loadNamespaces(["billing"])).resolves.toBeUndefined();
+    expect(app.i18n.t("billing:invoice")).toBe("Invoice");
+    expect(app.i18n.t("hello")).toBe("Pozdravljeni");
+
+    await app.loadNamespaces(["billing"]);
+    expect(billing).toHaveBeenCalledTimes(2);
+    expect(app.i18n.t("billing:invoice")).toBe("Račun");
+  });
+
+  it("fails the route when its en-US catalog fails to load", async () => {
+    const app = createFrameworkI18n<"billing">({
+      storageKey: "test.failing-english",
+      eager: { common: { hello: "Hello" } },
+      lazy: { billing: () => Promise.reject(new Error("offline")) },
+    });
+    await app.init("en-US");
+    await expect(app.loadNamespaces(["billing"])).rejects.toThrow("offline");
   });
 
   it("applies the product's overrides over each namespace, asking the browser to revalidate them", async () => {
