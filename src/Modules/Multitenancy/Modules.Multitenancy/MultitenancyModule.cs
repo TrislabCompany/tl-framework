@@ -29,6 +29,7 @@ using Trislab.Modules.Multitenancy.Provisioning;
 using Trislab.Modules.Multitenancy.Services;
 using Hangfire;
 using Hangfire.Common;
+using Trislab.Framework.Jobs;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -62,6 +63,14 @@ public sealed class MultitenancyModule : IModule
         builder.Services.AddScoped<ITenantProvisioningService, TenantProvisioningService>();
         builder.Services.AddTransient<TenantProvisioningJob>();
         builder.Services.AddTransient<TenantExpiryScanJob>();
+        // Scan tenants daily at 02:00 UTC; publishes nearing-expiry / entered-grace / expired notices. Registered
+        // when the host starts, never while it is built (AddJobsOnStart).
+        builder.Services.AddJobsOnStart(services =>
+            services.GetService<IRecurringJobManager>()?.AddOrUpdate(
+                "tenant-expiry-scan",
+                Job.FromExpression<TenantExpiryScanJob>(j => j.RunAsync(CancellationToken.None)),
+                "0 2 * * *",
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc }));
 
         // ITenantInitialPasswordBuffer (the tenant admin password handed to the seed step) is registered by the
         // Tenancy building block in both modes: Identity's seeder needs it with or without this module.
@@ -219,16 +228,5 @@ public sealed class MultitenancyModule : IModule
         GetTenantThemeEndpoint.Map(group);
         UpdateTenantThemeEndpoint.Map(group);
         ResetTenantThemeEndpoint.Map(group);
-
-        var jobManager = endpoints.ServiceProvider.GetService<IRecurringJobManager>();
-        if (jobManager is not null)
-        {
-            // Scan tenants daily at 02:00 UTC; publishes nearing-expiry / entered-grace / expired notices.
-            jobManager.AddOrUpdate(
-                "tenant-expiry-scan",
-                Job.FromExpression<TenantExpiryScanJob>(j => j.RunAsync(CancellationToken.None)),
-                "0 2 * * *",
-                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
-        }
     }
 }

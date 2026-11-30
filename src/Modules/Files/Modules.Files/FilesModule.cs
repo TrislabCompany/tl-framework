@@ -24,6 +24,7 @@ using Trislab.Modules.Files.Features.v1.RestoreFile;
 using Trislab.Modules.Files.Jobs;
 using Trislab.Modules.Files.Services;
 using Hangfire;
+using Trislab.Framework.Jobs;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -50,6 +51,34 @@ public sealed class FilesModule : IModule
     public void ConfigureServices(IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+
+        // The purges and the upgrade step reach Hangfire when the host starts, never while it is built (AddJobsOnStart).
+        builder.Services.AddJobsOnStart(services =>
+        {
+            var jobManager = services.GetService<IRecurringJobManager>();
+            if (jobManager is not null)
+            {
+                jobManager.AddOrUpdate<PurgeOrphanedFilesJob>(
+                    "files-purge-orphans",
+                    j => j.RunAsync(CancellationToken.None),
+                    "0 * * * *", // hourly
+                    new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+
+                jobManager.AddOrUpdate<PurgeDeletedFilesJob>(
+                    "files-purge-deleted",
+                    j => j.RunAsync(CancellationToken.None),
+                    "30 3 * * *", // daily 03:30 UTC
+                    new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+            }
+
+            // One-shot upgrade step (#1410): public files uploaded before visibility lived in the key are
+            // moved under public/, which is all bucket policies let anonymous readers see. Enqueued on every
+            // start: it is idempotent, reads a partial index that is empty once nothing is left to move, and
+            // per-file row locks make overlapping runs (several instances, retries) safe.
+            using var scope = services.CreateScope();
+            scope.ServiceProvider.GetService<IJobService>()?
+                .Enqueue<MigrateLegacyPublicFileKeysJob>(j => j.RunAsync(CancellationToken.None));
+        });
 
         PermissionConstants.Register(FilesPermissions.All);
 
@@ -104,32 +133,5 @@ public sealed class FilesModule : IModule
         group.MapGetFileMetadataEndpoint();          // GET   /{id}
         group.MapDeleteFileEndpoint();               // DELETE /{id}
 
-        // Recurring Hangfire jobs (orphan + retention purges). Registration here matches the
-        // pattern Billing uses for MonthlyInvoiceJob.
-        var jobManager = endpoints.ServiceProvider.GetService<IRecurringJobManager>();
-        if (jobManager is not null)
-        {
-            jobManager.AddOrUpdate<PurgeOrphanedFilesJob>(
-                "files-purge-orphans",
-                j => j.RunAsync(CancellationToken.None),
-                "0 * * * *", // hourly
-                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
-
-            jobManager.AddOrUpdate<PurgeDeletedFilesJob>(
-                "files-purge-deleted",
-                j => j.RunAsync(CancellationToken.None),
-                "30 3 * * *", // daily 03:30 UTC
-                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
-        }
-
-        // One-shot upgrade step (#1410): public files uploaded before visibility lived in the key are
-        // moved under public/, which is all bucket policies let anonymous readers see. Enqueued on every
-        // start: it is idempotent, reads a partial index that is empty once nothing is left to move, and
-        // per-file row locks make overlapping runs (several instances, retries) safe.
-        using (var scope = endpoints.ServiceProvider.CreateScope())
-        {
-            scope.ServiceProvider.GetService<IJobService>()?
-                .Enqueue<MigrateLegacyPublicFileKeysJob>(j => j.RunAsync(CancellationToken.None));
-        }
     }
 }
