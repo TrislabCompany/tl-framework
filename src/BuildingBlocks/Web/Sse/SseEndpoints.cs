@@ -1,6 +1,7 @@
 using Trislab.Framework.Core.Context;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 
 namespace Trislab.Framework.Web.Sse;
@@ -19,20 +20,20 @@ public static class SseEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        endpoints.MapPost("/api/v1/sse/token", async (
+        endpoints.MapPost("/api/v1/sse/token", async Task<Results<Ok<SseTokenResponse>, UnauthorizedHttpResult>> (
             ICurrentUser currentUser,
             ISseTokenService tokens,
             CancellationToken cancellationToken) =>
         {
             if (!currentUser.IsAuthenticated())
             {
-                return Results.Unauthorized();
+                return TypedResults.Unauthorized();
             }
 
             var userId = currentUser.GetUserId().ToString();
             var tenantId = currentUser.GetTenant();
             var token = await tokens.IssueAsync(userId, tenantId, cancellationToken).ConfigureAwait(false);
-            return Results.Ok(new { token });
+            return TypedResults.Ok(new SseTokenResponse(token));
         })
         .WithName("SseToken")
         .WithSummary("Issue a short-lived SSE stream token")
