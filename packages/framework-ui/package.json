@@ -35,7 +35,7 @@
     "build": "tsc -p tsconfig.build.json && node -e \"for (const f of ['theme','fonts','tailwind']) require('fs').copyFileSync('src/theme/'+f+'.css', 'dist/theme/'+f+'.css')\"",
     "prepack": "node -e \"require('fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run typecheck && vitest run && npm run build && node cli/check-colors.mjs src",
+    "test": "npm run typecheck && vitest run && npm run build && node cli/check-colors.mjs src && node cli/check-i18n.mjs src/i18n/test-locales --eager common",
     "test:screenshots": "node scripts/update-screenshots.mjs"
   },
   "dependencies": {
@@ -65,6 +65,7 @@
     "vitest-browser-react": "^2.3.0"
   },
   "bin": {
-    "framework-ui-check-colors": "./cli/check-colors.mjs"
+    "framework-ui-check-colors": "./cli/check-colors.mjs",
+    "framework-ui-check-i18n": "./cli/check-i18n.mjs"
   }
 }

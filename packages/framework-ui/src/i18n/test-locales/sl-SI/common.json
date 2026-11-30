@@ -1,0 +1,7 @@
+{
+  "hello": "Pozdravljeni",
+  "items_one": "{{count}} element",
+  "items_two": "{{count}} elementa",
+  "items_few": "{{count}} elementi",
+  "items_other": "{{count}} elementov"
+}

@@ -1,3 +1,4 @@
+using Trislab.Framework.Web.Localization;
 using System.Globalization;
 using System.Linq;
 using Trislab.Modules.Identity.Localization;
@@ -6,8 +7,8 @@ using Microsoft.Extensions.Localization;
 
 namespace Identity.Tests.Localization;
 
-// Proves the IdentityResources catalog is embedded under the correct manifest name (ResourcesPath="" =>
-// co-located marker + resx). A wrong manifest name flips ResourceNotFound and leaks raw keys; a
+// Proves the IdentityResources catalog is embedded under the name the localizer reads
+// (i18n/{culture}/{Marker}.json). A wrong manifest name flips ResourceNotFound and leaks raw keys; a
 // sl-SI key the neutral catalog lacks is an orphan of a rename or delete. Both are caught here.
 // A missing sl-SI entry is allowed: it falls back to English.
 public sealed class IdentityResourcesTests
@@ -16,7 +17,7 @@ public sealed class IdentityResourcesTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         return services.BuildServiceProvider()
             .GetRequiredService<IStringLocalizerFactory>()
             .Create(typeof(IdentityResources));
@@ -44,8 +45,8 @@ public sealed class IdentityResourcesTests
     [Fact]
     public void Every_slSI_key_exists_in_the_neutral_catalog()
     {
-        var neutral = KeysFor(string.Empty);   // IdentityResources.resx (English / fallback)
-        var sl = KeysFor("sl-SI");                 // IdentityResources.sl-SI.resx
+        var neutral = KeysFor(string.Empty);   // en-US/IdentityResources.json (English / fallback)
+        var sl = KeysFor("sl-SI");                 // sl-SI/IdentityResources.json
 
         neutral.ShouldNotBeEmpty();
         sl.Except(neutral, StringComparer.Ordinal)
@@ -63,13 +64,13 @@ public sealed class IdentityResourcesTests
             CultureInfo.CurrentUICulture = new CultureInfo("en-US");
             var en = localizer["Identity.UserNotFound"];
             en.ResourceNotFound.ShouldBeFalse(
-                "resx did not resolve 'Identity.UserNotFound' for en-US — check ResourcesPath/resx manifest name.");
+                "catalog did not resolve 'Identity.UserNotFound' for en-US — check the catalog's Localization/<culture>/<Marker>.json is embedded.");
             en.Value.ShouldBe("User not found.");
 
             CultureInfo.CurrentUICulture = new CultureInfo("sl-SI");
             var sl = localizer["Identity.UserNotFound"];
             sl.ResourceNotFound.ShouldBeFalse(
-                "resx did not resolve 'Identity.UserNotFound' for sl-SI — check the .sl-SI catalog manifest name.");
+                "catalog did not resolve 'Identity.UserNotFound' for sl-SI — check the .sl-SI catalog manifest name.");
             sl.Value.ShouldBe("Uporabnik ni najden.");
 
             sl.Value.ShouldNotBe(en.Value);

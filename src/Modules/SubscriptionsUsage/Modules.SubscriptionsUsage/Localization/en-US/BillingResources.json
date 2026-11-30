@@ -1,0 +1,19 @@
+{
+  "Billing.InvoiceNotFound": "Invoice {0} not found.",
+  "Billing.PlanNotFound": "Plan {0} not found.",
+  "Billing.PlanNotFoundForTenant": "Plan {0} not found for tenant {1}.",
+  "Billing.ActivePlanNotFound": "Active plan with key '{0}' not found.",
+  "Billing.TopupRequestNotFound": "Top-up request {0} not found.",
+  "Billing.TopupRequestNotFoundOrNotPending": "Top-up request {0} not found or not pending.",
+  "Billing.OnlyRootOperatorMayGenerateInvoices": "Only the root operator may generate invoices across tenants.",
+  "Billing.CannotRejectTopupForOtherTenant": "You can only reject top-up requests for your own tenant.",
+  "Billing.CannotApproveTopupForOtherTenant": "You can only approve top-up requests for your own tenant.",
+  "Billing.TopupRequestCannotBeRejected": "Top-up request {0} cannot be rejected because it is {1} (only Pending requests can be rejected).",
+  "Billing.WalletCurrencyMismatch": "Cannot credit a {0} top-up to a {1} wallet.",
+  "TopupRequestStatus.Pending": "Pending",
+  "TopupRequestStatus.Invoiced": "Invoiced",
+  "TopupRequestStatus.Completed": "Completed",
+  "TopupRequestStatus.Rejected": "Rejected",
+  "TopupRequestStatus.Cancelled": "Cancelled",
+  "Billing.LimitReached": "The plan allows {1} of {0}, and {2} are used. Upgrade the plan or remove some first."
+}

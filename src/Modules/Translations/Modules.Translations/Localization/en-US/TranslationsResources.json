@@ -1,0 +1,10 @@
+{
+  "Translations.OverrideNotFound": "Translation override not found.",
+  "Translations.UnsupportedCulture": "This language is not one the product offers.",
+  "Translations.InvalidNamespace": "The namespace must start with a letter and hold only letters, digits, dots, hyphens and underscores, at most {0} characters.",
+  "Translations.KeyRequired": "The key is required.",
+  "Translations.KeyTooLong": "The key can have at most {0} characters.",
+  "Translations.ValueRequired": "The text is required.",
+  "Translations.ValueTooLong": "The text can have at most {0} characters.",
+  "Translations.InvalidPlaceholders": "The text must write each placeholder as a number in curly brackets and double a curly bracket meant literally."
+}

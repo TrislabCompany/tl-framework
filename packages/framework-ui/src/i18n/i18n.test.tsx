@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createFrameworkI18n } from "./createI18n";
+import { checkCatalogs } from "./checkCatalogs";
+import { createFrameworkI18n, namespacesFromGlob } from "./createI18n";
 import { formatDate, formatMoney, formatNumber } from "./format";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { fallbackChain, missingKeyFallback, toCanonical } from "./languages";
@@ -43,17 +44,22 @@ describe("createFrameworkI18n", () => {
     vi.stubGlobal("navigator", { language: "en-US", languages: ["en-US"] });
   });
 
-  const setup = () =>
-    createFrameworkI18n<"billing">({
+  const slovenian = {
+    common: vi.fn(async () => ({ default: { hello: "Pozdravljeni", nested: { save: "Shrani" } } })),
+    billing: vi.fn(async () => ({ default: { invoice: "Račun" } })),
+  };
+
+  const setup = (overrides?: Parameters<typeof createFrameworkI18n>[0]["overrides"]) => {
+    slovenian.common.mockClear();
+    slovenian.billing.mockClear();
+    return createFrameworkI18n<"billing">({
       storageKey: "test.app",
       eager: { common: { hello: "Hello", nested: { save: "Save" } } },
       lazy: { billing: async () => ({ default: { invoice: "Invoice" } }) },
-      languages: {
-        "sl-SI": async () => ({
-          default: { common: { hello: "Pozdravljeni", nested: { save: "Shrani" } }, billing: { invoice: "Račun" } },
-        }),
-      },
+      languages: { "sl-SI": slovenian },
+      overrides,
     });
+  };
 
   it("loads a language before switching to it, and falls back to en-US", async () => {
     const app = setup();
@@ -65,7 +71,35 @@ describe("createFrameworkI18n", () => {
     expect(app.i18n.t("missing.key", { defaultValue: "Fallback" })).toBe("Fallback");
   });
 
-  it("loads route namespaces on demand", async () => {
+  it("loads only the namespaces in use, in the language on screen, when a route needs them", async () => {
+    const app = setup();
+    await app.init("en-US");
+    await app.changeLanguage("sl-SI");
+    expect(slovenian.common).toHaveBeenCalledTimes(1);
+    expect(slovenian.billing).not.toHaveBeenCalled();
+
+    await app.loadNamespaces(["billing"]);
+    expect(slovenian.billing).toHaveBeenCalledTimes(1);
+    expect(app.i18n.t("billing:invoice")).toBe("Račun");
+
+    // Loaded once: a second route with the same namespace, or a switch back, loads nothing again.
+    await app.loadNamespaces(["billing"]);
+    await app.changeLanguage("en-US");
+    await app.changeLanguage("sl-SI");
+    expect(slovenian.billing).toHaveBeenCalledTimes(1);
+    expect(app.i18n.t("billing:invoice")).toBe("Račun");
+  });
+
+  it("loads a route opened during a language switch in the new language too", async () => {
+    const app = setup();
+    await app.init("en-US");
+    const switching = app.changeLanguage("sl-SI");
+    await app.loadNamespaces(["billing"]);
+    await switching;
+    expect(app.i18n.t("billing:invoice")).toBe("Račun");
+  });
+
+  it("loads route namespaces on demand in en-US", async () => {
     const app = setup();
     await app.init("en-US");
     await app.loadNamespaces(["billing"]);
@@ -76,11 +110,98 @@ describe("createFrameworkI18n", () => {
     const app = createFrameworkI18n({
       storageKey: "test.failing",
       eager: { common: { hello: "Hello" } },
-      languages: { "sl-SI": () => Promise.reject(new Error("offline")) },
+      languages: { "sl-SI": { common: () => Promise.reject(new Error("offline")) } },
     });
     await app.init("en-US");
     await expect(app.changeLanguage("sl-SI")).rejects.toThrow("offline");
     expect(app.i18n.language).toBe("en-US");
+  });
+
+  it("applies the product's overrides over each namespace, asking the browser to revalidate them", async () => {
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const body = String(input).includes("lng=sl-SI&ns=app.common") ? { "nested.save": "Shrani spremembe" } : {};
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    const app = setup({ url: "/api/v1/translations/overrides", namespace: (ns) => `app.${ns}`, fetch });
+    await app.init("en-US");
+    await app.changeLanguage("sl-SI");
+
+    expect(app.i18n.t("nested.save")).toBe("Shrani spremembe");
+    expect(app.i18n.t("hello")).toBe("Pozdravljeni");
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/v1/translations/overrides?lng=sl-SI&ns=app.common",
+      expect.objectContaining({ cache: "no-cache", credentials: "omit" }),
+    );
+  });
+
+  it("shows the catalog's own texts when the overrides can't be read", async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    const app = setup({ url: "/api/v1/translations/overrides", fetch });
+    await app.init("en-US");
+
+    expect(await app.changeLanguage("sl-SI")).toBe(true);
+    expect(app.i18n.t("nested.save")).toBe("Shrani");
+  });
+
+  it("names a namespace by its file in an import.meta.glob", () => {
+    const load = async () => ({ default: {} });
+    expect(Object.keys(namespacesFromGlob({ "./sl-SI/settings.json": load, "/src/locales/sl-SI/common.json": load }))).toEqual([
+      "settings",
+      "common",
+    ]);
+  });
+});
+
+describe("checkCatalogs", () => {
+  const file = (language: string, namespace: string, catalog: Record<string, unknown>, bytes = 10) => ({
+    language,
+    namespace,
+    catalog: catalog as never,
+    bytes,
+  });
+
+  it("accepts complete catalogs whose plural forms differ by language", () => {
+    expect(
+      checkCatalogs([
+        file("en-US", "common", { items_one: "{{count}} item", items_other: "{{count}} items", title: "Hi {{name}}" }),
+        file("sl-SI", "common", {
+          items_one: "{{count}} element",
+          items_two: "{{count}} elementa",
+          items_few: "{{count}} elementi",
+          items_other: "{{count}} elementov",
+          title: "Živjo {{name}}",
+        }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("reports a missing namespace or key, an orphan key and a changed placeholder", () => {
+    const problems = checkCatalogs([
+      file("en-US", "common", { a: "A", b: { c: "Hi {{name}}" } }),
+      file("en-US", "settings", { x: "X" }),
+      file("sl-SI", "common", { b: { c: "Živjo {{user}}" }, d: "D" }),
+    ]);
+    expect(problems).toEqual([
+      "sl-SI/common.json: missing key a",
+      "sl-SI/common.json: b.c uses {{user}} but en-US uses {{name}}",
+      "sl-SI/common.json: key d is not in en-US",
+      "sl-SI/settings.json: missing",
+    ]);
+  });
+
+  it("reports a file with too many keys and a first screen over its budget", () => {
+    const many = Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`k${i}`, "v"]));
+    const problems = checkCatalogs([file("en-US", "common", many, 2000), file("en-US", "auth", { a: "A" }, 1000)], {
+      maxKeysPerFile: 3,
+      eager: ["common", "auth"],
+      maxEagerBytes: 2500,
+    });
+    expect(problems).toEqual([
+      "en-US/common.json: 4 keys, more than 3; split it by feature",
+      "the first screen's texts (common, auth) weigh 3000 bytes, more than 2500; move a namespace a route needs to lazy",
+    ]);
   });
 });
 

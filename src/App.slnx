@@ -43,6 +43,10 @@
     <Project Path="Modules/Notifications/Modules.Notifications.Contracts/Modules.Notifications.Contracts.csproj" />
     <Project Path="Modules/Notifications/Modules.Notifications/Modules.Notifications.csproj" />
   </Folder>
+  <Folder Name="/Modules/Translations/">
+    <Project Path="Modules/Translations/Modules.Translations.Contracts/Modules.Translations.Contracts.csproj" />
+    <Project Path="Modules/Translations/Modules.Translations/Modules.Translations.csproj" />
+  </Folder>
   <Folder Name="/Modules/Webhooks/">
     <Project Path="Modules/Webhooks/Modules.Webhooks.Contracts/Modules.Webhooks.Contracts.csproj" />
     <Project Path="Modules/Webhooks/Modules.Webhooks/Modules.Webhooks.csproj" />

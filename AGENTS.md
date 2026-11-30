@@ -152,7 +152,7 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 | Unit test conventions, what to test, NetArchTest | `testing.md` |
 | Integration tests (Testcontainers harness + gotchas) | `integration-testing.md` |
 | **Modifying `src/BuildingBlocks`** (read first — it's protected) | `buildingblocks-protection.md` |
-| A specific module's quirks | `modules/{module}.md` (identity, multitenancy, files, webhooks, auditing, subscriptions-usage, invoice-documents, invoice-documents-si, notifications) |
+| A specific module's quirks | `modules/{module}.md` (identity, multitenancy, files, webhooks, auditing, subscriptions-usage, invoice-documents, invoice-documents-si, notifications, translations) |
 
 **Frontend** (`packages/`)
 

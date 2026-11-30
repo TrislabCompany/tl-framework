@@ -1,0 +1,6 @@
+{
+  "Webhooks.SubscriptionNotFound": "Webhook subscription {0} not found.",
+  "Validation.WebhookUrlInvalid": "A valid absolute URL is required.",
+  "Validation.WebhookUrlBlockedTarget": "The URL must not target a private, loopback, link-local, or metadata address.",
+  "Validation.WebhookEventsRequired": "At least one event type is required."
+}

@@ -6,7 +6,9 @@ It holds the Trislab theme, i18n, the bot check of public forms and a record's a
 
 | Export | What it does |
 | --- | --- |
-| `createFrameworkI18n(options)` | One i18next instance, set up as every framework app runs it:<br>- en-US catalogs eager (the app shell) or lazy (per route, `loadNamespaces`);<br>- every other language as one lazy chunk, loaded before the switch (`changeLanguage`);<br>- the user's choice kept per app in localStorage, and `?culture=` honoured;<br>- variants mapped onto the supported tags;<br>- the document's `lang` kept in step |
+| `createFrameworkI18n(options)` | One i18next instance, set up as every framework app runs it:<br>- en-US catalogs eager (the app shell) or lazy (per route, `loadNamespaces`);<br>- every other language one lazy file per namespace, loaded only when a route on screen uses it, and before a switch (`changeLanguage`);<br>- the product's overrides (`overrides`) applied over each namespace, revalidated by the browser with an ETag;<br>- the user's choice kept per app in localStorage, and `?culture=` honoured;<br>- variants mapped onto the supported tags;<br>- the document's `lang` kept in step |
+| `namespacesFromGlob(modules)` | Turns `import.meta.glob("./sl-SI/*.json")` into loaders by namespace, for `languages` |
+| `framework-ui-check-i18n <locales>` | A command that fails on a namespace or key missing from a language, a changed `{{placeholder}}` (plural forms folded), a file over 300 keys (`--max-keys`), or first-screen texts (`--eager common,auth`) over 24 KiB (`--max-eager-kb`). `checkCatalogs` is the same check as a function |
 | `LanguageSwitch` | A native, accessible select of the languages, each named in its own words. Unstyled; `onChanged` saves the user's `locale` through the API |
 | `formatDate`, `formatDateTime`, `formatNumber`, `formatMoney` | Format a value in the language on screen. The API sends values, never formatted text |
 | `SUPPORTED_LANGUAGES`, `toCanonical`, `fallbackChain`, `missingKeyFallback` | The language rules the API follows too (`SupportedCultures.Tags`) |
@@ -18,14 +20,17 @@ It holds the Trislab theme, i18n, the bot check of public forms and a record's a
 | `Turnstile`, `TURNSTILE_HEADER` | Cloudflare Turnstile, the bot check of a public form; the token goes in `X-Turnstile-Token` to an endpoint with `RequireTurnstile()` ([bot-protection.md](../../docs/bot-protection.md)) |
 
 ```tsx
-import { createFrameworkI18n, LanguageSwitch } from "@trislabcompany/framework-ui";
+import { createFrameworkI18n, LanguageSwitch, namespacesFromGlob } from "@trislabcompany/framework-ui";
 import common from "./locales/en-US/common.json";
 
 export const i18n = createFrameworkI18n({
   storageKey: "my-product.web",
   eager: { common },
   lazy: { billing: () => import("./locales/en-US/billing.json") },
-  languages: { "sl-SI": () => import("./locales/sl-SI") },
+  // One small chunk per namespace, with a content hash in its name: the web server caches it for a year.
+  languages: { "sl-SI": namespacesFromGlob(import.meta.glob("./locales/sl-SI/*.json")) },
+  // The product's overrides, from the Translations module; the browser revalidates them with their ETag.
+  overrides: { url: "/api/v1/translations/overrides", namespace: (ns) => `web.${ns}` },
 });
 
 await i18n.init(config.PUBLIC_DEFAULT_LANGUAGE); // the deployment's default, from /config.json

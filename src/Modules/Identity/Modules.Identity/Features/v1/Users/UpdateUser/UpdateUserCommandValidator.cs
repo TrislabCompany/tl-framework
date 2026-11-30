@@ -8,8 +8,10 @@ namespace Trislab.Modules.Identity.Features.v1.Users.UpdateUser;
 
 public sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserCommand>
 {
-    public UpdateUserCommandValidator(IStringLocalizer<SharedResources> localizer)
+    public UpdateUserCommandValidator(IStringLocalizer<SharedResources> localizer, ProductLanguages languages)
     {
+        ArgumentNullException.ThrowIfNull(languages);
+
         RuleFor(x => x.Id)
             .NotEmpty()
             .WithMessage(_ => localizer["Validation.UserIdRequired"]);
@@ -38,7 +40,7 @@ public sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserCom
             .WithMessage(_ => localizer["Validation.ImageUploadDeleteConflict"]);
 
         RuleFor(x => x.Locale)
-            .Must(l => SupportedCultures.Tags.Contains(l!))
+            .Must(languages.Contains)
             .When(x => !string.IsNullOrWhiteSpace(x.Locale))
             .WithMessage(_ => localizer["Validation.UnsupportedLocale"]);
     }

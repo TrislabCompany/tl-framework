@@ -1,3 +1,4 @@
+using Trislab.Framework.Web.Localization;
 using Trislab.Modules.Identity.Contracts.v1.Users.GetUserLookup;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserLookup;
 using Trislab.Modules.Identity.Localization;
@@ -15,7 +16,7 @@ public sealed class GetUserLookupQueryValidatorTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         return services.BuildServiceProvider().GetRequiredService<IStringLocalizer<IdentityResources>>();
     }
 

@@ -8,7 +8,23 @@ export {
   toCanonical,
   type Language,
 } from "./i18n/languages";
-export { createFrameworkI18n, type Catalog, type FrameworkI18n, type FrameworkI18nOptions } from "./i18n/createI18n";
+export {
+  createFrameworkI18n,
+  namespacesFromGlob,
+  type Catalog,
+  type CatalogLoader,
+  type CatalogModule,
+  type FrameworkI18n,
+  type FrameworkI18nOptions,
+  type TranslationOverridesOptions,
+} from "./i18n/createI18n";
+export {
+  DEFAULT_CATALOG_LIMITS,
+  checkCatalogs,
+  flatten,
+  type CatalogFile,
+  type CatalogLimits,
+} from "./i18n/checkCatalogs";
 export { formatDate, formatDateTime, formatMoney, formatNumber } from "./i18n/format";
 export { LanguageSwitch, type LanguageSwitchProps } from "./i18n/LanguageSwitch";
 export { TURNSTILE_HEADER, TURNSTILE_TEST_SITE_KEY, Turnstile, loadTurnstile, type TurnstileProps } from "./turnstile/Turnstile";

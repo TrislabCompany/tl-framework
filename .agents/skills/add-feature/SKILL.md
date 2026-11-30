@@ -12,7 +12,7 @@ project. Full conventions: `.claude/rules/api-conventions.md`.
 
 ## Layout (real)
 
-```
+```text
 src/Modules/{X}/Modules.{X}.Contracts/v1/{Area}/{Feature}Command.cs   # ICommand<T>/IQuery<T>
 src/Modules/{X}/Modules.{X}.Contracts/Dtos/{Entity}Dto.cs             # response DTOs (if any)
 src/Modules/{X}/Modules.{X}/Features/v1/{Area}/{Feature}/
@@ -70,7 +70,7 @@ throw new UnauthorizedException("No current user.").Localized("Error.NoCurrentUs
 
 ## Step 2b — Add the keys to the module catalog
 
-Add each new key to `src/Modules/{X}/Modules.{X}/Localization/{X}Resources.resx` in **English**, with `{0}`, `{1}` for the arguments in the order you pass them. The `{X}Resources.pt-BR.resx` entry is optional: a missing translation falls back to English. Reuse a `SharedResources` key (`Error.*`, `Validation.*`) instead of duplicating a generic message.
+Add each new key to `src/Modules/{X}/Modules.{X}/Localization/en-US/{X}Resources.json` in **English**, with `{0}`, `{1}` for the arguments in the order you pass them, and to `Localization/sl-SI/{X}Resources.json` in **Slovenian**: every text ships in both, and `CatalogParityTests` fails on a key either lacks. Reuse a `SharedResources` key (`Error.*`, `Validation.*`) instead of duplicating a generic message.
 
 ```xml
 <data name="{X}.{Entity}NotFound" xml:space="preserve">
@@ -132,7 +132,7 @@ dotnet test src/Tests/{X}.Tests            # + add a handler/validator test (see
 - [ ] Command/Query in the **Contracts** project (`using Mediator;`), DTOs in `Contracts/Dtos/`
 - [ ] Handler `public sealed`, injects `{X}DbContext` (no repository), `ValueTask<T>` + `.ConfigureAwait(false)`
 - [ ] Every client-visible throw ends in `.Localized<{X}Resources>("…")` (or `.Localized("…")` for a Core key); English text kept as the message
-- [ ] New keys added in English to `{X}Resources.resx` (pt-BR optional); `LocalizedKeyReferenceTests` green
+- [ ] New keys added to `en-US/{X}Resources.json` and `sl-SI/{X}Resources.json`; `LocalizedKeyReferenceTests` and `CatalogParityTests` green
 - [ ] `{Name}Validator` exists; custom messages via `IStringLocalizer<{X}Resources>` + `.WithMessage(_ => localizer["…"])`
 - [ ] Endpoint `internal static …Map{Feature}Endpoint`, `.RequirePermission(...)`, `.WithName/.WithSummary`
 - [ ] Wired in `{X}Module.MapEndpoints`

@@ -35,6 +35,7 @@ public sealed class EndpointAuthorizationTests
         ["POST api/v{version:apiVersion}/identity/forgot-password"] = "A user who cannot sign in asks for a reset link. Rate limited.",
         ["POST api/v{version:apiVersion}/identity/reset-password"] = "A user who cannot sign in sets a new password with the token from the reset link. Rate limited.",
         ["POST api/v{version:apiVersion}/identity/confirm-email"] = "Sent from the page the confirmation e-mail links to, with the password, before the user has signed in. Rate limited.",
+        ["GET api/v{version:apiVersion}/translations/overrides"] = "The product's translation overrides of one language and namespace: a front end loads them with its texts, before sign-in. Global texts, no tenant or user data; answered from the cache with an ETag.",
         ["GET /api/v1/sse/stream"] = "The browser's EventSource cannot send an Authorization header; it authenticates with a one-time token issued by the signed-in POST /api/v1/sse/token and passed in the query.",
         ["GET /healthz"] = "Liveness probe of the orchestrator; it holds no token and answers no data.",
         ["GET /readyz"] = "Readiness probe of the orchestrator; it holds no token.",

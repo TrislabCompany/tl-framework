@@ -23,6 +23,9 @@ public static class CacheKeys
         /// </summary>
         public const string Idempotency = "idempotency";
 
+        /// <summary>Tag applied to the product's translation overrides; a change to any override clears it.</summary>
+        public const string Translations = "translations";
+
         /// <summary>Per-tenant tag — invalidates all entries scoped to a tenant.</summary>
         public static string Tenant(string tenantId) => $"tenant:{tenantId}";
 
@@ -38,6 +41,12 @@ public static class CacheKeys
 
     /// <summary>Key for the system-wide default theme.</summary>
     public const string DefaultTheme = "theme:default";
+
+    /// <summary>
+    /// Key for every translation override of the product, in all languages, as one entry: they are few,
+    /// global, and read on every request (<c>ITranslationOverrides.LoadAsync</c>).
+    /// </summary>
+    public const string TranslationOverrides = "translations:overrides";
 
     /// <summary>Key for an idempotency replay entry, scoped by tenant.</summary>
     public static string IdempotencyEntry(string tenantId, string key) => $"idem:t:{tenantId}:{key}";

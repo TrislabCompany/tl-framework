@@ -1,11 +1,12 @@
+using Trislab.Framework.Web.Localization;
 using Trislab.Modules.Auditing.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 
 namespace Generic.Tests.Support;
 
-// Builds a REAL IStringLocalizer<AuditingResources> bound to the embedded resx catalog
-// (ResourcesPath="" — co-located marker + resx) so the Auditing validators that require the module
+// Builds a REAL IStringLocalizer<AuditingResources> bound to the embedded JSON catalog
+//  so the Auditing validators that require the module
 // localizer can be instantiated in unit tests exercising the actual catalog rather than a stub.
 internal static class AuditingResourcesLocalizerFactory
 {
@@ -13,7 +14,7 @@ internal static class AuditingResourcesLocalizerFactory
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         return services.BuildServiceProvider().GetRequiredService<IStringLocalizer<AuditingResources>>();
     }
 }

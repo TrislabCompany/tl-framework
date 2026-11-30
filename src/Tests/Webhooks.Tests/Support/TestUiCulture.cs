@@ -10,7 +10,7 @@ internal static class TestUiCulture
     /// </summary>
     /// <remarks>
     /// The validator tests assert the exact English message, and those messages now come from the
-    /// embedded resx, which resolves against <see cref="CultureInfo.CurrentUICulture"/>. Left to the
+    /// embedded catalog, which resolves against <see cref="CultureInfo.CurrentUICulture"/>. Left to the
     /// ambient value, the suite asserts a property of the developer's operating system rather than of
     /// the code: green on an English machine, eleven failures on a sl-SI one, and green again on CI.
     /// Pinning here rather than in each test class keeps the assertions readable and covers every

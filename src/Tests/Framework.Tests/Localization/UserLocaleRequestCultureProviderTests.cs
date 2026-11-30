@@ -1,3 +1,4 @@
+using Trislab.Framework.Core.Localization;
 using System.Globalization;
 using System.Security.Claims;
 using Trislab.Framework.Web.Localization;
@@ -132,7 +133,7 @@ public sealed class UserLocaleRequestCultureProviderTests
     public async Task Provider_returns_claim_only_when_supported(string? claim, string? expected)
     {
         var context = BuildContext(claim, header: null, query: null);
-        var result = await new UserLocaleRequestCultureProvider().DetermineProviderCultureResult(context);
+        var result = await new UserLocaleRequestCultureProvider(ProductLanguages.FrameworkDefault).DetermineProviderCultureResult(context);
         (result?.Cultures[0].Value).ShouldBe(expected);
     }
 }

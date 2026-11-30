@@ -61,7 +61,7 @@ $Dropped = @(
     @{ Pattern = '^src/Host/FSH\.Starter\.Migrations\.PostgreSQL/'; Reason = 'upstream migration: port the model change, then generate the migration here (create-migration)' }
     @{ Pattern = '^(src/Host/FSH\.Starter\.(Api|AppHost|DbMigrator)/|clients/|src/Modules/(Catalog|Tickets|Chat)/|src/Tests/(Catalog|Tickets|Chat)\.Tests/)'; Reason = 'the app lives in tl-product-saas: port the change there (Not applicable here)' }
     @{ Pattern = '^\.agents/workflows/'; Reason = 'agent workflow: port by hand into .claude/agents/ or the skills' }
-    @{ Pattern = '(\.pt-BR\.resx$|/locales/pt-BR/)'; Reason = 'pt-BR: Slovenian replaces it here; add the Slovenian text to the matching sl-SI file by hand' }
+    @{ Pattern = '(\.pt-BR\.resx$|/locales/pt-BR/)'; Reason = 'pt-BR: Slovenian replaces it here; add the Slovenian text to Localization/sl-SI/<Marker>.json (the catalogs are JSON here) by hand' }
     @{ Pattern = '^(deploy|src/Tools|templates|\.template\.config|superpowers|docs/superpowers)/'; Reason = 'removed here: Not applicable' }
     @{ Pattern = '^(GEMINI|README-template|CONTRIBUTING|SECURITY)\.md$'; Reason = 'removed here: Not applicable' }
 )

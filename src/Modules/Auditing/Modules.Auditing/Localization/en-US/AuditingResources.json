@@ -1,0 +1,8 @@
+{
+  "Error.Auditing.CrossTenantAccessForbidden": "Cross-tenant audit access requires Permissions.AuditTrails.ViewCrossTenant.",
+  "Error.Auditing.CrossTenantSummaryForbidden": "Cross-tenant audit summary requires Permissions.AuditTrails.ViewCrossTenant.",
+  "Validation.DateRangeOrder": "FromUtc must be less than or equal to ToUtc.",
+  "Validation.WindowExceeded": "Audit query window cannot exceed {0} days.",
+  "Validation.SummaryWindowExceeded": "Audit summary window cannot exceed {0} days.",
+  "Auditing.AuditRecordNotFound": "Audit record {0} not found."
+}

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>Trislab.Modules.Translations</RootNamespace>
+		<AssemblyName>Trislab.Modules.Translations</AssemblyName>
+		<!-- S2094: TranslationsResources is an intentional empty localizer marker (see Localization/TranslationsResources.cs). -->
+		<NoWarn>$(NoWarn);CA1812;S2094</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Mediator.Abstractions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\BuildingBlocks\Persistence\Persistence.csproj" />
+		<ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
+		<ProjectReference Include="..\Modules.Translations.Contracts\Modules.Translations.Contracts.csproj" />
+	</ItemGroup>
+
+</Project>

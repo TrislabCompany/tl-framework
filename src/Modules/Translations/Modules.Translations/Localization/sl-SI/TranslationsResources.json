@@ -1,0 +1,10 @@
+{
+  "Translations.OverrideNotFound": "Sprememba prevoda ni najdena.",
+  "Translations.UnsupportedCulture": "Izdelek tega jezika ne ponuja.",
+  "Translations.InvalidNamespace": "Imenski prostor se mora začeti s črko in vsebovati le črke, števke, pike, vezaje in podčrtaje, največ {0} znakov.",
+  "Translations.KeyRequired": "Ključ je obvezen.",
+  "Translations.KeyTooLong": "Ključ ima lahko največ {0} znakov.",
+  "Translations.ValueRequired": "Besedilo je obvezno.",
+  "Translations.ValueTooLong": "Besedilo ima lahko največ {0} znakov.",
+  "Translations.InvalidPlaceholders": "Besedilo mora vsako oznako zapisati kot število v zavitih oklepajih, dobesedni zaviti oklepaj pa podvojiti."
+}

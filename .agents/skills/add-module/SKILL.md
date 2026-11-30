@@ -104,33 +104,32 @@ public sealed class {Name}DbContext : BaseDbContext
 
 ## Step 3b — Localization catalog (module-owned messages)
 
-Every client-visible message the module throws or validates lives in its own resx catalog, so the
+Every client-visible message the module throws or validates lives in its own JSON catalog, so the
 module ships localized from its first feature. Mirror `Modules.Tickets/Localization/`:
 
 ```csharp
 // src/Modules/{Name}/Modules.{Name}/Localization/{Name}Resources.cs
 namespace Trislab.Modules.{Name}.Localization;
 
-/// <summary>Marker type binding <c>IStringLocalizer&lt;{Name}Resources&gt;</c> to the {Name} resx catalog.</summary>
+/// <summary>Marker type binding <c>IStringLocalizer&lt;{Name}Resources&gt;</c> to the {Name} JSON catalog.</summary>
 public sealed class {Name}Resources;
 ```
 
-- `Localization/{Name}Resources.resx` next to the marker: the neutral (English) catalog. Copy
-  `TicketsResources.resx` and delete its `<data>` entries. `Localization/{Name}Resources.pt-BR.resx`
-  is optional; a missing translation falls back to English.
-- The embedded resource must be named after the marker's full name
-  (`Trislab.Modules.{Name}.Localization.{Name}Resources`). Because each resx sits next to a `.cs` file of the
-  same base name, the SDK names it after the class declared in that file
-  (`EmbeddedResourceUseDependentUponConvention`), so keep the marker's class name equal to its file
-  name; no `<EmbeddedResource>` item is needed.
+- `Localization/en-US/{Name}Resources.json` and `Localization/sl-SI/{Name}Resources.json`: a flat JSON
+  object of key and text in each language, every key in both. Start both as `{}`.
+- `src/Directory.Build.props` embeds every `Localization/{culture}/*.json` as `i18n/{culture}/{file}`, and
+  the localizer finds a catalog by its marker's short name, so keep the file name equal to the marker's
+  class name; no `<EmbeddedResource>` item is needed.
+- A catalog file holds at most 300 keys (`CatalogParityTests`); split a bigger one by feature into a
+  catalog with its own marker.
 - Add `S2094` to the runtime csproj's `<NoWarn>` (the marker is an empty class on purpose).
 - No per-module registration: `AddTrislabLocalization` in the host serves every catalog.
 
 Throws use `.Localized<{Name}Resources>("{Name}.Case", args)` and validators inject
 `IStringLocalizer<{Name}Resources>` (see **add-feature**). Once the module is referenced from
 the test host (Step 4), `Architecture.Tests` picks the catalog up on its own: `CatalogParityTests`
-checks the pt-BR file against the neutral one and `LocalizedKeyReferenceTests` fails on any key the
-code uses that the catalog lacks, which also catches a wrong manifest name. Rules: `.agents/rules/localization.md`.
+checks the sl-SI file against the en-US one and `LocalizedKeyReferenceTests` fails on any key the
+code uses that the catalog lacks, which also catches a wrong file name. Rules: `.agents/rules/localization.md`.
 
 ## Step 4 — Solution + project references
 
@@ -174,7 +173,7 @@ Then call one endpoint and confirm its handler runs: a missing Mediator marker c
 - [ ] `IModule`: `SupportedTenancyModes`, `AddTrislabDbContext<T>()`, `PermissionConstants.Register`, version-set group, eventing trio if needed
 - [ ] `{Name}DbContext : BaseDbContext`, 4-arg ctor, `base.OnModelCreating` last
 - [ ] `{Name}Permissions` in Contracts/Authorization
-- [ ] `Localization/{Name}Resources.cs` marker + `{Name}Resources.resx` (English; pt-BR optional), `S2094` in `<NoWarn>`
+- [ ] `Localization/{Name}Resources.cs` marker + `en-US/{Name}Resources.json` and `sl-SI/{Name}Resources.json`, `S2094` in `<NoWarn>`
 - [ ] Migrations folder + initial migration (`--context {Name}DbContext`)
 - [ ] **Registered in all four places** (test host × Mediator + moduleAssemblies; a product repeats it in its API host and migrator)
 - [ ] Build + Architecture.Tests green

@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Framework.Tests.Web;
 
 // Handler-level (Docker-free) proof that GlobalExceptionHandler localizes the ProblemDetails body
-// from the shared resx under the ambient UI culture. Covers both the framework branches (raw
+// from the shared catalog under the ambient UI culture. Covers both the framework branches (raw
 // KeyNotFoundException/InvalidOperationException) and the CustomException branch, whose Title now
 // comes from the status-mapped catalog key and whose Detail is resolved from MessageKey (falling
 // back to the English Message when no key is set).
@@ -190,7 +190,7 @@ public sealed class GlobalExceptionHandlerLocalizationTests
     }
 
     // An unknown key still travels as the code even though Detail fell back to English: the code is the
-    // contract, the resx lookup is presentation.
+    // contract, the catalog lookup is presentation.
     [Fact]
     public async Task Unknown_key_still_surfaces_as_code()
     {

@@ -78,8 +78,8 @@ public void Archive()
 }
 ```
 
-Add the key in English to `src/Modules/{X}/Modules.{X}/Localization/{X}Resources.resx` (`{0}` for each
-argument, in order); the pt-BR entry is optional. Enum arguments are translated when the catalog has a
+Add the key to `src/Modules/{X}/Modules.{X}/Localization/en-US/{X}Resources.json` (`{0}` for each
+argument, in order) and to `Localization/sl-SI/{X}Resources.json`: every text ships in both. Enum arguments are translated when the catalog has a
 `{EnumType}.{Member}` entry. `LocalizedKeyReferenceTests` fails the build on a missing key. Rules:
 `.agents/rules/localization.md`.
 
@@ -157,6 +157,6 @@ dotnet test src/Tests/{X}.Tests                 # the module's own tests
 
 - [ ] `sealed`, `AggregateRoot<Guid>` (+ `IHasTenant`/`IAuditableEntity`/`ISoftDeletable` as needed), private ctor, static `Create` using `Guid.CreateVersion7()`
 - [ ] Domain event inherits `DomainEvent`; raised via `DomainEvent.Create` + `AddDomainEvent`
-- [ ] Client-breakable rules throw `CustomException(...).Localized<{X}Resources>("…")`; keys added in English to `{X}Resources.resx`
+- [ ] Client-breakable rules throw `CustomException(...).Localized<{X}Resources>("…")`; keys added to `en-US/{X}Resources.json` and `sl-SI/{X}Resources.json`
 - [ ] EF config: no manual soft-delete/tenant filter; `ValueGeneratedNever()` on nav-collection children
 - [ ] `DbSet` added; build green; migration created with `--context {X}DbContext`

@@ -1,3 +1,4 @@
+using Trislab.Framework.Web.Localization;
 using System.Globalization;
 using System.Text;
 using Finbuckle.MultiTenant;
@@ -42,7 +43,7 @@ public sealed class ConfirmEmailMessageTests
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         var localizer = services.BuildServiceProvider().GetRequiredService<IStringLocalizer<IdentityResources>>();
 
         var sut = new UserRegistrationService(

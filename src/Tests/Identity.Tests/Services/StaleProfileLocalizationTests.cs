@@ -1,3 +1,4 @@
+using Trislab.Framework.Web.Localization;
 using System.Globalization;
 using System.Net;
 using Finbuckle.MultiTenant.Abstractions;
@@ -66,7 +67,7 @@ public sealed class StaleProfileLocalizationTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         var localizer = services.BuildServiceProvider().GetRequiredService<IStringLocalizer<IdentityResources>>();
 
         var previous = CultureInfo.CurrentUICulture;

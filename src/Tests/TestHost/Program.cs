@@ -44,7 +44,9 @@ builder.Services.AddMediator(o =>
         typeof(Trislab.Modules.Files.Contracts.v1.Commands.RequestUploadUrlCommand),
         typeof(Trislab.Modules.Files.FilesModule),
         typeof(Trislab.Modules.Notifications.Contracts.v1.Commands.MarkNotificationReadCommand),
-        typeof(NotificationsModule)];
+        typeof(NotificationsModule),
+        typeof(Trislab.Modules.Translations.Contracts.TranslationsContractsMarker),
+        typeof(Trislab.Modules.Translations.TranslationsModule)];
 });
 
 // Every framework module, and the test module of this host (Module/TestModule.cs).
@@ -58,6 +60,7 @@ var moduleAssemblies = new Assembly[]
     typeof(SubscriptionsUsageModule).Assembly,
     typeof(Trislab.Modules.InvoiceDocuments.InvoiceDocumentsModule).Assembly,
     typeof(NotificationsModule).Assembly,
+    typeof(Trislab.Modules.Translations.TranslationsModule).Assembly,
     typeof(TestModule).Assembly,
 };
 

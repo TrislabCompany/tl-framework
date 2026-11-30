@@ -1,3 +1,4 @@
+using Trislab.Framework.Web.Localization;
 using System;
 using System.Globalization;
 using Trislab.Modules.Multitenancy.Provisioning;
@@ -8,8 +9,8 @@ using Microsoft.Extensions.Localization;
 
 namespace Multitenancy.Tests.Localization;
 
-// Proves the MultitenancyResources catalog is embedded under the correct manifest name (ResourcesPath="" =>
-// co-located marker + resx). A wrong manifest name flips ResourceNotFound and leaks raw keys; a
+// Proves the MultitenancyResources catalog is embedded under the name the localizer reads
+// (i18n/{culture}/{Marker}.json). A wrong manifest name flips ResourceNotFound and leaks raw keys; a
 // sl-SI key the neutral catalog lacks is an orphan of a rename or delete. Both are caught here.
 // A missing sl-SI entry is allowed: it falls back to English.
 public sealed class MultitenancyResourcesTests
@@ -18,7 +19,7 @@ public sealed class MultitenancyResourcesTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddLocalization(o => o.ResourcesPath = "");
+        services.AddTrislabTranslations();
         return services.BuildServiceProvider()
             .GetRequiredService<IStringLocalizerFactory>()
             .Create(typeof(MultitenancyResources));
@@ -46,8 +47,8 @@ public sealed class MultitenancyResourcesTests
     [Fact]
     public void Every_slSI_key_exists_in_the_neutral_catalog()
     {
-        var neutral = KeysFor(string.Empty);   // MultitenancyResources.resx (English / fallback)
-        var sl = KeysFor("sl-SI");                 // MultitenancyResources.sl-SI.resx
+        var neutral = KeysFor(string.Empty);   // en-US/MultitenancyResources.json (English / fallback)
+        var sl = KeysFor("sl-SI");                 // sl-SI/MultitenancyResources.json
 
         neutral.ShouldNotBeEmpty();
         sl.Except(neutral, StringComparer.Ordinal)
@@ -65,13 +66,13 @@ public sealed class MultitenancyResourcesTests
             CultureInfo.CurrentUICulture = new CultureInfo("en-US");
             var en = localizer["Multitenancy.RootTenantCannotBeDeactivated"];
             en.ResourceNotFound.ShouldBeFalse(
-                "resx did not resolve 'Multitenancy.RootTenantCannotBeDeactivated' for en-US — check ResourcesPath/resx manifest name.");
+                "catalog did not resolve 'Multitenancy.RootTenantCannotBeDeactivated' for en-US — check the catalog's Localization/<culture>/<Marker>.json is embedded.");
             en.Value.ShouldBe("The root tenant cannot be deactivated.");
 
             CultureInfo.CurrentUICulture = new CultureInfo("sl-SI");
             var sl = localizer["Multitenancy.RootTenantCannotBeDeactivated"];
             sl.ResourceNotFound.ShouldBeFalse(
-                "resx did not resolve 'Multitenancy.RootTenantCannotBeDeactivated' for sl-SI — check the .sl-SI catalog manifest name.");
+                "catalog did not resolve 'Multitenancy.RootTenantCannotBeDeactivated' for sl-SI — check the .sl-SI catalog manifest name.");
             sl.Value.ShouldBe("Korenskega najemnika ni mogoče deaktivirati.");
 
             sl.Value.ShouldNotBe(en.Value);

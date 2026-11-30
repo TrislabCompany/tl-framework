@@ -1,14 +1,13 @@
 using Trislab.Framework.Core.Localization;
 using Shouldly;
 using System.Globalization;
-using System.Resources;
 using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Architecture.Tests;
 
 /// <summary>
-/// Code → resx guard: every literal key the code hands to <c>CustomException.Localized</c>, to a
+/// Code → catalog guard: every literal key the code hands to <c>CustomException.Localized</c>, to a
 /// localization wrapper's <c>MessageKey</c> or to an <c>IStringLocalizer&lt;T&gt;</c> must exist in the
 /// neutral catalog it targets, and that catalog entry's <c>{n}</c> placeholders must fit the
 /// arguments passed with it.
@@ -55,7 +54,7 @@ public sealed partial class LocalizedKeyReferenceTests
             "or add the site to NonLiteralKeySites after checking its callers");
 
         scan.Violations.ShouldBeEmpty(
-            "Every key must exist in the neutral (English) resx of the catalog it targets, and that " +
+            "Every key must exist in the en-US file of the catalog it targets, and that " +
             "entry's {n} placeholders must fit the arguments passed with it. Violations:\n  " +
             string.Join("\n  ", scan.Violations));
     }
@@ -149,13 +148,13 @@ public sealed partial class LocalizedKeyReferenceTests
         {
             if (!catalogs.TryGetValue(catalog, out var entries))
             {
-                Violations.Add($"{where} '{key}': '{catalog}' is not an embedded resx catalog");
+                Violations.Add($"{where} '{key}': '{catalog}' is not an embedded JSON catalog");
                 return;
             }
 
             if (!entries.TryGetValue(key, out var value))
             {
-                Violations.Add($"{where} '{key}' is missing from {catalog}.resx");
+                Violations.Add($"{where} '{key}' is missing from en-US/{catalog}.json");
                 return;
             }
 
@@ -163,7 +162,7 @@ public sealed partial class LocalizedKeyReferenceTests
             var needed = indexes.Count == 0 ? 0 : indexes.Max + 1;
             if (needed > argCount)
             {
-                Violations.Add($"{where} '{key}' in {catalog}.resx uses {needed} argument(s) but the call passes {argCount}");
+                Violations.Add($"{where} '{key}' in en-US/{catalog}.json uses {needed} argument(s) but the call passes {argCount}");
             }
         }
     }
@@ -176,7 +175,7 @@ public sealed partial class LocalizedKeyReferenceTests
             // Call sites name the marker by its short name; two markers sharing one would make
             // the lookup pick either catalog.
             catalogs.ContainsKey(marker.Name).ShouldBeFalse($"two catalog markers are named {marker.Name}");
-            catalogs[marker.Name] = CatalogParityTests.OwnEntries(new ResourceManager(marker), CultureInfo.InvariantCulture) ?? [];
+            catalogs[marker.Name] = CatalogParityTests.OwnEntries(marker, SupportedCultures.Default) ?? [];
         }
 
         return catalogs;

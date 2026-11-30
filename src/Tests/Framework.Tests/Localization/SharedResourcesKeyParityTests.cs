@@ -7,7 +7,7 @@ namespace Framework.Tests.Localization;
 // A sl-SI entry is optional: a key the .sl-SI catalog lacks falls back to English at runtime, so a
 // contributor never has to write Slovenian. What fails is a sl-SI key the neutral catalog does not
 // have (left behind by a rename or delete, it never resolves) and a translation whose placeholders
-// drift. Enumerates each culture's own embedded resx (includeParentCultures: false).
+// drift. Enumerates each culture's own embedded catalog (includeParentCultures: false).
 public sealed class SharedResourcesKeyParityTests
 {
     private static List<string> KeysFor(string culture) =>
@@ -45,8 +45,8 @@ public sealed class SharedResourcesKeyParityTests
     [Fact]
     public void Every_slSI_key_exists_in_the_neutral_catalog()
     {
-        var neutral = KeysFor(string.Empty);   // SharedResources.resx (English / fallback)
-        var sl = KeysFor("sl-SI");                 // SharedResources.sl-SI.resx
+        var neutral = KeysFor(string.Empty);   // en-US/SharedResources.json (English / fallback)
+        var sl = KeysFor("sl-SI");                 // sl-SI/SharedResources.json
 
         neutral.ShouldNotBeEmpty();
         sl.Except(neutral, StringComparer.Ordinal)
