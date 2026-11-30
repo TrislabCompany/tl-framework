@@ -14,6 +14,7 @@ using Trislab.Modules.Auditing.Features.v1.GetSecurityAudits;
 using Trislab.Modules.Auditing.Persistence;
 using Hangfire;
 using Hangfire.Common;
+using Trislab.Framework.Jobs;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -44,6 +45,14 @@ public class AuditingModule : IModule
         var retentionOpts = builder.Configuration.GetSection("Auditing:Retention").Get<AuditRetentionOptions>() ?? new AuditRetentionOptions();
         builder.Services.AddSingleton(retentionOpts);
         builder.Services.AddTransient<AuditRetentionJob>();
+        // Schedule the retention purge when the host starts (never while it is built, see AddJobsOnStart).
+        // Registering unconditionally is safe: the job is a no-op when AuditRetentionOptions.Enabled is false.
+        builder.Services.AddJobsOnStart(services =>
+            services.GetService<IRecurringJobManager>()?.AddOrUpdate(
+                "auditing-retention",
+                Job.FromExpression<AuditRetentionJob>(j => j.RunAsync(CancellationToken.None)),
+                services.GetRequiredService<AuditRetentionOptions>().Cron,
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc }));
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<IAuditClient, DefaultAuditClient>();
         builder.Services.AddScoped<ISecurityAudit, SecurityAudit>();
@@ -97,18 +106,5 @@ public class AuditingModule : IModule
         group.MapGetSecurityAuditsEndpoint();
         group.MapGetExceptionAuditsEndpoint();
         group.MapGetAuditSummaryEndpoint();
-
-        // Schedule the retention purge. Registering unconditionally is safe — the job is a no-op
-        // when AuditRetentionOptions.Enabled is false; operators flip the switch in config.
-        var jobManager = endpoints.ServiceProvider.GetService<IRecurringJobManager>();
-        var retentionOpts = endpoints.ServiceProvider.GetService<AuditRetentionOptions>();
-        if (jobManager is not null && retentionOpts is not null)
-        {
-            jobManager.AddOrUpdate(
-                "auditing-retention",
-                Job.FromExpression<AuditRetentionJob>(j => j.RunAsync(CancellationToken.None)),
-                retentionOpts.Cron,
-                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
-        }
     }
 }

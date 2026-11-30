@@ -28,18 +28,25 @@ Queue e-mail with `IBackgroundMailer.Enqueue(request)` (`Jobs/Mail/`), never `jo
 
 ## Recurring jobs — `IRecurringJobManager`
 
-`IJobService` has **no** recurring API. Register recurring jobs in the module's `MapEndpoints` with `IRecurringJobManager.AddOrUpdate<T>(...)`, always `TimeZoneInfo.Utc`:
+`IJobService` has **no** recurring API. Register recurring jobs, and a job queued once per start, in the module's `ConfigureServices` with `AddJobsOnStart` (`Jobs/JobsOnStart.cs`), which runs them when the host starts; always `TimeZoneInfo.Utc`:
 
 ```csharp
-recurringJobs.AddOrUpdate<PurgeOrphanedFilesJob>("files:purge-orphaned",
-    j => j.RunAsync(CancellationToken.None), Cron.Hourly(), new() { TimeZone = TimeZoneInfo.Utc });
+builder.Services.AddJobsOnStart(services =>
+    services.GetService<IRecurringJobManager>()?.AddOrUpdate<PurgeOrphanedFilesJob>("files:purge-orphaned",
+        j => j.RunAsync(CancellationToken.None), Cron.Hourly(), new() { TimeZone = TimeZoneInfo.Utc }));
 ```
+
+Never in `MapEndpoints`: registering reaches the job store, and a host that is only built must not, such as the one `dotnet-getdocument` builds with no database to write the OpenAPI document. `JobsRegisteredOnStartTests` (Architecture.Tests) fails on a job service or a Hangfire static in a `MapEndpoints` body; it reads only that body, so keep job registration out of the helpers and middleware it calls too.
+
+The registrations run in a hosted service (`JobsOnStartService`), before the app takes requests, in the order the modules registered them. One that throws stops the host from starting, as a throw in `MapEndpoints` used to; so a registration throws only when the job store is unusable, never for a reason the app can live with.
 
 Examples in the tree: `PurgeOrphanedFiles`/`PurgeDeletedFiles` (Files), `MonthlyInvoiceJob` (SubscriptionsUsage), `AuditRetentionJob` (Auditing), `WebhookDispatchJob` (Webhooks).
 
 ## Dashboard & config
 
 `/jobs` (default), behind `HangfireOptions.UserName`/`Password` basic auth — both `[Required]`, password `[MinLength(12)]`, so **startup fails in non-dev if unset**.
+
+`UseTrislabJobDashboard` maps Hangfire's dashboard middleware itself and creates it, with the job storage, on the first `/jobs` request (`JobDashboardTests`). Keep it that way, not `UseHangfireDashboard`: that resolves the storage while the pipeline is built, and a host that is only built must not reach the database.
 
 ## Gotchas
 

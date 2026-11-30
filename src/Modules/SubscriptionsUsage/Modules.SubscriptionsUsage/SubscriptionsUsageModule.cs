@@ -32,6 +32,7 @@ using Trislab.Modules.SubscriptionsUsage.Features.v1.Wallets.RejectTopupRequest;
 using Trislab.Modules.SubscriptionsUsage.Services;
 using Hangfire;
 using Hangfire.Common;
+using Trislab.Framework.Jobs;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -57,6 +58,14 @@ public sealed class SubscriptionsUsageModule : IModule
             Trislab.Modules.SubscriptionsUsage.Contracts.Authorization.BillingPermissions.All);
 
         builder.Services.AddTrislabDbContext<BillingDbContext>(BillingDbContext.Schema);
+        // Fire at 00:05 UTC on the 1st of every month; the job bills the previous period. Registered when the host
+        // starts, never while it is built (AddJobsOnStart).
+        builder.Services.AddJobsOnStart(services =>
+            services.GetService<IRecurringJobManager>()?.AddOrUpdate(
+                "billing-monthly-invoices",
+                Job.FromExpression<MonthlyInvoiceJob>(j => j.RunAsync(CancellationToken.None)),
+                "5 0 1 * *",
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc }));
         builder.Services.AddScoped<IDbInitializer, BillingDbInitializer>();
         builder.Services.AddScoped<IUsageReporter, UsageReporter>();
         builder.Services.AddScoped<IBillingService, BillingService>();
@@ -123,16 +132,5 @@ public sealed class SubscriptionsUsageModule : IModule
         group.MapGetTopupRequestsEndpoint();
         group.MapApproveTopupRequestEndpoint();
         group.MapRejectTopupRequestEndpoint();
-
-        var jobManager = endpoints.ServiceProvider.GetService<IRecurringJobManager>();
-        if (jobManager is not null)
-        {
-            // Fire at 00:05 UTC on the 1st of every month; the job bills the previous period.
-            jobManager.AddOrUpdate(
-                "billing-monthly-invoices",
-                Job.FromExpression<MonthlyInvoiceJob>(j => j.RunAsync(CancellationToken.None)),
-                "5 0 1 * *",
-                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
-        }
     }
 }

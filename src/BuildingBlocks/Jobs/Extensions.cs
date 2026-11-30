@@ -4,11 +4,13 @@ using Trislab.Framework.Jobs.Services;
 using Trislab.Framework.Shared.Persistence;
 using Hangfire;
 using Hangfire.Common;
+using Hangfire.Dashboard;
 using Hangfire.PostgreSql;
 using Hangfire.PostgreSql.Factories;
 using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -53,6 +55,9 @@ public static class Extensions
             // attributes on job methods; this host's filters come on top.
             return new JobFilterProviderCollection(JobFilterProviders.Providers, hostFilters);
         });
+
+        // The modules' recurring jobs and start-up jobs, registered when the host starts (AddJobsOnStart).
+        services.AddHostedService<JobsOnStartService>();
 
         // Deferred stale lock cleanup — runs after app starts accepting requests
         services.AddHostedService<HangfireStaleLockCleanupService>();
@@ -111,6 +116,23 @@ public static class Extensions
            }
         };
 
-        return app.UseHangfireDashboard(hangfireOptions.Route, dashboardOptions);
+        // The dashboard needs the job storage, which reaches the database when it is created. It is created on the
+        // dashboard's first request, not while the pipeline is built: a host that is only built (the build-time
+        // OpenAPI document, dotnet-getdocument) must not open a connection. This is what UseHangfireDashboard
+        // maps, with the storage resolved late. PublicationOnly: a first request while the database is down fails,
+        // and the next one tries again instead of rethrowing the cached exception (JobDashboardTests).
+        var services = app.ApplicationServices;
+        var dashboard = new Lazy<AspNetCoreDashboardMiddleware>(() => new AspNetCoreDashboardMiddleware(
+            context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return Task.CompletedTask;
+            },
+            services.GetRequiredService<JobStorage>(),
+            dashboardOptions,
+            DashboardRoutes.Routes),
+            LazyThreadSafetyMode.PublicationOnly);
+
+        return app.Map(hangfireOptions.Route, branch => branch.Run(context => dashboard.Value.Invoke(context)));
     }
 }
