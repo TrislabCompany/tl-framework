@@ -16,12 +16,12 @@ public static class GetDocumentPdfEndpoint
                 async (Guid documentId, IMediator mediator, CancellationToken ct) =>
                 {
                     var file = await mediator.Send(new GetDocumentPdfQuery(documentId), ct).ConfigureAwait(false);
-                    return Results.File(file.Content, file.ContentType, file.FileName);
+                    return TypedResults.File(file.Content, file.ContentType, file.FileName);
                 })
             .WithName("GetInvoiceDocumentPdf")
             .WithSummary("Download an issued document as a PDF")
             .RequirePermission(InvoiceDocumentsPermissions.Documents.View)
-            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .Produces<Stream>(StatusCodes.Status200OK, "application/pdf")
             .Produces(StatusCodes.Status404NotFound);
     }
 }

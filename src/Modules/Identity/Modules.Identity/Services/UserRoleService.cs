@@ -75,7 +75,7 @@ internal sealed class UserRoleService(
             userRoles.Add(new UserRoleDto
             {
                 RoleId = role.Id,
-                RoleName = role.Name,
+                RoleName = role.Name ?? string.Empty,
                 Description = role.Description,
                 Enabled = membershipSet.Contains(role.Name!)
             });
@@ -148,23 +148,23 @@ internal sealed class UserRoleService(
 
         foreach (var userRole in userRoles)
         {
-            if (await roleManager.FindByNameAsync(userRole.RoleName!) is null)
+            if (await roleManager.FindByNameAsync(userRole.RoleName) is null)
             {
                 continue;
             }
 
             if (userRole.Enabled)
             {
-                if (!await userManager.IsInRoleAsync(user, userRole.RoleName!))
+                if (!await userManager.IsInRoleAsync(user, userRole.RoleName))
                 {
-                    await userManager.AddToRoleAsync(user, userRole.RoleName!);
-                    assignedRoles.Add(userRole.RoleName!);
+                    await userManager.AddToRoleAsync(user, userRole.RoleName);
+                    assignedRoles.Add(userRole.RoleName);
                 }
             }
-            else if (await userManager.IsInRoleAsync(user, userRole.RoleName!))
+            else if (await userManager.IsInRoleAsync(user, userRole.RoleName))
             {
-                await userManager.RemoveFromRoleAsync(user, userRole.RoleName!);
-                removedRoles.Add(userRole.RoleName!);
+                await userManager.RemoveFromRoleAsync(user, userRole.RoleName);
+                removedRoles.Add(userRole.RoleName);
             }
         }
 

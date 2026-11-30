@@ -14,5 +14,11 @@ public sealed class AssignUserRolesCommandValidator : AbstractValidator<AssignUs
 
         RuleFor(x => x.UserRoles)
             .NotNull().WithMessage(_ => localizer["Validation.UserRolesRequired"]);
+
+        // The assignment goes by name (UserRoleService): a role without one is a bad request, not a failed lookup.
+        RuleForEach(x => x.UserRoles)
+            .NotNull().WithMessage(_ => localizer["Validation.RoleNameRequired"])
+            .ChildRules(role => role.RuleFor(r => r.RoleName)
+                .NotEmpty().WithMessage(_ => localizer["Validation.RoleNameRequired"]));
     }
 }

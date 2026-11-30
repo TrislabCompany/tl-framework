@@ -24,7 +24,7 @@ public static class GetMyTenantStatusEndpoint
                 }
 
                 var status = await tenantService.GetStatusAsync(tenantId, cancellationToken).ConfigureAwait(false);
-                return Results.Ok(status);
+                return TypedResults.Ok(status);
             })
             .WithName("GetMyTenantStatus")
             .WithSummary("Get the calling tenant's status")

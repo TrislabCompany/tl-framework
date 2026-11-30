@@ -15,7 +15,7 @@ public static class CreateDocumentDraftEndpoint
     {
         return endpoints.MapPost("/documents",
                 async (CreateDocumentDraftCommand command, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(command, ct)))
+                    TypedResults.Ok(await mediator.Send(command, ct)))
             .WithName("CreateInvoiceDocumentDraft")
             .WithSummary("Create a draft quote, pro forma, invoice, credit note or advance invoice")
             .RequirePermission(InvoiceDocumentsPermissions.Documents.Create)

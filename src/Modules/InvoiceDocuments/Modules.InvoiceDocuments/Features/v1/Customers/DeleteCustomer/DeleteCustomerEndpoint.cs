@@ -14,7 +14,7 @@ public static class DeleteCustomerEndpoint
     {
         return endpoints.MapDelete("/customers/{customerId:guid}",
                 async (Guid customerId, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(new DeleteCustomerCommand(customerId), ct)))
+                    TypedResults.Ok(await mediator.Send(new DeleteCustomerCommand(customerId), ct)))
             .WithName("DeleteInvoiceCustomer")
             .WithSummary("Delete a customer")
             .RequirePermission(InvoiceDocumentsPermissions.Customers.Delete);

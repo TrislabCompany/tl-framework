@@ -16,7 +16,7 @@ public static class UpdateItemEndpoint
                 async (Guid itemId, UpdateItemCommand body, IMediator mediator, CancellationToken ct) =>
                 {
                     ArgumentNullException.ThrowIfNull(body);
-                    return Results.Ok(await mediator.Send(body with { ItemId = itemId }, ct));
+                    return TypedResults.Ok(await mediator.Send(body with { ItemId = itemId }, ct));
                 })
             .WithName("UpdateInvoiceItem")
             .WithSummary("Update an item")

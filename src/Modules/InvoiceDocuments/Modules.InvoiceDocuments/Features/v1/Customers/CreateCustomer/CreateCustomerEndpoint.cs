@@ -15,7 +15,7 @@ public static class CreateCustomerEndpoint
     {
         return endpoints.MapPost("/customers",
                 async (CreateCustomerCommand command, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(command, ct)))
+                    TypedResults.Ok(await mediator.Send(command, ct)))
             .WithName("CreateInvoiceCustomer")
             .WithSummary("Create a customer")
             .RequirePermission(InvoiceDocumentsPermissions.Customers.Create)

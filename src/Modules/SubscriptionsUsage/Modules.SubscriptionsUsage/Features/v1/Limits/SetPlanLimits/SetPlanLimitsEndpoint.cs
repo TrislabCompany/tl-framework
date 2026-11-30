@@ -17,7 +17,7 @@ public static class SetPlanLimitsEndpoint
                 {
                     ArgumentNullException.ThrowIfNull(body);
                     var command = body with { PlanId = planId };
-                    return Results.Ok(await mediator.Send(command, ct));
+                    return TypedResults.Ok(await mediator.Send(command, ct));
                 })
             .WithName("SetPlanLimits")
             .WithSummary("Replace a plan's limits per usage meter")

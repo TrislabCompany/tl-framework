@@ -16,7 +16,7 @@ public static class UpdateDocumentDraftEndpoint
                 async (Guid documentId, UpdateDocumentDraftCommand body, IMediator mediator, CancellationToken ct) =>
                 {
                     ArgumentNullException.ThrowIfNull(body);
-                    return Results.Ok(await mediator.Send(body with { DocumentId = documentId }, ct));
+                    return TypedResults.Ok(await mediator.Send(body with { DocumentId = documentId }, ct));
                 })
             .WithName("UpdateInvoiceDocumentDraft")
             .WithSummary("Change a draft document")

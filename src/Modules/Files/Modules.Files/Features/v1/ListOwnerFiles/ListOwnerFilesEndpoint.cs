@@ -13,7 +13,7 @@ public static class ListOwnerFilesEndpoint
     internal static RouteHandlerBuilder MapListOwnerFilesEndpoint(this IEndpointRouteBuilder endpoints)
         => endpoints.MapGet("",
                 async (string ownerType, Guid ownerId, int? pageNumber, int? pageSize, IMediator mediator, CancellationToken cancellationToken) =>
-                    Results.Ok(await mediator.Send(
+                    TypedResults.Ok(await mediator.Send(
                         new ListOwnerFilesQuery(ownerType, ownerId, pageNumber ?? 1, pageSize ?? 20), cancellationToken)))
             .WithName("ListOwnerFiles")
             .WithSummary("List the files attached to one owner, as its owner type's policy allows")

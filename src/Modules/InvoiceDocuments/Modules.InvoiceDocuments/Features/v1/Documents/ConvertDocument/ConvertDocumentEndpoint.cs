@@ -15,7 +15,7 @@ public static class ConvertDocumentEndpoint
     {
         return endpoints.MapPost("/documents/{documentId:guid}/convert",
                 async (Guid documentId, DocumentType targetType, IMediator mediator, CancellationToken ct) =>
-                    Results.Ok(await mediator.Send(new ConvertDocumentCommand(documentId, targetType), ct)))
+                    TypedResults.Ok(await mediator.Send(new ConvertDocumentCommand(documentId, targetType), ct)))
             .WithName("ConvertInvoiceDocument")
             .WithSummary("Convert an issued quote or pro forma into a draft of another type")
             .RequirePermission(InvoiceDocumentsPermissions.Documents.Create);

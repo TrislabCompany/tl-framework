@@ -30,13 +30,13 @@ public static class UpdateUserEndpoint
             request.ExpectedConcurrencyStamps = ReadExpectedConcurrencyStamps(httpRequest);
 
             await mediator.Send(request, cancellationToken);
-            return TypedResults.Ok();
+            return TypedResults.NoContent();
         })
         .WithName("UpdateUserProfile")
         .WithSummary("Update user profile")
         .RequireAuthorization()
         .WithDescription("Update profile details for the authenticated user. Any signed-in user may edit their own profile; no admin permission required. Echo the ETag from GET /identity/profile in If-Match and a stale full-representation update is rejected with 412 instead of silently overwriting a concurrent change.")
-        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status204NoContent)
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status400BadRequest)
         .Produces(StatusCodes.Status412PreconditionFailed);

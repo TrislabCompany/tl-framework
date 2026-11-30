@@ -77,6 +77,10 @@ public class AuditingModule : IModule
         builder.Services.AddSingleton<IAuditSink, SqlAuditSink>();
         builder.Services.AddSingleton<IAuditDlqSink, FileAuditDlqSink>();
         builder.Services.AddHostedService<AuditBackgroundWorker>();
+
+        // Every OpenAPI document (one per API version) types AuditTag as the number the API writes.
+        builder.Services.ConfigureAll<Microsoft.AspNetCore.OpenApi.OpenApiOptions>(
+            options => options.AddSchemaTransformer<Infrastructure.OpenApi.NumericEnumSchemaTransformer>());
     }
 
     public void ConfigureMiddleware(IApplicationBuilder app)

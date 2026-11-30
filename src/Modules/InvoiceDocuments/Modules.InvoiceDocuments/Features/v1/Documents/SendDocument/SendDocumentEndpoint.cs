@@ -16,7 +16,7 @@ public static class SendDocumentEndpoint
                 async (Guid documentId, SendDocumentCommand body, IMediator mediator, CancellationToken ct) =>
                 {
                     ArgumentNullException.ThrowIfNull(body);
-                    return Results.Ok(await mediator.Send(body with { DocumentId = documentId }, ct));
+                    return TypedResults.Ok(await mediator.Send(body with { DocumentId = documentId }, ct));
                 })
             .WithName("SendInvoiceDocument")
             .WithSummary("E-mail an issued document to the customer, with its PDF")

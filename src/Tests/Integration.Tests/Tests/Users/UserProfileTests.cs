@@ -41,7 +41,7 @@ public sealed class UserProfileTests
             });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var profile = await userClient.GetAsync($"{TestConstants.IdentityBasePath}/profile");
         var dto = await profile.DeserializeAsync<UserDto>();
@@ -68,7 +68,7 @@ public sealed class UserProfileTests
             });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var profile = await userClient.GetAsync($"{TestConstants.IdentityBasePath}/profile");
         var dto = await profile.DeserializeAsync<UserDto>();
@@ -95,7 +95,7 @@ public sealed class UserProfileTests
             });
 
         // Assert — request succeeds but only the caller's own profile is touched.
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var victimRecord = await adminClient.GetAsync(
             $"{TestConstants.IdentityBasePath}/users/{victim.UserId}");
@@ -154,7 +154,7 @@ public sealed class UserProfileTests
                 lastName = "Souza",
                 locale = "sl-SI"
             });
-        chosen.StatusCode.ShouldBe(HttpStatusCode.OK);
+        chosen.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Act — a text-only edit whose form serialises the untouched locale field as "".
         var response = await userClient.PutAsJsonAsync(
@@ -166,7 +166,7 @@ public sealed class UserProfileTests
             });
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var profile = await userClient.GetAsync($"{TestConstants.IdentityBasePath}/profile");
         var dto = await profile.DeserializeAsync<UserDto>();
@@ -209,8 +209,8 @@ public sealed class UserProfileTests
         using var secondClient = await _auth.CreateAuthenticatedClientAsync(second.Email, second.Password);
 
         var sameValues = new { firstName = "Same", lastName = "Person", phoneNumber = "5550002222" };
-        (await PutProfileAsync(firstClient, sameValues, ifMatch: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await PutProfileAsync(secondClient, sameValues, ifMatch: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await PutProfileAsync(firstClient, sameValues, ifMatch: null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await PutProfileAsync(secondClient, sameValues, ifMatch: null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Act
         var firstRead = await firstClient.GetAsync($"{TestConstants.IdentityBasePath}/profile");
@@ -237,7 +237,7 @@ public sealed class UserProfileTests
         var response = await PutProfileAsync(userClient, new { firstName = "Matched" }, etag);
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var reread = await userClient.GetAsync($"{TestConstants.IdentityBasePath}/profile");
         var dto = await reread.DeserializeAsync<UserDto>();
@@ -265,7 +265,7 @@ public sealed class UserProfileTests
             userClient,
             new { firstName = "Concurrent", lastName = "Winner", phoneNumber = "5550001111" },
             ifMatch: null);
-        concurrent.StatusCode.ShouldBe(HttpStatusCode.OK);
+        concurrent.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Act — the first caller saves the snapshot it loaded before that write.
         var response = await PutProfileAsync(
@@ -293,14 +293,14 @@ public sealed class UserProfileTests
         using var userClient = await _auth.CreateAuthenticatedClientAsync(user.Email, user.Password);
 
         var profile = new { firstName = "Same", lastName = "Person" };
-        (await PutProfileAsync(userClient, profile, ifMatch: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await PutProfileAsync(userClient, profile, ifMatch: null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var staleETag = await ReadProfileETagAsync(userClient);
 
         var switched = await PutProfileAsync(
             userClient,
             new { firstName = "Same", lastName = "Person", locale = "sl-SI" },
             ifMatch: null);
-        switched.StatusCode.ShouldBe(HttpStatusCode.OK);
+        switched.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Act
         var response = await PutProfileAsync(userClient, new { firstName = "Stale", lastName = "Person" }, staleETag);
@@ -332,7 +332,7 @@ public sealed class UserProfileTests
         var response = await PutProfileAsync(userClient, new { firstName = "AfterSignIn" }, etag);
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var profile = await userClient.GetAsync($"{TestConstants.IdentityBasePath}/profile");
         var dto = await profile.DeserializeAsync<UserDto>();
@@ -377,7 +377,7 @@ public sealed class UserProfileTests
         var response = await PutProfileAsync(userClient, new { firstName = "Wildcard" }, "*");
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var profile = await userClient.GetAsync($"{TestConstants.IdentityBasePath}/profile");
         var dto = await profile.DeserializeAsync<UserDto>();
@@ -436,7 +436,7 @@ public sealed class UserProfileTests
         var response = await PutProfileAsync(userClient, new { firstName = "Listed" }, $"\"someone-elses-tag\", {etag}");
 
         // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var profile = await userClient.GetAsync($"{TestConstants.IdentityBasePath}/profile");
         var dto = await profile.DeserializeAsync<UserDto>();
@@ -461,7 +461,7 @@ public sealed class UserProfileTests
 
         var staleETag = await ReadProfileETagAsync(userClient);
         var concurrent = await PutProfileAsync(userClient, new { firstName = "Concurrent" }, ifMatch: null);
-        concurrent.StatusCode.ShouldBe(HttpStatusCode.OK);
+        concurrent.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Act
         var response = await PutProfileAsync(
