@@ -81,6 +81,7 @@ public enum SecurityAction
     AccountLocked = 45,
     AccountUnlocked = 46,
     InvitedByProductAdmin = 47,
+    SignInLinked = 48,
 }
 
 /// <summary>

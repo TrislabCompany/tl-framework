@@ -30,6 +30,7 @@ public sealed class EndpointAuthorizationTests
         ["POST api/v{version:apiVersion}/identity/token/issue"] = "Sign-in itself: the caller has no token yet. Rate limited with the auth policy.",
         ["POST api/v{version:apiVersion}/identity/token/select"] = "Finishes a sign-in that answered with the tenant list: the caller has only the short-lived selection token. Rate limited.",
         ["POST api/v{version:apiVersion}/identity/token/key"] = "Exchanges a service account's API key for a short access token; the caller has only the key. Rate limited with the auth policy.",
+        ["POST api/v{version:apiVersion}/identity/token/sso"] = "Single sign-on: the BFF sends the provider's ID token, which is the only credential. Rate limited with the auth policy.",
         ["POST api/v{version:apiVersion}/identity/token/refresh"] = "Exchanges a refresh token for a new access token; the access token has expired. Rate limited.",
         ["POST api/v{version:apiVersion}/identity/invitations/accept"] = "The invited owner accepts: a new account has no password yet to sign in with; an existing account must still be signed in, which the handler checks. Rate limited.",
         ["POST api/v{version:apiVersion}/identity/self-register"] = "A new user registers before signing in. Rate limited.",

@@ -102,6 +102,10 @@
   "Identity.ApiKeyNotFound": "Ključ API ni najden.",
   "Identity.ApiKeyInvalid": "Ključ API je neveljaven, potekel ali preklican.",
   "Identity.AccountLockedByProductAdmin": "Vaš račun je zaklenjen. Obrnite se na podporo.",
+  "Identity.SsoFailed": "Enotna prijava ni uspela. Poskusite znova.",
+  "Identity.SsoEmailNotVerified": "Vaš ponudnik identitete ni potrdil vašega e-poštnega naslova, zato ga ni mogoče povezati z računom.",
+  "Identity.SsoNoAccount": "Noben račun ne uporablja tega e-poštnega naslova. Za povabilo prosite skrbnika.",
+  "Identity.SsoUnavailable": "Ponudnik identitete ni dosegljiv. Poskusite znova pozneje ali se prijavite z geslom.",
   "Identity.CannotLockOwnAccount": "Svojega računa ne morete zakleniti.",
   "Identity.ProductAdminOnly": "To lahko stori samo skrbnik produkta.",
   "Identity.TenantNotFound": "Najemnika ni mogoče najti."

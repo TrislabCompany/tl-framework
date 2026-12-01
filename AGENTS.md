@@ -51,7 +51,7 @@ apps built from them (the hosts, the React apps, the samples) live in `tl-produc
 
 | Path | What |
 |------|------|
-| `src/BuildingBlocks/` | Shared framework libraries (Core, Persistence, Web, Caching, Eventing, Storage, Quota, Tenancy, Bff…). **Protected — see below.** |
+| `src/BuildingBlocks/` | Shared framework libraries (Core, Persistence, Web, Caching, Eventing, Storage, Quota, Tenancy, Bff…). Every module depends on them: test every module a change touches. |
 | `src/Modules/{Name}/` | Bounded contexts. Each has a runtime project + a `.Contracts` project (its only public API), and ships its own EF migrations in `Migrations/`. |
 | `src/Tests/` | Per-module tests, `Architecture.Tests` (NetArchTest), `Integration.Tests` (Testcontainers). |
 | `src/Tests/TestHost` | The test host: the framework's modules plus one tiny test module, composed like a product's host. `Integration.Tests` and `Integration.Middleware.Tests` run on it in process; it also runs on its own (`compose.yaml`) for performance and security scans. Never packed or deployed. |
@@ -102,7 +102,7 @@ the integration, performance and security tests; a product runs them in its own 
 
 ## Development mode: breaking changes are allowed
 
-The framework, the starters and the products are still in development. No product runs in production, and there is no real data to keep. Until Trislab ends this mode here, it overrides every compatibility rule in this repository (the platform contract below, `api-conventions.md`, `buildingblocks-protection.md`, `docs/packages.md`, `docs/architecture.md`):
+The framework, the starters and the products are still in development. No product runs in production, and there is no real data to keep. Until Trislab ends this mode here, it overrides every compatibility rule in this repository (the platform contract below, `api-conventions.md`, `docs/packages.md`, `docs/architecture.md`):
 
 - **Change in place.** Rename or remove an endpoint, a field, a contract, an event, a setting or a public type when that gives the better design. No `v2` endpoint or event, no `[Obsolete]` step, no expand and contract.
 - **Migrations may break.** A migration may drop, rename or reshape columns and tables, with no data migration. Add a new migration; never edit one that is already on `main`.
@@ -123,7 +123,7 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 1. **Module boundaries** — a module references another module only through its `.Contracts` project, never its runtime project. Enforced by `Architecture.Tests`.
 2. **A product registers a module in FOUR places** — its API host's `Program.cs` Mediator `o.Assemblies` (two markers each) + `moduleAssemblies` array, **and the identical pair in its migrator's `Program.cs`** (both in the starter; `src/Tests/TestHost` does the same for the tests). A missing Mediator marker = handlers silently undiscovered. See `architecture.md`.
 3. **Tenant isolation is default-ON** via `BaseDbContext`. Opt out only via `IGlobalEntity`. Subclass DbContexts call `base.OnModelCreating` **last**. See `database.md`.
-4. **Do NOT modify `src/BuildingBlocks`** without explicit approval — shared by every module, wide blast radius.
+4. **A change to `src/BuildingBlocks` is tested against every module** — they all depend on it, so run the affected tests (`scripts/affected-tests.ps1`), which cover every module it touches.
 5. **Mediator handlers must be `public sealed`**, return `ValueTask<T>`, and `.ConfigureAwait(false)` every await.
 6. **Structured logging only** — no string interpolation in log messages; use message templates / `[LoggerMessage]`.
 7. **Propagate `CancellationToken`** into every EF/IO call; add as `= default` on public service methods.
@@ -155,7 +155,6 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 | Localization (i18n), request culture, resource catalogs, localized exceptions | `localization.md` |
 | Unit test conventions, what to test, NetArchTest, how agents run tests | `testing.md` |
 | Integration tests (Testcontainers harness + gotchas) | `integration-testing.md` |
-| **Modifying `src/BuildingBlocks`** (read first — it's protected) | `buildingblocks-protection.md` |
 | A specific module's quirks | `modules/{module}.md` (identity, multitenancy, files, webhooks, auditing, subscriptions-usage, invoice-documents, invoice-documents-si, notifications, translations) |
 
 **Frontend** (`packages/`)

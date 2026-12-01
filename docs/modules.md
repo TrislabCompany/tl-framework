@@ -20,7 +20,7 @@ The samples Catalog, Tickets and Chat show how a module is built. They are not p
 | Translations | Texts a product changes without a release, by language, namespace and key, for the API's messages and the front ends alike. Global, cached in HybridCache, served to the front ends with an ETag, managed by the product admin (`.claude/rules/localization.md`) | Optional |
 | Webhooks | A tenant's outgoing webhooks, signed and retried | Optional |
 
-The building blocks in `src/BuildingBlocks` are not modules: every module depends on them, so change them rarely and with care (`.claude/rules/buildingblocks-protection.md`).
+The building blocks in `src/BuildingBlocks` are not modules: every module depends on them, so a change to one is tested against every module it touches.
 
 Every module works in multi-tenant mode. All of them also work in single-tenant mode except Multitenancy and SubscriptionsUsage, which need a tenant catalog ([section 5](#5-tenancy-modes)).
 

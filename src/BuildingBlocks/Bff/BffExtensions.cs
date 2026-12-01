@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -60,22 +61,29 @@ public static class BffExtensions
             sp.GetRequiredService<IOptions<BffOptions>>().Value.ApiBaseAddress!));
         services.TryAddSingleton<BffSessionStore>();
         services.TryAddSingleton<BffTokenService>();
+        BffSso.AddSso(services, configuration);
         return services;
     }
 
-    /// <summary>Maps <c>/bff/session</c>, <c>/bff/logout</c> and the forwarding of <c>/api</c>.</summary>
+    /// <summary>
+    /// Maps <c>/bff/session</c>, <c>/bff/logout</c>, single sign-on (<c>/bff/sso/{provider}/login</c> and its
+    /// callback) and the forwarding of <c>/api</c>.
+    /// </summary>
     public static IEndpointRouteBuilder MapTrislabBff(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
         endpoints.MapGet("/bff/session", SessionAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/logout", LogoutAsync).ExcludeFromDescription();
+        endpoints.MapGet("/bff/sso/{provider}/login", SsoLogin).ExcludeFromDescription();
+        endpoints.MapPost("/bff/sso/{provider}/callback", SsoCallbackAsync).ExcludeFromDescription();
+        endpoints.MapPost("/bff/sso/two-factor", SsoTwoFactorAsync).ExcludeFromDescription();
         endpoints.Map("/api/{**rest}", ForwardAsync).ExcludeFromDescription();
         return endpoints;
     }
 
     private static async Task<IResult> SessionAsync(
-        HttpContext context, BffTokenService tokens, IOptions<BffOptions> options)
+        HttpContext context, BffTokenService tokens, BffSsoSignIn sso, IOptions<BffOptions> options)
     {
         var sessionId = context.Request.Cookies[options.Value.CookieName];
         var session = sessionId is null ? null : await tokens.GetFreshAsync(sessionId, context.RequestAborted).ConfigureAwait(false);
@@ -84,11 +92,87 @@ public static class BffExtensions
             context.Response.Cookies.Delete(options.Value.CookieName, BffDefaults.SessionCookie(null));
         }
 
-        return Results.Ok(new { isSignedIn = session is not null });
+        // After SSO, an account with an authenticator app gives its code, and a user with several tenants and no
+        // default chooses one, as after a password sign-in.
+        var choice = session is null ? sso.ReadChoice(context) : null;
+        var twoFactorRequired = session is null && await sso.ReadPendingAsync(context).ConfigureAwait(false) is not null;
+        return Results.Ok(new { isSignedIn = session is not null, tenantSelection = choice, twoFactorRequired });
     }
 
+    private static IResult SsoLogin(string provider, string? returnUrl, string? tenant, IOptions<BffOptions> options)
+    {
+        if (BffSso.ProviderName(options.Value, provider) is not { } name)
+        {
+            return Results.NotFound();
+        }
+
+        if (!string.IsNullOrEmpty(tenant) && !BffSso.IsTenantId(tenant))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The tenant is not a tenant id.");
+        }
+
+        var properties = new AuthenticationProperties { RedirectUri = BffSso.LocalOrRoot(returnUrl) };
+        if (!string.IsNullOrWhiteSpace(tenant))
+        {
+            properties.Items[BffSso.TenantItem] = tenant;
+        }
+
+        return Results.Challenge(properties, [BffSso.SchemePrefix + name]);
+    }
+
+    private static async Task SsoCallbackAsync(HttpContext context, string provider, IOptions<BffOptions> options)
+    {
+        // The OIDC handler answers its own callback. A WebApplication adds the authentication middleware itself, which
+        // then answers first; this endpoint does it for a host without it. Without a provider configured there are no
+        // authentication services at all.
+        var handlers = context.RequestServices.GetService<IAuthenticationHandlerProvider>();
+        if (handlers is null
+            || BffSso.ProviderName(options.Value, provider) is not { } name
+            || await handlers.GetHandlerAsync(context, BffSso.SchemePrefix + name).ConfigureAwait(false) is not IAuthenticationRequestHandler handler
+            || !await handler.HandleRequestAsync().ConfigureAwait(false))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+
+    /// <summary>
+    /// The authenticator code of an SSO sign-in that waits for it: the BFF sends the provider's ID token again, with the
+    /// code. A wrong code may be typed again until the account locks out; the sign-in waits at most 5 minutes.
+    /// </summary>
+    private static async Task<IResult> SsoTwoFactorAsync(HttpContext context, BffSsoSignIn sso, SsoTwoFactorRequest body)
+    {
+        if (!HasCsrfHeader(context))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "The X-CSRF header is missing.");
+        }
+
+        if (await sso.ReadPendingAsync(context).ConfigureAwait(false) is not { } pending)
+        {
+            return Refused(StatusCodes.Status401Unauthorized, BffSso.ExpiredCode);
+        }
+
+        if (string.IsNullOrWhiteSpace(body?.Code))
+        {
+            return Refused(StatusCodes.Status400BadRequest, BffSso.TwoFactorRequiredCode);
+        }
+
+        var answer = await sso.ExchangeAsync(context, pending, body.Code).ConfigureAwait(false);
+        var (outcome, choice) = await sso.ApplyAsync(context, pending, answer).ConfigureAwait(false);
+        return outcome switch
+        {
+            BffSsoOutcome.SignedIn => Results.Ok(new { isSignedIn = true }),
+            BffSsoOutcome.ChooseTenant => Results.Ok(new { isSignedIn = false, tenantSelection = choice }),
+            _ => Refused(answer.StatusCode >= 400 ? answer.StatusCode : StatusCodes.Status401Unauthorized,
+                answer.ErrorCode ?? BffSso.FailedCode),
+        };
+    }
+
+    private static IResult Refused(int status, string code) =>
+        Results.Problem(statusCode: status, title: "Single sign-on was refused.",
+            extensions: new Dictionary<string, object?> { ["code"] = code });
+
     private static async Task<IResult> LogoutAsync(
-        HttpContext context, BffTokenService tokens, BffSessionStore store, IOptions<BffOptions> options)
+        HttpContext context, BffTokenService tokens, BffSessionStore store, BffSsoSignIn sso, IOptions<BffOptions> options)
     {
         if (!HasCsrfHeader(context))
         {
@@ -109,6 +193,8 @@ public static class BffExtensions
         }
 
         context.Response.Cookies.Delete(options.Value.CookieName, BffDefaults.SessionCookie(null));
+        sso.ClearChoice(context);
+        await sso.ClearPendingAsync(context).ConfigureAwait(false);
         return Results.NoContent();
     }
 
@@ -135,6 +221,14 @@ public static class BffExtensions
         }
 
         var path = request.Path.Value ?? string.Empty;
+        if (string.Equals(path, o.SsoRoute, StringComparison.OrdinalIgnoreCase))
+        {
+            // Only the BFF itself sends an ID token there, after the code flow: from anyone else it would make a
+            // session out of a token without the flow's state, nonce and PKCE.
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
         if (!passThrough && string.Equals(path, o.RefreshRoute, StringComparison.OrdinalIgnoreCase))
         {
             // The BFF refreshes; a browser session has no refresh token to send.
@@ -173,3 +267,7 @@ public static class BffExtensions
     private static bool HasCsrfHeader(HttpContext context) =>
         context.Request.Headers.TryGetValue(BffDefaults.CsrfHeader, out var value) && !string.IsNullOrWhiteSpace(value);
 }
+
+/// <summary>The body of <c>POST /bff/sso/two-factor</c>.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Instantiated by minimal-API body binding")]
+internal sealed record SsoTwoFactorRequest(string? Code);

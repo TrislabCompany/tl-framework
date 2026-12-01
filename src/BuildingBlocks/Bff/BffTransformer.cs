@@ -79,6 +79,10 @@ internal sealed class BffTransformer(
 
             httpContext.Response.Cookies.Append(options.CookieName, sessionId,
                 BffDefaults.SessionCookie(new DateTimeOffset(session.RefreshTokenExpiresAtUtc, TimeSpan.Zero)));
+            if (httpContext.Request.Cookies.ContainsKey(BffSso.ChoiceCookieName(options)))
+            {
+                httpContext.Response.Cookies.Delete(BffSso.ChoiceCookieName(options), BffDefaults.SessionCookie(null));
+            }
 
             foreach (var field in TokenFields)
             {

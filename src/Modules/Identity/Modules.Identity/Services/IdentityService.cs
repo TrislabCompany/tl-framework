@@ -38,15 +38,18 @@ public sealed class IdentityService : IIdentityService
     private readonly ILogger<IdentityService> _logger;
     private readonly IEventTenantScope _tenantScope;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly TwoFactorVerifier _twoFactor;
 
     public IdentityService(
         UserManager<TrislabUser> userManager,
         ILogger<IdentityService> logger,
         IEventTenantScope tenantScope,
         IServiceScopeFactory scopeFactory,
-        IdentityAuditor auditor)
+        IdentityAuditor auditor,
+        TwoFactorVerifier twoFactor)
     {
         _auditor = auditor;
+        _twoFactor = twoFactor;
         _userManager = userManager;
         _logger = logger;
         _tenantScope = tenantScope;
@@ -68,34 +71,10 @@ public sealed class IdentityService : IIdentityService
 
         if (user.TwoFactorEnabled)
         {
-            await VerifyTwoFactorOrThrowAsync(user, twoFactorCode);
+            await _twoFactor.VerifyOrThrowAsync(user, twoFactorCode);
         }
 
         return user.Id;
-    }
-
-    private async Task VerifyTwoFactorOrThrowAsync(TrislabUser user, string? twoFactorCode)
-    {
-        if (string.IsNullOrWhiteSpace(twoFactorCode))
-        {
-            throw new CustomException(
-                "two_factor_required: An authenticator code is required to complete sign-in.",
-                errors: null,
-                HttpStatusCode.Unauthorized)
-                .Localized<IdentityResources>("Identity.TwoFactorRequired");
-        }
-
-        var valid = await _userManager.VerifyTwoFactorTokenAsync(
-            user,
-            _userManager.Options.Tokens.AuthenticatorTokenProvider,
-            twoFactorCode);
-
-        if (!valid)
-        {
-            _logger.LogWarning("Invalid two-factor code for user {UserId}", user.Id);
-            throw new UnauthorizedException("two_factor_invalid: The authenticator code is invalid or expired.")
-                .Localized<IdentityResources>("Identity.TwoFactorInvalid");
-        }
     }
 
     public async Task<UserTokenClaims?>
@@ -214,8 +193,9 @@ public sealed class IdentityService : IIdentityService
             throw new UnauthorizedException();
         }
 
-        // Successful authentication resets the failed-attempt counter.
-        if (_userManager.SupportsUserLockout && await _userManager.GetAccessFailedCountAsync(user) > 0)
+        // A right password resets the failed-attempt counter, unless a second factor follows: then only a right code
+        // does (TwoFactorVerifier), or guessing codes after a right password would never lock the account.
+        if (_userManager.SupportsUserLockout && !user.TwoFactorEnabled && await _userManager.GetAccessFailedCountAsync(user) > 0)
         {
             await _userManager.ResetAccessFailedCountAsync(user);
         }

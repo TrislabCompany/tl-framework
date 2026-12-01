@@ -28,6 +28,7 @@ public sealed class IdentityGlobalEntitiesTests
         "ImpersonationGrant",
         "ImpersonationRequest",
         "SignInSelection",
+        "UsedSsoToken",
         "ApiKey",
     ];
 

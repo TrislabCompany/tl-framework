@@ -18,7 +18,9 @@ namespace Integration.Tests.Infrastructure;
 /// </summary>
 internal static class OutboxDrain
 {
-    private const int MaxPasses = 10;
+    // A guard against a loop, not a budget: the pass that clears nothing ends the drain. Ten passes (1000 rows) were
+    // too few once the suite's backlog grew: a test's own row sat behind it and was never dispatched.
+    private const int MaxPasses = 100;
 
     public static async Task DrainAsync(IServiceProvider services)
     {

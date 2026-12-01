@@ -172,6 +172,19 @@ public class MembershipInvitationConfig : IEntityTypeConfiguration<MembershipInv
     }
 }
 
+public class UsedSsoTokenConfig : IEntityTypeConfiguration<UsedSsoToken>
+{
+    public void Configure(EntityTypeBuilder<UsedSsoToken> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("UsedSsoTokens", IdentityModuleConstants.SchemaName);
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever().HasMaxLength(64);
+        builder.HasIndex(t => t.ExpiresOnUtc);
+    }
+}
+
 public class SignInSelectionConfig : IEntityTypeConfiguration<SignInSelection>
 {
     public void Configure(EntityTypeBuilder<SignInSelection> builder)

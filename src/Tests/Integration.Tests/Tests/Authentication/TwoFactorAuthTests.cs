@@ -89,6 +89,23 @@ public sealed class TwoFactorAuthTests
     }
 
     [Fact]
+    public async Task Login_Should_LockTheAccount_When_TheCodeIsGuessed_AfterARightPassword()
+    {
+        var (email, password) = await CreateConfirmedUserAsync();
+        await EnableTwoFactorAsync(email);
+
+        // Each attempt has the right password; it must not reset the count of wrong codes.
+        for (var attempt = 1; attempt < 5; attempt++)
+        {
+            using var wrong = await LoginAsync(email, password, "000000");
+            (await ReadProblemCodeAsync(wrong)).ShouldBe("Identity.TwoFactorInvalid");
+        }
+
+        using var fifth = await LoginAsync(email, password, "000000");
+        fifth.StatusCode.ShouldBe(HttpStatusCode.Locked);
+    }
+
+    [Fact]
     public async Task VerifyEnroll_Should_RejectInvalidCode()
     {
         var (email, password) = await CreateConfirmedUserAsync();
