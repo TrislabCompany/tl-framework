@@ -32,7 +32,8 @@ public sealed class SearchUsersQueryHandler : IQueryHandler<SearchUsersQuery, Pa
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        IQueryable<TrislabUser> users = _userManager.Users.AsNoTracking();
+        // People only: service accounts have their own list (/identity/service-accounts).
+        IQueryable<TrislabUser> users = _userManager.Users.AsNoTracking().Where(u => !u.IsServiceAccount);
 
         // Apply filters
         if (!string.IsNullOrWhiteSpace(query.Search))

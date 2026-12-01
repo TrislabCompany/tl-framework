@@ -270,6 +270,9 @@ dotnet_diagnostic.MSG0005.severity = none
 [**/Migrations/*.cs]
 dotnet_diagnostic.CA1062.severity = none
 dotnet_diagnostic.CA1861.severity = none
+# dotnet-ef 11 names a migration class _<timestamp>_<Name>; the files are generated, never edited by hand.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.S101.severity = none
 
 # xUnit v3 (#1457): xUnit1051 asks every async call in a test to take TestContext.Current.CancellationToken.
 # Off on purpose: its code fix adds the token to NSubstitute setups and Received() checks, which changes what

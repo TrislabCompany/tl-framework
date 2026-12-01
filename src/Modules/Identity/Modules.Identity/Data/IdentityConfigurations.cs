@@ -37,6 +37,10 @@ public class ApplicationUserConfig : IEntityTypeConfiguration<TrislabUser>
         builder
             .Property(u => u.Locale)
                 .HasMaxLength(10);
+
+        builder
+            .Property(u => u.IsServiceAccount)
+                .HasDefaultValue(false);
     }
 }
 

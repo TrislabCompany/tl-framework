@@ -57,12 +57,13 @@ internal sealed class UserProfileService(
     }
 
     public Task<int> GetCountAsync(CancellationToken cancellationToken) =>
-        userManager.Users.AsNoTracking().CountAsync(cancellationToken);
+        userManager.Users.AsNoTracking().Where(u => !u.IsServiceAccount).CountAsync(cancellationToken);
 
     public async Task<List<UserDto>> GetListAsync(CancellationToken cancellationToken)
     {
         var users = await userManager.Users
             .AsNoTracking()
+            .Where(u => !u.IsServiceAccount)
             .Select(u => new { User = u, IsActive = u.Memberships.Any(m => m.IsActive) })
             .ToListAsync(cancellationToken);
         var result = new List<UserDto>(users.Count);

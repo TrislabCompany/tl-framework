@@ -96,6 +96,13 @@ public sealed class MembershipInvitationService(
         var account = await userManager.FindByEmailAsync(userManager.NormalizeEmail(email)).ConfigureAwait(false)
             ?? await CreateAccountWithoutPasswordAsync(email, firstName, lastName).ConfigureAwait(false);
 
+        // A service account belongs to the one tenant that created it, and its address receives no mail.
+        if (account.IsServiceAccount)
+        {
+            throw new CustomException("a service account can't be invited", errors: null, HttpStatusCode.BadRequest)
+                .Localized<IdentityResources>("Identity.ServiceAccountNotInvitable");
+        }
+
         var membership = await db.TenantMemberships
             .FirstOrDefaultAsync(m => m.UserId == account.Id, ct)
             .ConfigureAwait(false);

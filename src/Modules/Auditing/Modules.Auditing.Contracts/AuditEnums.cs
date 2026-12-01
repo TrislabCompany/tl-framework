@@ -73,6 +73,11 @@ public enum SecurityAction
     GroupDeleted = 37,
     GroupMembersAdded = 38,
     GroupMemberRemoved = 39,
+    ServiceAccountCreated = 40,
+    ServiceAccountDeleted = 41,
+    ApiKeyCreated = 42,
+    ApiKeyRevoked = 43,
+    ApiKeyRejected = 44,
 }
 
 /// <summary>
