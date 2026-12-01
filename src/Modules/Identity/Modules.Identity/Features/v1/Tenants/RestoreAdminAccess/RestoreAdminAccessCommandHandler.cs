@@ -139,7 +139,7 @@ public sealed partial class RestoreAdminAccessCommandHandler(
         var what = outcome == RestoreAdminAccessOutcome.RoleAssigned
             ? $"{email} is now an administrator of {tenantName}."
             : $"{email} was invited to {tenantName} as an administrator.";
-        var intro = $"A platform operator restored admin access to {tenantName}: {what} Reason: {reason}. "
+        var intro = $"The product admin restored admin access to {tenantName}: {what} Reason: {reason}. "
             + "If you did not expect this, contact support and review the members and their roles.";
 
         return new MailRequest(

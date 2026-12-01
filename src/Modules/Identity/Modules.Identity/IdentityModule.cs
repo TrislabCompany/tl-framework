@@ -26,6 +26,8 @@ using Trislab.Modules.Identity.Features.v1.Impersonation.AnswerImpersonationRequ
 using Trislab.Modules.Identity.Features.v1.Impersonation.GetImpersonationRequests;
 using Trislab.Modules.Identity.Features.v1.Impersonation.RequestImpersonation;
 using Trislab.Modules.Identity.Features.v1.Tenants.RestoreAdminAccess;
+using Trislab.Modules.Identity.Features.v1.Tenants.InviteToTenant;
+using Trislab.Modules.Identity.Features.v1.Accounts;
 using Trislab.Modules.Identity.Features.v1.Impersonation.GetImpersonationGrants;
 using Trislab.Modules.Identity.Features.v1.Impersonation.RevokeImpersonationGrant;
 using Trislab.Modules.Identity.Features.v1.Impersonation.StartImpersonation;
@@ -328,8 +330,11 @@ public class IdentityModule : IModule
         group.MapApproveImpersonationRequestEndpoint();
         group.MapDenyImpersonationRequestEndpoint();
 
-        // the operator's actions on a tenant's admins (D-44)
+        // the product admin's actions on a tenant and on accounts (D-44, D-46 of tl-product-ideas)
         group.MapRestoreAdminAccessEndpoint();
+        group.MapInviteToTenantEndpoint();
+        group.MapLockAccountEndpoint();
+        group.MapUnlockAccountEndpoint();
 
         // two-factor authentication (TOTP)
         group.MapEnrollTwoFactorEndpoint();

@@ -90,7 +90,7 @@
   "Identity.ImpersonationRequestNotFound": "Zahteve za prevzem identitete ni mogoče najti.",
   "Identity.ImpersonationRequestNotPending": "Odobriti je mogoče samo zahtevo, ki čaka na odgovor.",
   "Identity.ImpersonationNotApproved": "Uporabnik te zahteve ni odobril, ali pa je potekla ali je bila že uporabljena.",
-  "Identity.RestoreAdminRootOnly": "Skrbniški dostop lahko obnovijo samo upravljavci platforme.",
+  "Identity.RestoreAdminRootOnly": "Skrbniški dostop lahko obnovi samo skrbnik produkta.",
   "Identity.RestoreAdminTenantNotFound": "Najemnika ni mogoče najti.",
   "Identity.ImpersonationRequestOpen": "Zahteva za tega uporabnika že čaka na odgovor ali na začetek.",
   "Identity.ServiceAccountNotFound": "Storitveni račun ni najden.",
@@ -98,5 +98,9 @@
   "Identity.ServiceAccountInactive": "Ta storitveni račun je izbrisan, zato ne more dobiti novih ključev.",
   "Identity.ServiceAccountNotInvitable": "Ta naslov pripada storitvenemu računu in ga ni mogoče povabiti.",
   "Identity.ApiKeyNotFound": "Ključ API ni najden.",
-  "Identity.ApiKeyInvalid": "Ključ API je neveljaven, potekel ali preklican."
+  "Identity.ApiKeyInvalid": "Ključ API je neveljaven, potekel ali preklican.",
+  "Identity.AccountLockedByProductAdmin": "Vaš račun je zaklenjen. Obrnite se na podporo.",
+  "Identity.CannotLockOwnAccount": "Svojega računa ne morete zakleniti.",
+  "Identity.ProductAdminOnly": "To lahko stori samo skrbnik produkta.",
+  "Identity.TenantNotFound": "Najemnika ni mogoče najti."
 }

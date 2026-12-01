@@ -155,6 +155,11 @@ internal sealed class UserPermissionService(
         // The membership filter limits users to the tenant's members; a deactivated member has no permissions.
         var user = await userManager.FindByIdAsync(userId).ConfigureAwait(false);
         _ = user ?? throw new UnauthorizedException();
+        if (user.LockedOnUtc is not null)
+        {
+            return PermissionSet.Empty;
+        }
+
         if (!await db.TenantMemberships.AnyAsync(m => m.UserId == userId && m.IsActive, ct).ConfigureAwait(false))
         {
             return PermissionSet.Empty;

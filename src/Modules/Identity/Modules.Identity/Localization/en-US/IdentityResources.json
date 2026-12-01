@@ -90,7 +90,7 @@
   "Identity.ImpersonationRequestNotFound": "Impersonation request not found.",
   "Identity.ImpersonationRequestNotPending": "Only a pending request can be approved.",
   "Identity.ImpersonationNotApproved": "The user has not approved this request, or it has expired or was already used.",
-  "Identity.RestoreAdminRootOnly": "Only platform operators can restore admin access.",
+  "Identity.RestoreAdminRootOnly": "Only the product admin can restore admin access.",
   "Identity.RestoreAdminTenantNotFound": "Tenant not found.",
   "Identity.ImpersonationRequestOpen": "A request for this user is already waiting for an answer or for its start.",
   "Identity.ServiceAccountNotFound": "Service account not found.",
@@ -98,5 +98,9 @@
   "Identity.ServiceAccountInactive": "This service account is deleted; it can't get new keys.",
   "Identity.ServiceAccountNotInvitable": "This address belongs to a service account and can't be invited.",
   "Identity.ApiKeyNotFound": "API key not found.",
-  "Identity.ApiKeyInvalid": "The API key is invalid, expired or revoked."
+  "Identity.ApiKeyInvalid": "The API key is invalid, expired or revoked.",
+  "Identity.AccountLockedByProductAdmin": "Your account is locked. Contact support.",
+  "Identity.CannotLockOwnAccount": "You can't lock your own account.",
+  "Identity.ProductAdminOnly": "Only the product admin can do this.",
+  "Identity.TenantNotFound": "Tenant not found."
 }

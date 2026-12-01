@@ -80,6 +80,7 @@ public sealed class SearchUsersQueryHandler : IQueryHandler<SearchUsersQuery, Pa
             Email = u.Email,
             IsActive = u.Memberships.Any(m => m.IsActive),
             EmailConfirmed = u.EmailConfirmed,
+            IsLocked = u.LockedOnUtc != null,
             PhoneNumber = u.PhoneNumber,
             ImageUrl = u.ImageUrl != null ? u.ImageUrl.ToString() : null
         });

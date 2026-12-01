@@ -234,6 +234,8 @@ public class EndpointConventionTests
                                name.StartsWith("Register", StringComparison.Ordinal) ||
                                name.StartsWith("Generate", StringComparison.Ordinal) ||
                                name.StartsWith("Exchange", StringComparison.Ordinal) ||
+                               name.StartsWith("Lock", StringComparison.Ordinal) ||
+                               name.StartsWith("Unlock", StringComparison.Ordinal) ||
                                name.StartsWith("Refresh", StringComparison.Ordinal) ||
                                name.StartsWith("Resend", StringComparison.Ordinal) ||
                                name.StartsWith("Confirm", StringComparison.Ordinal) ||

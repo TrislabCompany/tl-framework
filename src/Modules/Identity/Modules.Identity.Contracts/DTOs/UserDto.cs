@@ -18,6 +18,9 @@ public class UserDto
 
     public bool EmailConfirmed { get; set; }
 
+    /// <summary>Locked by the product admin: the account can't sign in anywhere until it is unlocked.</summary>
+    public bool IsLocked { get; set; }
+
     public string? PhoneNumber { get; set; }
 
     public string? ImageUrl { get; set; }
