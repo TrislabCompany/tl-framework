@@ -31,6 +31,13 @@ public static class IdentityPermissions
         /// invited as Admin. Root only.
         /// </summary>
         public const string RestoreAdmin  = $"Permissions.{Resource}.RestoreAdmin";
+        /// <summary>
+        /// Lock or unlock a global account (D-46 of tl-product-ideas): its sessions end and it can't sign in anywhere
+        /// until it is unlocked. Root only.
+        /// </summary>
+        public const string Lock          = $"Permissions.{Resource}.Lock";
+        /// <summary>Invite an address into a customer's tenant in the tenant's name (D-46 of tl-product-ideas). Root only.</summary>
+        public const string InviteToTenant = $"Permissions.{Resource}.InviteToTenant";
     }
 
     public static class UserRoles
@@ -140,5 +147,7 @@ public static class IdentityPermissions
         new("Answer Impersonation Requests", "Respond",          Impersonation.Resource, IsBasic: true),
 
         new("Restore Tenant Admin Access", "RestoreAdmin",       Users.Resource, IsRoot: true),
+        new("Lock or Unlock Accounts",     "Lock",               Users.Resource, IsRoot: true),
+        new("Invite Users in a Tenant's Name", "InviteToTenant", Users.Resource, IsRoot: true),
     ];
 }

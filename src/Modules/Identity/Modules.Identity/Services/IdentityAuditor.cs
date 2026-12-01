@@ -43,6 +43,7 @@ public sealed partial class IdentityAuditor(
     /// such: an anonymous caller may name any tenant, and must not plant records about an account in a tenant it
     /// doesn't belong to. An account with no membership gets one record in the root tenant.
     /// The work is done when this runs, so a failed write is logged and never changes the caller's answer.
+    /// <paramref name="alsoTenantId"/> adds one more tenant, such as root for the product admin's own actions.
     /// </summary>
     public async Task WriteForAccountAsync(
         SecurityAction action,
@@ -50,6 +51,7 @@ public sealed partial class IdentityAuditor(
         string reasonCode,
         IReadOnlyDictionary<string, object?>? data = null,
         AuditSeverity severity = AuditSeverity.Information,
+        string? alsoTenantId = null,
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
@@ -70,6 +72,11 @@ public sealed partial class IdentityAuditor(
         {
             LogAccountAuditFailed(logger, ex, action, null);
             return;
+        }
+
+        if (alsoTenantId is not null && !tenantIds.Contains(alsoTenantId))
+        {
+            tenantIds.Add(alsoTenantId);
         }
 
         if (tenantIds.Count == 0)

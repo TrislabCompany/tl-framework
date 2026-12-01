@@ -21,7 +21,7 @@ public static class RestoreAdminAccessEndpoint
                     new RestoreAdminAccessCommand(tenantId, body.Email, body.Reason, body.FirstName, body.LastName), ct)))
             .WithName("RestoreAdminAccess")
             .WithSummary("Give a tenant an Admin again")
-            .WithDescription("Platform operators only, after checking with the customer. An active member with the address becomes Admin, or the address is invited as Admin. Nothing else changes; the tenant's active Admins get an e-mail, and the tenant's audit trail records it.")
+            .WithDescription("The product admin only, after checking with the customer. An active member with the address becomes Admin, or the address is invited as Admin. Nothing else changes; the tenant's active Admins get an e-mail, and the tenant's audit trail records it.")
             .RequirePermission(IdentityPermissions.Users.RestoreAdmin)
             .Produces<RestoreAdminAccessResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)

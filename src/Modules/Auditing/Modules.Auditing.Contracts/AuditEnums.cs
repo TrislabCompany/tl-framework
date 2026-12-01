@@ -78,6 +78,9 @@ public enum SecurityAction
     ApiKeyCreated = 42,
     ApiKeyRevoked = 43,
     ApiKeyRejected = 44,
+    AccountLocked = 45,
+    AccountUnlocked = 46,
+    InvitedByProductAdmin = 47,
 }
 
 /// <summary>

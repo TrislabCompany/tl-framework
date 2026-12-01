@@ -508,6 +508,12 @@ public sealed class TenantSignInService(
                 .Localized<IdentityResources>("Identity.EmailNotConfirmed");
         }
 
+        if (account.LockedOnUtc is not null)
+        {
+            throw new CustomException("Account is locked. Contact support.", errors: null, HttpStatusCode.Locked)
+                .Localized<IdentityResources>("Identity.AccountLockedByProductAdmin");
+        }
+
         if (account.LockoutEnabled && account.LockoutEnd is { } end && end > timeProvider.GetUtcNow())
         {
             throw new CustomException(
@@ -584,7 +590,7 @@ public sealed class TenantSignInService(
             .IgnoreQueryFilters([IdentityDbContext.MembershipFilter])
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new AccountInfo(u.Id, u.SecurityStamp, u.DefaultTenantId, u.EmailConfirmed, u.LockoutEnabled, u.LockoutEnd))
+            .Select(u => new AccountInfo(u.Id, u.SecurityStamp, u.DefaultTenantId, u.EmailConfirmed, u.LockoutEnabled, u.LockoutEnd, u.LockedOnUtc))
             .FirstOrDefaultAsync(ct);
 
     private Task<SessionInfo?> FindSessionAsync(System.Linq.Expressions.Expression<Func<UserSession, bool>> match, CancellationToken ct) =>
@@ -674,7 +680,8 @@ public sealed class TenantSignInService(
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)).AsSpan(0, 8));
 
     private sealed record AccountInfo(
-        string Id, string? SecurityStamp, string? DefaultTenantId, bool EmailConfirmed, bool LockoutEnabled, DateTimeOffset? LockoutEnd);
+        string Id, string? SecurityStamp, string? DefaultTenantId, bool EmailConfirmed, bool LockoutEnabled, DateTimeOffset? LockoutEnd,
+        DateTime? LockedOnUtc);
 
     private sealed record SessionInfo(
         Guid Id, string UserId, bool IsRevoked, DateTime ExpiresAt, string TenantId, string? SecurityStampHash, string? App);

@@ -135,6 +135,13 @@ public sealed class IdentityService : IIdentityService
                 .Localized<IdentityResources>("Identity.UserDeactivated");
         }
 
+        // Every token goes through here (a sign-in, a refresh, a tenant switch, an API key, an impersonation).
+        if (user.LockedOnUtc is not null)
+        {
+            throw new UnauthorizedException("account locked")
+                .Localized<IdentityResources>("Identity.AccountLockedByProductAdmin");
+        }
+
         // Roles and permissions are never in the token: the server reads them from the database (cached), the front
         // ends from /identity/me and /identity/permissions (D-46 of tl-product-ideas).
         return new UserTokenClaims(

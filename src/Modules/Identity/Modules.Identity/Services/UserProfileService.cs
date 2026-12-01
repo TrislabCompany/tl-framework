@@ -49,6 +49,7 @@ internal sealed class UserProfileService(
             ImageUrl = ResolveImageUrl(user.ImageUrl, requestContext.Origin),
             IsActive = row.IsActive,
             EmailConfirmed = user.EmailConfirmed,
+            IsLocked = user.LockedOnUtc != null,
             PhoneNumber = user.PhoneNumber,
             TwoFactorEnabled = user.TwoFactorEnabled,
             Locale = user.Locale,
@@ -77,7 +78,8 @@ internal sealed class UserProfileService(
                 FirstName = user.FirstName,
                 LastName = user.LastName,
                 ImageUrl = ResolveImageUrl(user.ImageUrl, requestContext.Origin),
-                IsActive = isActive
+                IsActive = isActive,
+                IsLocked = user.LockedOnUtc != null,
             });
         }
 

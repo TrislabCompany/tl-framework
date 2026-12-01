@@ -33,6 +33,13 @@ public class TrislabUser : IdentityUser, IHasDomainEvents
     /// </summary>
     public bool IsServiceAccount { get; set; }
 
+    /// <summary>
+    /// When the product admin locked the account (D-46 of tl-product-ideas), or null. A locked account can't sign in
+    /// or get a token in any tenant and has no permissions. Unlike the lockout after failed sign-ins, it has no end
+    /// and a password reset doesn't clear it: only the product admin's unlock does.
+    /// </summary>
+    public DateTime? LockedOnUtc { get; set; }
+
     /// <summary>Timestamp when the user last changed their password</summary>
     public DateTime LastPasswordChangeDate { get; set; } = TimeProvider.System.GetUtcNow().UtcDateTime;
 
