@@ -343,8 +343,8 @@ public sealed partial class GlobalUserSignInTests
 
         var body = new { selectionToken = chooser.SelectionToken, tenant = tenantA };
         using var client = _factory.CreateClient();
-        (await client.PostAsJsonAsync($"{TestConstants.IdentityBasePath}/token/select", body)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await client.PostAsJsonAsync($"{TestConstants.IdentityBasePath}/token/select", new { selectionToken = chooser.SelectionToken, tenant = tenantB }))
+        (await SelectAsync(client, body)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await SelectAsync(client, new { selectionToken = chooser.SelectionToken, tenant = tenantB }))
             .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
@@ -358,7 +358,7 @@ public sealed partial class GlobalUserSignInTests
         await ChangePasswordAsync(user, tenantA, "Changed@1234!");
 
         using var client = _factory.CreateClient();
-        (await client.PostAsJsonAsync($"{TestConstants.IdentityBasePath}/token/select", new { selectionToken = chooser.SelectionToken, tenant = tenantA }))
+        (await SelectAsync(client, new { selectionToken = chooser.SelectionToken, tenant = tenantA }))
             .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
@@ -583,6 +583,17 @@ public sealed partial class GlobalUserSignInTests
     // ---- Helpers -----------------------------------------------------------------------------------------
 
     private const string AppHeader = "X-Trislab-App";
+
+    /// <summary>Finishes a sign-in as the dashboard's BFF would: naming the app.</summary>
+    private static async Task<HttpResponseMessage> SelectAsync(HttpClient client, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/select")
+        {
+            Content = JsonContent.Create(body),
+        };
+        request.Headers.Add(AppHeader, "dashboard");
+        return await client.SendAsync(request);
+    }
 
     private async Task<HttpResponseMessage> RefreshAsync(string refreshToken, string? app = null)
     {

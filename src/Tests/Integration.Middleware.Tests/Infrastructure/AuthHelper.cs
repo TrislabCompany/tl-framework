@@ -17,6 +17,10 @@ public sealed class AuthHelper
         _factory = factory;
     }
 
+    /// <summary>The app a front end names for a sign-in to this tenant: the admin console for root, else the dashboard.</summary>
+    public static string AppFor(string? tenant) =>
+        string.Equals(tenant, "root", StringComparison.Ordinal) ? "admin" : "dashboard";
+
     public Task<TokenResult> GetRootAdminTokenAsync(CancellationToken ct = default)
     {
         return GetTokenAsync(
@@ -35,6 +39,8 @@ public sealed class AuthHelper
         using var client = _factory.CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", tenant);
+        // The tests sign in as a front end would through its BFF: the app is required in multitenant mode.
+        request.Headers.Add("X-Trislab-App", AppFor(tenant));
         request.Content = JsonContent.Create(new { email, password });
 
         var response = await client.SendAsync(request, ct).ConfigureAwait(false);

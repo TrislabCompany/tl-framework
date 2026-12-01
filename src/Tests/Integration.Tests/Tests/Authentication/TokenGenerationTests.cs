@@ -33,6 +33,7 @@ public sealed class TokenGenerationTests
         using var client = _factory.CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Content = JsonContent.Create(new
         {
             email = TestConstants.RootAdminEmail,
@@ -50,6 +51,7 @@ public sealed class TokenGenerationTests
         using var client = _factory.CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Content = JsonContent.Create(new
         {
             email = "nonexistent@example.com",
@@ -67,6 +69,7 @@ public sealed class TokenGenerationTests
         using var client = _factory.CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Content = JsonContent.Create(new
         {
             email = "",
@@ -100,6 +103,7 @@ public sealed class TokenGenerationTests
     {
         using var client = _factory.CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
+        request.Headers.Add("X-Trislab-App", "admin");
         request.Content = JsonContent.Create(new
         {
             email = TestConstants.RootAdminEmail,

@@ -10,6 +10,8 @@ const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD || '123Pa$$word!';
 const SEED_NOTIFICATIONS = parseInt(__ENV.SEED_NOTIFICATIONS || '60', 10);
 
 const JSON_HEADERS = { 'Content-Type': 'application/json', tenant: TENANT };
+// A multi-tenant API requires the app on sign-in, as the front end's BFF sends it: admin for root, else dashboard.
+const SIGN_IN_HEADERS = { ...JSON_HEADERS, 'X-Trislab-App': TENANT === 'root' ? 'admin' : 'dashboard' };
 
 // Runs once before the test. The host seeded the root tenant, its administrator, the roles and 40 members
 // (TestHost__SeedUsers in compose.yaml: users join only by invitation, which a script can't accept); this adds
@@ -18,7 +20,7 @@ export function seed() {
   const login = http.post(
     `${BASE_URL}/api/v1/identity/token/issue`,
     JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
-    { headers: JSON_HEADERS },
+    { headers: SIGN_IN_HEADERS },
   );
   if (login.status !== 200) {
     fail(`Sign-in failed: ${login.status} ${login.body}`);
@@ -76,7 +78,7 @@ export function signIn() {
   const res = http.post(
     `${BASE_URL}/api/v1/identity/token/issue`,
     JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
-    { headers: JSON_HEADERS, tags: { endpoint: 'token_issue' } },
+    { headers: SIGN_IN_HEADERS, tags: { endpoint: 'token_issue' } },
   );
   check(res, { 'token_issue is 200': (r) => r.status === 200 }, { endpoint: 'token_issue' });
 }

@@ -201,6 +201,7 @@ public sealed class ProductAdminAccountTests : IAsyncLifetime
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{Base}/token/issue");
         request.Headers.Add("tenant", _tenant);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(_tenant));
         request.Content = JsonContent.Create(new { email, password });
         using var response = await client.SendAsync(request);
         return response.StatusCode;

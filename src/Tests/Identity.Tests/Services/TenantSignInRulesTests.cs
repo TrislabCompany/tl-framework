@@ -56,7 +56,6 @@ public sealed class TenantSignInRulesTests
     [InlineData("acme", "admin", true)]
     [InlineData("root", "admin", false)]
     [InlineData("acme", "dashboard", false)]
-    [InlineData("acme", null, false)]
     public void The_App_Boundary_Holds_In_Multitenant_Mode(string tenant, string? app, bool refused)
     {
         var act = () => TenantSignInService.EnsureAppBoundary(app, tenant, multitenant: true);
@@ -69,6 +68,22 @@ public sealed class TenantSignInRulesTests
         {
             act.ShouldNotThrow();
         }
+    }
+
+    [Theory]
+    [InlineData("acme", null)]
+    [InlineData("root", "")]
+    [InlineData("acme", "console")]
+    public void A_Sign_In_Without_A_Known_App_Is_Refused_In_Multitenant_Mode(string tenant, string? app)
+    {
+        var refused = Should.Throw<CustomException>(() => TenantSignInService.EnsureAppBoundary(app, tenant, multitenant: true));
+        refused.StatusCode.ShouldBe(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public void Single_Tenant_Mode_Needs_No_App()
+    {
+        Should.NotThrow(() => TenantSignInService.EnsureAppBoundary(null, "main", multitenant: false));
     }
 
     [Fact]

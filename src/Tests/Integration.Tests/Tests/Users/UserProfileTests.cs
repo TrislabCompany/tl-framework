@@ -491,6 +491,7 @@ public sealed class UserProfileTests
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Content = JsonContent.Create(new { email, password });
         return await client.SendAsync(request);
     }

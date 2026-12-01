@@ -74,6 +74,7 @@ public sealed class ForwardedHeadersIpTests
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Headers.Add(TestRemoteIpStartupFilter.RemoteIpHeader, connectionIp);
         request.Headers.Add("X-Forwarded-For", forwardedFor);
         request.Content = JsonContent.Create(new
