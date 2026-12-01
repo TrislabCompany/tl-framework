@@ -24,6 +24,7 @@ paths:
 ## SSE (`Web/Sse/`) — two-step token
 
 EventSource can't send `Authorization`, so SSE uses a token handshake:
+
 1. `POST /api/v1/sse/token` (authorized) → opaque Guid, **single-use, 30s TTL** in `IDistributedCache`.
 2. `GET /api/v1/sse/stream?token={guid}` (anonymous, consumes the token) → `text/event-stream`, `X-Accel-Buffering: no`, 15s heartbeat.
 
