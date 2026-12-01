@@ -112,7 +112,7 @@ In `src/BuildingBlocks/Web/Extensions.cs` (`UseTrislabPlatform`):
 2. **CORS before HTTPS redirect** (so OPTIONS preflight isn't 307-redirected)
 3. HttpsRedirection → SecurityHeaders → static files → Routing
 4. **`UseAuthentication`**
-5. **`UseTrislabLocalization`** — request localization, sits **between `UseAuthentication` and `UseAuthorization`** so the user-`locale`-claim culture provider can read `HttpContext.User`
+5. **`UseTrislabLocalization`** — request localization, sits **between `UseAuthentication` and `UseAuthorization`** so the user-locale culture provider (`IUserLocaleSource`) can read `HttpContext.User`
 6. **`UseModuleMiddlewares`** — each module's `ConfigureMiddleware`, runs **after** auth
 7. RateLimiting → Quotas → `UseAuthorization` → `MapModules`
 
@@ -128,7 +128,7 @@ How to add a setting or a secret, step by step: `configuration.md`.
 
 - `appsettings.json` (+ `.Development`) of the test host live in `src/Tests/TestHost/`; a product's are in its host.
 - Bind config with the Options pattern: `AddOptions<T>().BindConfiguration(nameof(T))`, section name == type name (e.g. `JwtOptions`, `DatabaseOptions`, `CachingOptions`, `CorsOptions`, `QuotaOptions`, `RateLimitingOptions`; **storage section is `Storage`**, not `StorageOptions`). Add `.ValidateDataAnnotations().ValidateOnStart()` for fail-fast.
-- Validate critical options via `IValidatableObject` — `JwtOptions` requires `SigningKey` ≥32 chars and **rejects placeholder strings containing `"replace-with"`**; `DatabaseOptions` rejects empty connection strings.
+- Validate critical options via `IValidatableObject` — `JwtOptions` requires `SigningKey` ≥32 chars for HS256 (an RSA key of ≥2048 bits and a `KeyId` for RS256) and **rejects placeholder strings containing `"replace-with"`**; `DatabaseOptions` rejects empty connection strings.
 - **Tenancy mode** is an option, not a platform setting: `TenancyOptions:Mode` (`Multitenant` default, `SingleTenant`) and `TenancyOptions:SingleTenant:{Id,Name,Country,AdminEmail}`, read by `AddTrislabTenancy()` (`docs/architecture.md`). Code that must read the mode before the host is built uses `TenancyOptions.ReadMode(configuration)`; at run time it reads `IOptions<TenancyOptions>`.
 - **Platform settings** (`DATABASE_URL`, `REDIS_URL`, `MESSAGING_URL`, `S3_*`, the secrets) are mapped onto the options by a product's host, in the starter (`tl-product-saas`, `Platform/PlatformConfiguration.cs`). No package reads those names; a package reads only its options. The test host reads plain configuration.
 - **Production fail-fast** is the host's too: a product throws at start-up on a missing `DatabaseOptions:ConnectionString` or `JwtOptions:SigningKey`; the options of the packages validate themselves.

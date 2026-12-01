@@ -106,7 +106,7 @@ public sealed class EndImpersonationCommandHandler
             _requestContext.UserAgent ?? "unknown",
             _requestContext.ClientId ?? "unknown");
         var token = await _signIn.IssueAsync(
-            actorClaimsResult.Value.Subject, actorTenantId, TokenIssueKind.ImpersonationEnded, caller, impersonatedTenantId, cancellationToken);
+            actorClaimsResult.Subject, actorTenantId, TokenIssueKind.ImpersonationEnded, caller, impersonatedTenantId, cancellationToken);
 
         await _securityAudit.ImpersonationEndedAsync(
             actorUserId: actorUserId,

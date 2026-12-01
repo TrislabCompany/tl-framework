@@ -1,28 +1,30 @@
-using System.Security.Claims;
+using Trislab.Framework.Core.Context;
 using Trislab.Framework.Core.Localization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Trislab.Framework.Web.Localization;
 
 /// <summary>
-/// Resolves the request culture from the authenticated user's <c>locale</c> claim
-/// (mirrors the persisted <c>User.Locale</c>). Sits after the query-string provider and before
-/// the Accept-Language provider: a claim in one of the product's languages wins over the browser
-/// header, any other or absent claim falls through to the next provider.
+/// Resolves the request culture from the language the signed-in user chose (<c>User.Locale</c>), read through
+/// <see cref="IUserLocaleSource"/> (cached), never from the token, which carries only ids (D-46 of tl-product-ideas).
+/// Sits after the query-string provider and before the Accept-Language provider: a locale in one of the product's
+/// languages wins over the browser header; any other, none, or a host without a locale source falls through.
 /// </summary>
 public sealed class UserLocaleRequestCultureProvider(ProductLanguages languages) : RequestCultureProvider
 {
-    public override Task<ProviderCultureResult?> DetermineProviderCultureResult(HttpContext httpContext)
+    public override async Task<ProviderCultureResult?> DetermineProviderCultureResult(HttpContext httpContext)
     {
         ArgumentNullException.ThrowIfNull(httpContext);
 
-        var claim = httpContext.User.FindFirstValue("locale");
-        if (languages.Contains(claim))
+        if (httpContext.User.Identity?.IsAuthenticated != true
+            || httpContext.RequestServices?.GetService<IUserLocaleSource>() is not { } source)
         {
-            return Task.FromResult<ProviderCultureResult?>(new ProviderCultureResult(claim!));
+            return null;
         }
 
-        return NullProviderCultureResult;
+        var locale = await source.GetLocaleAsync(httpContext.User, httpContext.RequestAborted).ConfigureAwait(false);
+        return languages.Contains(locale) ? new ProviderCultureResult(locale!) : null;
     }
 }

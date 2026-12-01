@@ -57,9 +57,9 @@ public sealed partial class RequestImpersonationCommandHandler(
             ?? throw new NotFoundException("target user not found")
                 .Localized<IdentityResources>("Identity.TargetUserNotFound");
 
-        var (targetSubject, targetClaims) = target;
-        var targetUserName = targetClaims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value
-            ?? targetClaims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Name)?.Value;
+        var targetSubject = target.Subject;
+        var targetUserName = target.DisplayName;
+        var actorUserName = await identityService.GetDisplayNameAsync(actorUserId, actorTenantId, cancellationToken).ConfigureAwait(false);
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
@@ -77,7 +77,7 @@ public sealed partial class RequestImpersonationCommandHandler(
         }
 
         var entity = ImpersonationRequest.Create(
-            actorUserId, currentUser.Name, actorTenantId,
+            actorUserId, actorUserName, actorTenantId,
             targetSubject, targetUserName, request.TargetTenantId,
             request.Reason.Trim(), now);
 

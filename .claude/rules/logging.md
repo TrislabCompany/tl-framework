@@ -41,7 +41,7 @@ Build runs with `TreatWarningsAsErrors` — interpolated log calls won't even co
 
 ## Never logged
 
-Secrets, tokens, keys, connection strings, passwords; request and response bodies; e-mail addresses, names, phone numbers, IP addresses. Log the id instead (`{UserId}`, not `{Email}`). `HttpRequestContextEnricher` still adds `UserEmail`; step 38d removes it (D-48). Don't add more like it, and don't query by it. When in doubt, leave it out: a missing field costs a query, a leaked one is a data-protection incident.
+Secrets, tokens, keys, connection strings, passwords; request and response bodies; e-mail addresses, names, phone numbers, IP addresses. Log the id instead (`{UserId}`, not `{Email}`). The token carries no e-mail, so nothing can add one by accident (D-46). When in doubt, leave it out: a missing field costs a query, a leaked one is a data-protection incident.
 
 ## The log contract in deployed environments (D-48)
 
@@ -59,7 +59,7 @@ Every module has a `Meter` and an `ActivitySource` named `Trislab.Modules.<Name>
 
 ## Serilog
 
-`AddTrislabLogging()` reads the `Serilog` config section (Console sink by default), attaches `HttpRequestContextEnricher` (adds `RequestMethod`/`RequestPath`/`UserAgent` + `UserId`/`Tenant`/`UserEmail` when authenticated), overrides Microsoft/EF/Hangfire/Finbuckle to higher levels, and excludes the `ExceptionHandlerMiddleware` source (the global handler logs exceptions itself — don't double-log).
+`AddTrislabLogging()` reads the `Serilog` config section (Console sink by default), attaches `HttpRequestContextEnricher` (adds `RequestMethod`/`RequestPath`/`UserAgent` + `UserId`/`Tenant` when authenticated), overrides Microsoft/EF/Hangfire/Finbuckle to higher levels, and excludes the `ExceptionHandlerMiddleware` source (the global handler logs exceptions itself — don't double-log).
 
 ## Correlation
 

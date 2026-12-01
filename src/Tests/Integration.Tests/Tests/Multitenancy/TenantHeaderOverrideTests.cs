@@ -98,8 +98,7 @@ public sealed class TenantHeaderOverrideTests : IAsyncLifetime
         // role/group invalidation) does, so the next permission check has to load it again. The cache key
         // carries no tenant, and this request resolves to tenant A.
         var rootToken = await _auth.GetRootAdminTokenAsync();
-        var rootUserId = new JwtSecurityTokenHandler().ReadJwtToken(rootToken.AccessToken)
-            .Claims.First(c => c.Type is ClaimTypes.NameIdentifier or "nameid").Value;
+        var rootUserId = new JwtSecurityTokenHandler().ReadJwtToken(rootToken.AccessToken).Subject;
         await _factory.Services.GetRequiredService<HybridCache>()
             .RemoveAsync(CacheKeys.UserPermissions(rootUserId));
 

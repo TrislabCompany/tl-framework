@@ -47,10 +47,11 @@ public sealed class HttpAuditScope : IAuditScope
         ?? _http.HttpContext?.User?.FindFirstValue("sub")
         ?? NullIfEmpty(_currentUser?.GetUserId().ToString());
 
+    // Access tokens carry no name (D-46 of tl-product-ideas): a record names the user by UserId. A token from
+    // another issuer that has a name still fills it.
     public string? UserName =>
         _http.HttpContext?.User?.Identity?.Name
-        ?? _http.HttpContext?.User?.FindFirstValue("name")
-        ?? _currentUser?.Name;
+        ?? _http.HttpContext?.User?.FindFirstValue("name");
 
     // Activity.Current is populated by both ASP.NET Core (HTTP) and the
     // TrislabJobActivator (Hangfire), so this works in both contexts.

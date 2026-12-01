@@ -24,6 +24,7 @@ public sealed class UserLocaleTests
     private readonly SignInManager<TrislabUser> _signInManager;
     private readonly IStorageService _storageService;
     private readonly ITenantAccessor _tenantAccessor;
+    private readonly IUserPermissionService _userCache = Substitute.For<IUserPermissionService>();
 
     public UserLocaleTests()
     {
@@ -44,7 +45,7 @@ public sealed class UserLocaleTests
 
     private UserProfileService CreateSut() =>
         new(_userManager, _signInManager, _storageService, _tenantAccessor,
-            Substitute.For<IRequestContextService>(), new IdentityErrorDescriber());
+            Substitute.For<IRequestContextService>(), new IdentityErrorDescriber(), _userCache);
 
     [Fact]
     public async Task UpdateAsync_persists_the_supplied_locale_onto_the_user()
@@ -60,6 +61,19 @@ public sealed class UserLocaleTests
 
         // Assert
         user.Locale.ShouldBe("sl-SI");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_clears_the_cached_user_info()
+    {
+        // The language and the name are read from the cached user info (/identity/me), not the token (D-46).
+        var user = new TrislabUser { Id = "u1", Email = "u@codefi.com.br", UserName = "u" };
+        _userManager.FindByIdAsync("u1").Returns(user);
+        _userManager.UpdateAsync(user).Returns(IdentityResult.Success);
+
+        await CreateSut().UpdateAsync("u1", "First", "Last", string.Empty, null!, false, "sl-SI", null, CancellationToken.None);
+
+        await _userCache.Received(1).InvalidatePermissionCacheAsync("u1", Arg.Any<CancellationToken>());
     }
 
     [Fact]

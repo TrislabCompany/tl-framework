@@ -13,7 +13,7 @@ namespace Trislab.Modules.Identity.Features.v1.Users.GetUserProfile;
 
 public static class GetUserProfileEndpoint
 {
-    internal static RouteHandlerBuilder MapGetMeEndpoint(this IEndpointRouteBuilder endpoints)
+    internal static RouteHandlerBuilder MapGetCurrentUserProfileEndpoint(this IEndpointRouteBuilder endpoints)
     {
         return endpoints.MapGet("/profile", async (ClaimsPrincipal user, HttpResponse response, IMediator mediator, CancellationToken cancellationToken) =>
         {

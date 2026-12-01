@@ -1,5 +1,6 @@
 using Trislab.Framework.Eventing.Abstractions;
 using Trislab.Modules.Files.Contracts.Events;
+using Trislab.Modules.Identity.Contracts.Services;
 using Trislab.Modules.Identity.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,7 @@ namespace Trislab.Modules.Identity.Events;
 /// (a visibility change, or the #1410 move of legacy public files under <c>public/</c>), the stored URL
 /// is rewritten to follow it — the old object is deleted right after the move.
 /// </summary>
-public sealed class FileStorageKeyChangedAvatarHandler(IdentityDbContext db)
+public sealed class FileStorageKeyChangedAvatarHandler(IdentityDbContext db, IUserPermissionService userCache)
     : IIntegrationEventHandler<FileStorageKeyChangedIntegrationEvent>
 {
     private const string UserOwnerType = "User";
@@ -39,5 +40,6 @@ public sealed class FileStorageKeyChangedAvatarHandler(IdentityDbContext db)
 
         user.ImageUrl = new Uri(rewritten, UriKind.RelativeOrAbsolute);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await userCache.InvalidatePermissionCacheAsync(userId, ct).ConfigureAwait(false);
     }
 }

@@ -49,7 +49,7 @@ public sealed class ProfileImageStorageSafetyTests
         var tenant = Substitute.For<ITenantAccessor>();
         tenant.TenantInfo.Returns(new AppTenantInfo("root", "root"));
         return new(_userManager, _signInManager, _storageService, tenant,
-            Substitute.For<IRequestContextService>(), new IdentityErrorDescriber());
+            Substitute.For<IRequestContextService>(), new IdentityErrorDescriber(), Substitute.For<IUserPermissionService>());
     }
 
     private TrislabUser UserWithImage(string? imageUrl)

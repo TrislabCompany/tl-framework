@@ -14,6 +14,7 @@ namespace Trislab.Modules.Identity.Features.v1.Impersonation.RevokeImpersonation
 public sealed class RevokeImpersonationGrantCommandHandler(
     IImpersonationGrantService grantService,
     ICurrentUser currentUser,
+    IIdentityService identityService,
     ISecurityAudit securityAudit,
     IRequestContext requestContext,
     ILogger<RevokeImpersonationGrantCommandHandler> logger)
@@ -53,7 +54,7 @@ public sealed class RevokeImpersonationGrantCommandHandler(
         var updated = await grantService.RevokeAsync(
             id: request.GrantId,
             revokedByUserId: callerUserId,
-            revokedByUserName: currentUser.Name,
+            revokedByUserName: await identityService.GetDisplayNameAsync(callerUserId, callerTenantId, cancellationToken).ConfigureAwait(false),
             reason: request.Reason,
             ct: cancellationToken).ConfigureAwait(false);
 

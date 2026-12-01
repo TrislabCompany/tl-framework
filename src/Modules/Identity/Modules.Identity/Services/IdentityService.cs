@@ -2,6 +2,7 @@ using Trislab.Framework.Core.Exceptions;
 using Trislab.Framework.Shared.Constants;
 using Trislab.Framework.Eventing.Abstractions;
 using Trislab.Modules.Auditing.Contracts;
+using Trislab.Modules.Identity.Contracts.DTOs;
 using Trislab.Modules.Identity.Contracts.Services;
 using Trislab.Modules.Identity.Data;
 using Trislab.Modules.Identity.Domain;
@@ -97,7 +98,7 @@ public sealed class IdentityService : IIdentityService
         }
     }
 
-    public async Task<(string Subject, IEnumerable<Claim> Claims)?>
+    public async Task<UserTokenClaims?>
         BuildClaimsForUserAsync(string userId, string tenantId, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(userId);
@@ -105,7 +106,7 @@ public sealed class IdentityService : IIdentityService
 
         // Roles, groups and the membership are tenant-scoped, so read them in the target tenant's own scope:
         // the tenant filters then do the isolation, whatever tenant the current request is in.
-        (string Subject, IEnumerable<Claim> Claims)? result = null;
+        UserTokenClaims? result = null;
         await _tenantScope.ExecuteAsync(tenantId, async token =>
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
@@ -119,11 +120,34 @@ public sealed class IdentityService : IIdentityService
     /// Builds a member's claims with the services of a scope that is already in <paramref name="tenantId"/>.
     /// Returns null when the user is not a member there; a deactivated membership throws a 401.
     /// </summary>
-    internal static async Task<(string Subject, IEnumerable<Claim> Claims)?> BuildClaimsInScopeAsync(
+    internal static async Task<UserTokenClaims?> BuildClaimsInScopeAsync(
         IServiceProvider services, string userId, string tenantId, CancellationToken ct)
     {
-        var db = services.GetRequiredService<IdentityDbContext>();
+        var member = await FindMemberInScopeAsync(services.GetRequiredService<IdentityDbContext>(), userId, ct).ConfigureAwait(false);
+        if (member?.User is not { } user)
+        {
+            return null;
+        }
 
+        if (!member.Value.IsActive)
+        {
+            throw new UnauthorizedException("user is deactivated")
+                .Localized<IdentityResources>("Identity.UserDeactivated");
+        }
+
+        // Roles and permissions are never in the token: the server reads them from the database (cached), the front
+        // ends from /identity/me and /identity/permissions (D-46 of tl-product-ideas).
+        return new UserTokenClaims(
+            user.Id,
+            CreateBasicClaims(user, tenantId),
+            user.Email ?? string.Empty,
+            Caching.UserInfo.DisplayNameOf(user.FirstName, user.LastName, user.Email));
+    }
+
+    /// <summary>The user's membership in the current tenant scope (the tenant filter does the isolation), or null.</summary>
+    internal static async Task<(bool IsActive, TrislabUser? User)?> FindMemberInScopeAsync(
+        IdentityDbContext db, string userId, CancellationToken ct)
+    {
         var member = await db.TenantMemberships
             .AsNoTracking()
             .Where(m => m.UserId == userId)
@@ -131,27 +155,7 @@ public sealed class IdentityService : IIdentityService
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
-        if (member?.User is null)
-        {
-            return null;
-        }
-
-        if (!member.IsActive)
-        {
-            throw new UnauthorizedException("user is deactivated")
-                .Localized<IdentityResources>("Identity.UserDeactivated");
-        }
-
-        var user = member.User;
-        var userManager = services.GetRequiredService<UserManager<TrislabUser>>();
-        var groupRoles = services.GetRequiredService<IGroupRoleService>();
-
-        var claims = CreateBasicClaims(user, tenantId);
-        var directRoles = await userManager.GetRolesAsync(user).ConfigureAwait(false);
-        var viaGroups = await groupRoles.GetUserGroupRolesAsync(user.Id, ct).ConfigureAwait(false);
-        claims.AddRange(directRoles.Union(viaGroups).Distinct().Select(r => new Claim(ClaimTypes.Role, r)));
-
-        return (user.Id, claims);
+        return member?.User is null ? null : (member.IsActive, member.User);
     }
 
     private async Task<TrislabUser> FindAndValidateUserByCredentialsAsync(string email, string password)
@@ -212,40 +216,31 @@ public sealed class IdentityService : IIdentityService
         return user;
     }
 
+    public async Task<string?> GetDisplayNameAsync(string userId, string tenantId, CancellationToken ct = default)
+    {
+        // UserInfoService is the module's own (internal) cache, so this public service resolves it per call.
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var info = await scope.ServiceProvider.GetRequiredService<UserInfoService>()
+            .GetAsync(userId, tenantId, ct).ConfigureAwait(false);
+        return info?.DisplayName();
+    }
+
     /// <summary>A short, one-way hash of a security stamp: enough to compare, nothing to learn from.</summary>
     public static string StampHash(string? securityStamp) =>
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(securityStamp ?? string.Empty)).AsSpan(0, 8));
 
-    internal static List<Claim> CreateBasicClaims(TrislabUser user, string tenantId)
-    {
-        var fullName = $"{user.FirstName} {user.LastName}".Trim();
-        var claims = new List<Claim>
-        {
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-            // RFC 7519 short-form sub/name/email emitted alongside legacy ClaimTypes.* so JWT consumers read them per spec.
-            // `name` is published explicitly because the default outbound map turns ClaimTypes.Name into `unique_name`, not `name`.
-            new(JwtRegisteredClaimNames.Sub, user.Id),
-            new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-            new(JwtRegisteredClaimNames.Name, fullName.Length > 0 ? fullName : (user.Email ?? string.Empty)),
-            new(ClaimTypes.NameIdentifier, user.Id),
-            new(ClaimTypes.Email, user.Email!),
-            new(ClaimTypes.Name, user.FirstName ?? string.Empty),
-            new(ClaimTypes.MobilePhone, user.PhoneNumber ?? string.Empty),
-            new(ClaimConstants.Fullname, fullName),
-            new(ClaimTypes.Surname, user.LastName ?? string.Empty),
-            new(ClaimConstants.Tenant, tenantId),
-            new(ClaimConstants.ImageUrl, user.ImageUrl?.ToString() ?? string.Empty),
-            new(SecurityStampClaim, StampHash(user.SecurityStamp)),
-        };
-
-        // OIDC-standard `locale` claim, emitted ONLY when the user explicitly chose a language.
-        // A null/blank Locale emits no claim so the culture-resolution chain falls to Accept-Language
-        // rather than forcing the deployment default onto users who never picked one.
-        if (!string.IsNullOrWhiteSpace(user.Locale))
-        {
-            claims.Add(new Claim("locale", user.Locale));
-        }
-
-        return claims;
-    }
+    /// <summary>
+    /// The claims every access token starts with: its id, the user, the tenant and the security stamp. The session
+    /// (<see cref="SessionClaim"/>) and, while impersonating, the actor are added by the caller. Nothing a person
+    /// reads (e-mail, name, phone, image, language) and no role is in the token (D-46 of tl-product-ideas): the
+    /// server reads them from the user store, cached, and the front ends from <c>GET /identity/me</c>.
+    /// </summary>
+    internal static List<Claim> CreateBasicClaims(TrislabUser user, string tenantId) =>
+    [
+        new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+        // The bearer handler maps `sub` to ClaimTypes.NameIdentifier on the way in, which GetUserId() reads.
+        new(JwtRegisteredClaimNames.Sub, user.Id),
+        new(ClaimConstants.Tenant, tenantId),
+        new(SecurityStampClaim, StampHash(user.SecurityStamp)),
+    ];
 }
