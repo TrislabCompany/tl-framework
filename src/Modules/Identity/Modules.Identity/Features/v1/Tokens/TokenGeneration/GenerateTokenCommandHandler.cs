@@ -65,7 +65,7 @@ public sealed class GenerateTokenCommandHandler
         }
 
         return await _signIn
-            .SignInAsync(userId, request.Tenant, request.App, caller, cancellationToken)
+            .SignInAsync(userId, request.Tenant, request.App, caller, SignInMethods.Password, cancellationToken)
             .ConfigureAwait(false);
     }
 }

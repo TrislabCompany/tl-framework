@@ -185,6 +185,20 @@ public class UsedSsoTokenConfig : IEntityTypeConfiguration<UsedSsoToken>
     }
 }
 
+public class TenantSignInPolicyConfig : IEntityTypeConfiguration<TenantSignInPolicy>
+{
+    public void Configure(EntityTypeBuilder<TenantSignInPolicy> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("TenantSignInPolicies", IdentityModuleConstants.SchemaName);
+        builder.HasKey(p => p.TenantId);
+        builder.Property(p => p.TenantId).ValueGeneratedNever().HasMaxLength(64);
+        builder.Property(p => p.RequiredSsoProvider).HasMaxLength(64);
+        builder.Property(p => p.UpdatedBy).IsRequired().HasMaxLength(450);
+    }
+}
+
 public class SignInSelectionConfig : IEntityTypeConfiguration<SignInSelection>
 {
     public void Configure(EntityTypeBuilder<SignInSelection> builder)

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201192724_AddUsedSsoTokens";
+    public override string LastMigrationId => "20261201220955_AddTenantSignInPolicy";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -581,6 +581,29 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("Finbuckle:MultiTenant", true);
             });
 
+        modelBuilder.Entity("Trislab.Modules.Identity.Domain.TenantSignInPolicy", b =>
+            {
+                b.Property<string>("TenantId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("RequiredSsoProvider")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("UpdatedBy")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("character varying(450)");
+
+                b.Property<DateTime>("UpdatedOnUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("TenantId");
+
+                b.ToTable("TenantSignInPolicies", "identity");
+            });
+
         modelBuilder.Entity("Trislab.Modules.Identity.Domain.TrislabRole", b =>
             {
                 b.Property<string>("Id")
@@ -873,6 +896,10 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("SecurityStampHash")
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
+
+                b.Property<string>("SignInMethod")
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
 
                 b.Property<string>("TenantId")
                     .IsRequired()

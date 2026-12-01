@@ -76,6 +76,7 @@ public static class BffExtensions
         endpoints.MapGet("/bff/session", SessionAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/logout", LogoutAsync).ExcludeFromDescription();
         endpoints.MapGet("/bff/sso/{provider}/login", SsoLogin).ExcludeFromDescription();
+        endpoints.MapPost("/bff/sso/{provider}/login", SsoLoginFormAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/sso/{provider}/callback", SsoCallbackAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/sso/two-factor", SsoTwoFactorAsync).ExcludeFromDescription();
         endpoints.Map("/api/{**rest}", ForwardAsync).ExcludeFromDescription();
@@ -99,9 +100,34 @@ public static class BffExtensions
         return Results.Ok(new { isSignedIn = session is not null, tenantSelection = choice, twoFactorRequired });
     }
 
-    private static IResult SsoLogin(string provider, string? returnUrl, string? tenant, IOptions<BffOptions> options)
+    private static IResult SsoLogin(string provider, string? returnUrl, string? tenant, IOptions<BffOptions> options) =>
+        StartSso(provider, returnUrl, tenant, invitation: null, options.Value);
+
+    /// <summary>
+    /// Starts a sign-in that accepts an invitation: the front end's accept page submits a form with <c>invitation</c>,
+    /// so the token never sits in a URL (histories, logs, traces). The form is read by hand: a forged post can only
+    /// start a provider's sign-in, which must then be the invited account's.
+    /// </summary>
+    private static async Task<IResult> SsoLoginFormAsync(HttpContext context, string provider, IOptions<BffOptions> options)
     {
-        if (BffSso.ProviderName(options.Value, provider) is not { } name)
+        if (!context.Request.HasFormContentType)
+        {
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+        }
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
+        string? invitation = form["invitation"];
+        if (string.IsNullOrEmpty(invitation) || !BffSso.IsInvitationToken(invitation))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The invitation is not an invitation token.");
+        }
+
+        return StartSso(provider, form["returnUrl"], tenant: null, invitation, options.Value);
+    }
+
+    private static IResult StartSso(string provider, string? returnUrl, string? tenant, string? invitation, BffOptions options)
+    {
+        if (BffSso.ProviderName(options, provider) is not { } name)
         {
             return Results.NotFound();
         }
@@ -115,6 +141,11 @@ public static class BffExtensions
         if (!string.IsNullOrWhiteSpace(tenant))
         {
             properties.Items[BffSso.TenantItem] = tenant;
+        }
+
+        if (invitation is not null)
+        {
+            properties.Items[BffSso.InvitationItem] = invitation;
         }
 
         return Results.Challenge(properties, [BffSso.SchemePrefix + name]);

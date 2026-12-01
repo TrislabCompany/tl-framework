@@ -237,34 +237,57 @@ public sealed class MembershipInvitationService(
     }
 
     /// <summary>
+    /// The account and tenant of a pending invitation, for a single sign-on that accepts it: the provider's sign-in
+    /// must be the invited account's before anything is accepted. An unknown, used, revoked or expired token is a 400.
+    /// </summary>
+    public async Task<InvitationTarget> FindPendingAsync(string token, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        var found = await FindByTokenAsync(token, ct).ConfigureAwait(false);
+        if (found is null || found.Value.Invitation.StatusAt(timeProvider.GetUtcNow().UtcDateTime) != InvitationStatus.Pending)
+        {
+            throw InvalidInvitation();
+        }
+
+        return new InvitationTarget(found.Value.Invitation.UserId, found.Value.TenantId);
+    }
+
+    /// <summary>
     /// Accepts an invitation, in one transaction. An account its owner has not proven yet (no password, or an
     /// unconfirmed e-mail) gets <paramref name="password"/> here, which replaces any password someone else may have
     /// set before the owner confirmed the address. A confirmed account with a password must be the signed-in caller
-    /// (<paramref name="callerUserId"/>), and its password never changes here.
+    /// (<paramref name="callerUserId"/>), and its password never changes here. A tenant that requires single sign-on
+    /// takes no new password: such an account accepts with <see cref="AcceptBySsoAsync"/>.
     /// </summary>
-    public async Task<AcceptedInvitation> AcceptAsync(
-        string token, string? password, string? firstName, string? lastName, string? callerUserId, CancellationToken ct)
+    public Task<AcceptedInvitation> AcceptAsync(
+        string token, string? password, string? firstName, string? lastName, string? callerUserId, CancellationToken ct) =>
+        AcceptCoreAsync(token, password, firstName, lastName, callerUserId, ssoAccountId: null, ct);
+
+    /// <summary>
+    /// Accepts an invitation for the account a provider's sign-in proved (<paramref name="accountId"/>, checked by the
+    /// caller against <see cref="FindPendingAsync"/>). An account its owner had not proven yet is confirmed by it and
+    /// keeps no password: a password set before the owner proved the address is not the owner's.
+    /// </summary>
+    public Task<AcceptedInvitation> AcceptBySsoAsync(string token, string accountId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        return AcceptCoreAsync(token, password: null, firstName: null, lastName: null, callerUserId: null, accountId, ct);
+    }
+
+    private async Task<AcceptedInvitation> AcceptCoreAsync(
+        string token, string? password, string? firstName, string? lastName, string? callerUserId, string? ssoAccountId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
-        var hash = HashToken(token);
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        // The owner may be signed in to another tenant or not at all: find the invitation by its hash across tenants.
-        var found = await db.MembershipInvitations
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(i => i.TokenHash == hash)
-            .Select(i => new { Invitation = i, TenantId = EF.Property<string>(i, "TenantId") })
-            .FirstOrDefaultAsync(ct)
-            .ConfigureAwait(false);
-
+        var found = await FindByTokenAsync(token, ct).ConfigureAwait(false);
         if (found is null)
         {
             throw InvalidInvitation();
         }
 
-        var invitation = found.Invitation;
-        var tenantId = found.TenantId;
+        var invitation = found.Value.Invitation;
+        var tenantId = found.Value.TenantId;
         var status = invitation.StatusAt(now);
         if (status != InvitationStatus.Pending)
         {
@@ -306,8 +329,17 @@ public sealed class MembershipInvitationService(
                 .ConfigureAwait(false)
                 ?? throw InvalidInvitation();
 
-            var settingPassword = NeedsPassword(account);
-            if (!settingPassword)
+            // The owner proves the account here: by the provider's sign-in, or by the e-mailed link and a new password.
+            var claiming = NeedsPassword(account);
+            if (ssoAccountId is not null)
+            {
+                if (!string.Equals(ssoAccountId, account.Id, StringComparison.Ordinal))
+                {
+                    throw new ForbiddenException("this invitation is for another account")
+                        .Localized<IdentityResources>("Identity.InvitationForAnotherAccount");
+                }
+            }
+            else if (!claiming)
             {
                 // An existing account: only its signed-in owner accepts, and its password is not touched.
                 if (string.IsNullOrEmpty(callerUserId))
@@ -321,6 +353,12 @@ public sealed class MembershipInvitationService(
                     throw new ForbiddenException("this invitation is for another account")
                         .Localized<IdentityResources>("Identity.InvitationForAnotherAccount");
                 }
+            }
+            else if (await services.GetRequiredService<TenantSignInPolicyService>()
+                         .GetRequiredProviderAsync(tenantId, scopedCt).ConfigureAwait(false) is { } requiredProvider)
+            {
+                // A password would never open this tenant: the new member accepts with its provider instead.
+                throw TenantSignInPolicyService.SsoRequired(requiredProvider);
             }
             else if (string.IsNullOrWhiteSpace(password))
             {
@@ -347,7 +385,7 @@ public sealed class MembershipInvitationService(
                     throw InvalidInvitation();
                 }
 
-                if (settingPassword)
+                if (claiming)
                 {
                     if (account.PasswordHash is not null)
                     {
@@ -360,7 +398,14 @@ public sealed class MembershipInvitationService(
                             .ConfigureAwait(false);
                     }
 
-                    await SetOwnersPasswordAsync(scopedUsers, account, password!, firstName, lastName).ConfigureAwait(false);
+                    if (ssoAccountId is null)
+                    {
+                        await SetOwnersPasswordAsync(scopedUsers, account, password!, firstName, lastName).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await ConfirmOwnerBySsoAsync(scopedUsers, account).ConfigureAwait(false);
+                    }
                 }
 
                 var membership = await scopedDb.TenantMemberships
@@ -381,7 +426,13 @@ public sealed class MembershipInvitationService(
             await services.GetRequiredService<IUserPermissionService>().InvalidatePermissionCacheAsync(account.Id, scopedCt).ConfigureAwait(false);
 
             var scopedAuditor = services.GetRequiredService<IdentityAuditor>();
-            var data = new Dictionary<string, object?> { ["invitationId"] = invitation.Id, ["tenant"] = tenantId, ["newAccount"] = settingPassword };
+            var data = new Dictionary<string, object?>
+            {
+                ["invitationId"] = invitation.Id,
+                ["tenant"] = tenantId,
+                ["newAccount"] = claiming,
+                ["method"] = ssoAccountId is null ? SignInMethods.Password : "sso",
+            };
             await scopedAuditor.WriteAsync(SecurityAction.InvitationAccepted, account.Id, "InvitationAccepted", data, ct: scopedCt).ConfigureAwait(false);
             await scopedAuditor.WriteAsync(SecurityAction.MembershipAdded, account.Id, "MembershipAdded", data, ct: scopedCt).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
@@ -422,6 +473,36 @@ public sealed class MembershipInvitationService(
         }
 
         return tenant is { IsActive: true } && now <= tenant.ValidUpto.AddDays(grace.Value.GracePeriodDays);
+    }
+
+    /// <summary>
+    /// The provider's sign-in proved the address: the account is confirmed, and a password someone else may have set
+    /// before goes. The owner can choose a password later with a reset, unless the tenant requires single sign-on.
+    /// </summary>
+    private static async Task ConfirmOwnerBySsoAsync(UserManager<TrislabUser> users, TrislabUser account)
+    {
+        if (account.PasswordHash is not null)
+        {
+            EnsureSucceeded(await users.RemovePasswordAsync(account).ConfigureAwait(false));
+        }
+
+        account.EmailConfirmed = true;
+        EnsureSucceeded(await users.UpdateAsync(account).ConfigureAwait(false));
+        EnsureSucceeded(await users.UpdateSecurityStampAsync(account).ConfigureAwait(false));
+    }
+
+    /// <summary>An invitation by its token's hash, across tenants: the owner may be signed in elsewhere, or not at all.</summary>
+    private async Task<(MembershipInvitation Invitation, string TenantId)?> FindByTokenAsync(string token, CancellationToken ct)
+    {
+        var hash = HashToken(token);
+        var found = await db.MembershipInvitations
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(i => i.TokenHash == hash)
+            .Select(i => new { Invitation = i, TenantId = EF.Property<string>(i, "TenantId") })
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        return found is null ? null : (found.Invitation, found.TenantId);
     }
 
     private static async Task SetOwnersPasswordAsync(
@@ -551,3 +632,6 @@ public sealed class MembershipInvitationService(
 
 /// <summary>The tenant an accepted invitation opened.</summary>
 public sealed record AcceptedInvitation(string Tenant, string? TenantName);
+
+/// <summary>The account a pending invitation is for, and its tenant.</summary>
+public sealed record InvitationTarget(string UserId, string TenantId);

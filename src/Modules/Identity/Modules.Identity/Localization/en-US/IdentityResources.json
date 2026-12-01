@@ -106,6 +106,9 @@
   "Identity.SsoEmailNotVerified": "Your identity provider has not verified your e-mail address, so it can't be linked to an account.",
   "Identity.SsoNoAccount": "No account uses this e-mail address. Ask your administrator for an invitation.",
   "Identity.SsoUnavailable": "The identity provider can't be reached. Try again later, or sign in with your password.",
+  "Identity.SsoRequired": "This organization signs in with single sign-on only. Sign in with your organization's account.",
+  "Identity.SsoProviderUnknown": "No single sign-on provider has this name.",
+  "Identity.SsoPolicyNeedsSsoSession": "Sign in with this provider first: only then can you require it, so you can still sign in afterwards.",
   "Identity.CannotLockOwnAccount": "You can't lock your own account.",
   "Identity.ProductAdminOnly": "Only the product admin can do this.",
   "Identity.TenantNotFound": "Tenant not found."

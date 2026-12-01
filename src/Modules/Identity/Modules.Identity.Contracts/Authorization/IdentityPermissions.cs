@@ -83,6 +83,17 @@ public static class IdentityPermissions
         public const string Manage = $"Permissions.{Resource}.Manage";
     }
 
+    /// <summary>
+    /// Whether the tenant's members must sign in with a single sign-on provider (D-46 of tl-product-ideas). Not basic:
+    /// requiring a provider ends every other session of the tenant.
+    /// </summary>
+    public static class SignInPolicy
+    {
+        public const string Resource = nameof(SignInPolicy);
+        public const string View   = $"Permissions.{Resource}.View";
+        public const string Manage = $"Permissions.{Resource}.Manage";
+    }
+
     public static class Groups
     {
         public const string Resource = nameof(Groups);
@@ -135,6 +146,9 @@ public static class IdentityPermissions
         new("Revoke My Sessions",  "Revoke",                Sessions.Resource, IsBasic: true),
         new("View All Sessions",   "ViewAll",               Sessions.Resource),
         new("Revoke Any Session",  "RevokeAll",             Sessions.Resource),
+
+        new("View Sign-in Policy",   ActionConstants.View, SignInPolicy.Resource),
+        new("Manage Sign-in Policy", "Manage",             SignInPolicy.Resource),
 
         new("View Groups",         ActionConstants.View,   Groups.Resource, IsBasic: true),
         new("Create Groups",       ActionConstants.Create, Groups.Resource),

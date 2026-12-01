@@ -80,6 +80,7 @@ public class IdentityDbContext : IdentityDbContext<TrislabUser,
 
     public DbSet<SignInSelection> SignInSelections => Set<SignInSelection>();
     public DbSet<UsedSsoToken> UsedSsoTokens => Set<UsedSsoToken>();
+    public DbSet<TenantSignInPolicy> TenantSignInPolicies => Set<TenantSignInPolicy>();
 
     public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
 

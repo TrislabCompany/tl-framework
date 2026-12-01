@@ -77,6 +77,7 @@ public sealed class TenantSignInService(
     IServiceScopeFactory scopeFactory,
     SelectionTokenCodec selectionTokens,
     ISecurityAudit securityAudit,
+    TenantSignInPolicyService policies,
     IOptions<TenancyOptions> tenancy,
     IOptions<TenantGraceOptions> grace,
     TimeProvider timeProvider,
@@ -158,30 +159,45 @@ public sealed class TenantSignInService(
         }
     }
 
-    /// <summary>Signs a user in whose credentials are checked: opens a tenant or answers with the list.</summary>
+    /// <summary>
+    /// Signs a user in whose credentials are checked: opens a tenant or answers with the list.
+    /// <paramref name="signInMethod"/> says how (<see cref="SignInMethods"/>): a tenant that requires a provider is
+    /// left out of the list for any other method, and refused when it is the only one or the one asked for.
+    /// </summary>
     public async Task<SignInResponse> SignInAsync(
-        string userId, string? requestedTenant, string? app, SignInCaller caller, CancellationToken ct)
+        string userId, string? requestedTenant, string? app, SignInCaller caller, string signInMethod, CancellationToken ct)
     {
         var account = await RequireUsableAccountAsync(userId, ct).ConfigureAwait(false);
         var memberships = await GetActiveMembershipsAsync(userId, ct).ConfigureAwait(false);
         var usable = await GetUsableTenantsAsync(memberships, ct).ConfigureAwait(false);
+        var required = await policies.GetRequiredProvidersAsync(memberships, ct).ConfigureAwait(false);
+        var allowed = usable
+            .Where(t => TenantSignInPolicyService.Allows(required.GetValueOrDefault(t.Id), signInMethod))
+            .ToList();
 
-        var decision = ChooseTenant(memberships, usable.Select(t => t.Id).ToList(), account.DefaultTenantId, requestedTenant, IsMultitenant);
+        var decision = ChooseTenant(memberships, allowed.Select(t => t.Id).ToList(), account.DefaultTenantId, requestedTenant, IsMultitenant);
         switch (decision.Kind)
         {
             case TenantDecisionKind.Refuse:
                 throw new UnauthorizedException();
             case TenantDecisionKind.NoUsableTenant:
+                if (usable.Count > 0)
+                {
+                    // Every usable tenant requires a provider this sign-in did not use: name the first one.
+                    throw TenantSignInPolicyService.SsoRequired(required[usable[0].Id]);
+                }
+
                 // Every tenant of the user is deactivated or expired: say why, as a sign-in to that tenant would.
                 ValidateTenantStatus(await FindTenantAsync(memberships[0], ct).ConfigureAwait(false), memberships[0]);
                 throw new UnauthorizedException();
             case TenantDecisionKind.Choose:
                 EnsureAppBoundary(app, tenantId: null, IsMultitenant);
                 return SignInResponse.ChooseTenant(
-                    await IssueSelectionTokenAsync(account, ct).ConfigureAwait(false),
-                    usable.Select(t => new TenantMembershipDto(t.Id, t.Name, IsDefault: false)).ToList());
+                    await IssueSelectionTokenAsync(account, signInMethod, ct).ConfigureAwait(false),
+                    allowed.Select(t => new TenantMembershipDto(t.Id, t.Name, IsDefault: false)).ToList());
             default:
-                return await OpenTenantAsync(userId, decision.TenantId!, app, TokenIssueKind.SignIn, caller, fromTenant: null, ct).ConfigureAwait(false);
+                return await OpenTenantAsync(
+                    userId, decision.TenantId!, app, TokenIssueKind.SignIn, caller, fromTenant: null, signInMethod, ct).ConfigureAwait(false);
         }
     }
 
@@ -215,7 +231,8 @@ public sealed class TenantSignInService(
             throw new UnauthorizedException();
         }
 
-        var response = await OpenTenantAsync(account.Id, tenantId, app, TokenIssueKind.SignIn, caller, fromTenant: null, ct).ConfigureAwait(false);
+        var response = await OpenTenantAsync(
+            account.Id, tenantId, app, TokenIssueKind.SignIn, caller, fromTenant: null, payload.SignInMethod, ct).ConfigureAwait(false);
 
         // Only once the tenant opened: a refused sign-in must not change the default.
         if (setDefault)
@@ -278,8 +295,9 @@ public sealed class TenantSignInService(
                 .Localized<IdentityResources>("Identity.NotATenantMember");
         }
 
-        // Like a refresh, a switch comes from a live session, which already belongs to one app.
-        var response = await OpenTenantAsync(userId, tenantId, app ?? session.App, TokenIssueKind.TenantSwitch, caller, currentTenant, ct).ConfigureAwait(false);
+        // Like a refresh, a switch comes from a live session, which already belongs to one app and keeps how it signed in.
+        var response = await OpenTenantAsync(
+            userId, tenantId, app ?? session.App, TokenIssueKind.TenantSwitch, caller, currentTenant, session.SignInMethod, ct).ConfigureAwait(false);
 
         if (setDefault)
         {
@@ -308,10 +326,18 @@ public sealed class TenantSignInService(
     /// <summary>
     /// Issues tokens for a member in a tenant, in that tenant's scope: claims, a new session that holds the
     /// refresh token (bound to the account's security stamp and the app), and the audit records. Throws a 401
-    /// when the user is not an active member there.
+    /// when the user is not an active member there. <paramref name="signInMethod"/> is kept on the session; the caller
+    /// checked the tenant's sign-in policy.
     /// </summary>
     public async Task<TokenResponse> IssueAsync(
-        string userId, string tenantId, TokenIssueKind kind, SignInCaller caller, string? fromTenant, CancellationToken ct, string? app = null)
+        string userId,
+        string tenantId,
+        TokenIssueKind kind,
+        SignInCaller caller,
+        string? fromTenant,
+        CancellationToken ct,
+        string? app = null,
+        string? signInMethod = null)
     {
         TokenResponse? issued = null;
         await tenantScope.ExecuteAsync(tenantId, async token =>
@@ -337,7 +363,7 @@ public sealed class TenantSignInService(
             // The session holds the refresh token: a user signed in to two tenants has two sessions.
             var session = SessionService.NewSession(
                 subject, HashRefreshToken(issued.RefreshToken), caller.IpAddress, caller.UserAgent, issued.RefreshTokenExpiresAt, sessionId);
-            session.Bind(claimList.FirstOrDefault(c => c.Type == IdentityService.SecurityStampClaim)?.Value, app);
+            session.Bind(claimList.FirstOrDefault(c => c.Type == IdentityService.SecurityStampClaim)?.Value, app, signInMethod);
             scopedDb.UserSessions.Add(session);
             await scopedDb.SaveChangesAsync(token).ConfigureAwait(false);
 
@@ -434,6 +460,15 @@ public sealed class TenantSignInService(
         EnsureAppBoundary(app ?? session.App, session.TenantId, IsMultitenant);
         ValidateTenantStatus(await FindTenantAsync(session.TenantId, ct).ConfigureAwait(false), session.TenantId);
 
+        // The tenant may have required a provider since this session signed in: it ends, and the user signs in again.
+        var required = await policies.GetRequiredProviderAsync(session.TenantId, ct).ConfigureAwait(false);
+        if (!TenantSignInPolicyService.Allows(required, session.SignInMethod))
+        {
+            await RevokeSessionAsync(session.Id, "SsoRequired", ct).ConfigureAwait(false);
+            await securityAudit.TokenRevokedAsync(session.UserId, clientId, "SsoRequired", ct).ConfigureAwait(false);
+            throw TenantSignInPolicyService.SsoRequired(required!);
+        }
+
         TokenResponse? issued = null;
         await tenantScope.ExecuteAsync(session.TenantId, async token =>
         {
@@ -486,16 +521,24 @@ public sealed class TenantSignInService(
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
 
     private async Task<SignInResponse> OpenTenantAsync(
-        string userId, string tenantId, string? app, TokenIssueKind kind, SignInCaller caller, string? fromTenant, CancellationToken ct)
+        string userId,
+        string tenantId,
+        string? app,
+        TokenIssueKind kind,
+        SignInCaller caller,
+        string? fromTenant,
+        string? signInMethod,
+        CancellationToken ct)
     {
         EnsureAppBoundary(app, tenantId, IsMultitenant);
         ValidateTenantStatus(await FindTenantAsync(tenantId, ct).ConfigureAwait(false), tenantId);
+        await policies.EnsureAllowedAsync(tenantId, signInMethod, ct).ConfigureAwait(false);
 
-        var token = await IssueAsync(userId, tenantId, kind, caller, fromTenant, ct, app).ConfigureAwait(false);
+        var token = await IssueAsync(userId, tenantId, kind, caller, fromTenant, ct, app, signInMethod).ConfigureAwait(false);
         return SignInResponse.Issued(token, tenantId);
     }
 
-    private async Task<string> IssueSelectionTokenAsync(AccountInfo account, CancellationToken ct)
+    private async Task<string> IssueSelectionTokenAsync(AccountInfo account, string signInMethod, CancellationToken ct)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
@@ -503,7 +546,7 @@ public sealed class TenantSignInService(
         await db.SignInSelections.Where(s => s.ExpiresOnUtc < now).ExecuteDeleteAsync(ct).ConfigureAwait(false);
 
         var payload = new SelectionTokenPayload(
-            Guid.NewGuid(), account.Id, IdentityService.StampHash(account.SecurityStamp), now.Add(SelectionTokenCodec.Lifetime));
+            Guid.NewGuid(), account.Id, IdentityService.StampHash(account.SecurityStamp), now.Add(SelectionTokenCodec.Lifetime), signInMethod);
         db.SignInSelections.Add(SignInSelection.Create(payload.Id, payload.UserId, payload.ExpiresOnUtc));
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return selectionTokens.Protect(payload);
@@ -610,7 +653,7 @@ public sealed class TenantSignInService(
             .AsNoTracking()
             .Where(match)
             .Select(s => new SessionInfo(
-                s.Id, s.UserId, s.IsRevoked, s.ExpiresAt, EF.Property<string>(s, "TenantId"), s.SecurityStampHash, s.App))
+                s.Id, s.UserId, s.IsRevoked, s.ExpiresAt, EF.Property<string>(s, "TenantId"), s.SecurityStampHash, s.App, s.SignInMethod))
             .FirstOrDefaultAsync(ct);
 
     private Task<int> RevokeSessionAsync(Guid sessionId, string reason, CancellationToken ct)
@@ -695,5 +738,6 @@ public sealed class TenantSignInService(
         DateTime? LockedOnUtc);
 
     private sealed record SessionInfo(
-        Guid Id, string UserId, bool IsRevoked, DateTime ExpiresAt, string TenantId, string? SecurityStampHash, string? App);
+        Guid Id, string UserId, bool IsRevoked, DateTime ExpiresAt, string TenantId, string? SecurityStampHash, string? App,
+        string? SignInMethod);
 }
