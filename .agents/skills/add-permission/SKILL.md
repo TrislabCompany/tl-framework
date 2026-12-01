@@ -6,7 +6,7 @@ argument-hint: "[ModuleName] [Resource] [Action]"
 
 # Add Permission
 
-A permission is a server constant and an endpoint gate here. The operator console in `tl-product-saas` mirrors it by hand.
+A permission is a server constant and an endpoint gate here. The product admin console in `tl-product-saas` mirrors it by hand.
 
 ## Step 1 — Server constant (`Modules.{X}.Contracts/Authorization/{X}Permissions.cs`)
 
@@ -37,7 +37,7 @@ The module already calls `PermissionConstants.Register({X}Permissions.All)` in `
 
 ## Step 3 — the React apps
 
-The operator console and the tenant app live in `tl-product-saas`. Mirror the permission there: its permissions tree, the Role editor catalog, the route guard and the test seed. The framework has nothing to change.
+The product admin console and the tenant app live in `tl-product-saas`. Mirror the permission there: its permissions tree, the Role editor catalog, the route guard and the test seed. The framework has nothing to change.
 
 ## Verify
 

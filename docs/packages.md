@@ -22,7 +22,7 @@ The npm packages are in `packages/`, one folder each, published as `@trislabcomp
 | --- | --- | --- |
 | `packages/framework-ui` | `@trislabcompany/framework-ui` | The shared React UI: the Trislab theme and the raw-colour check, i18n, the language switch, formatting by language, the Turnstile widget ([its README](../packages/framework-ui/README.md)) |
 
-The React apps of the operator console and the tenant app live in `tl-product-saas` for now; they become `framework-admin` and `framework-dashboard` later.
+The React apps of the product admin console and the tenant app live in `tl-product-saas` for now; they become `framework-admin` and `framework-dashboard` later.
 
 - **Migrations** are compiled into their module, so they ship in its package. The migrator finds them in the package as it does in the project.
 - **Mediator handlers** are found the same way: the host lists each module's assembly in `o.Assemblies`, and the source generator reads a package's assembly like a project's.

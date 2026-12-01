@@ -43,6 +43,14 @@ dotnet test --collect "XPlat Code Coverage" --settings coverage.runsettings
 
 `ci / ci` runs the same script on a PR, and everything after the merge to `main`. The script picks the test projects through `ProjectReference`, and the integration-test areas (the folders of `Integration.Tests/Tests`) through `src/Tests/affected-map.json`. A new module or building block gets an entry there with the areas it needs, and a new area is named by the projects it tests; `AffectedMapTests` fails until both are done.
 
+## How agents run tests (token and time cost)
+
+- Run `pwsh scripts/affected-tests.ps1 -Run` once, before the push. Never run the whole suite locally (`dotnet test src/App.slnx`): CI runs it after the merge to `main`. Run it only when the script itself says "Everything runs".
+- While working, run only the project you changed (`dotnet test src/Tests/{Module}.Tests`).
+- After a failure, fix it and re-run only the failing project, or the failing test with `--filter`; don't start the affected set again.
+- Never run two test commands at the same time: they share Docker containers and ports, and fail for no reason of their own.
+- Report a summary (passed, failed, the failing test names and their first error), never the whole output.
+
 If Docker is down, integration tests fail fast with `DockerUnavailableException` — that is environmental, not a code regression. Run the unit projects to validate logic.
 
 ## Architecture tests (must stay green)

@@ -3,12 +3,28 @@ paths:
   - "src/BuildingBlocks/Web/**"
   - "src/BuildingBlocks/Quota/**"
   - "src/Tests/TestHost/**"
+  - "src/Modules/**"
 ---
 
 # Web security & request governance
 
 CORS, security headers, rate limiting, idempotency, quota enforcement. `src/BuildingBlocks/Web/` + `Quota/`.
 For auth/JWT/permissions see `modules/identity.md`; for the global exception handler see `api-conventions.md`.
+
+## The security model (D-46)
+
+What every module and product keeps. Parts marked "step 38b" are decided and not built yet; until then the code works as `modules/identity.md` describes.
+
+- **Authentication says who you are; authorization what you may do.** Users sign in with e-mail and password, and with SSO (OpenID Connect, the starters on Trislab's Entra ID) from step 38b. Accounts are global, with a membership per tenant; the only way into a tenant is an invitation.
+- **Permissions are code.** A module declares them in `.Contracts/Authorization/<Name>Permissions.cs` (`Permissions.{Resource}.{Action}`, flagged basic or root) and registers them; every endpoint has `.RequirePermission(...)` or `.AllowAnonymous()` with the reason, and a test. A tenant combines permissions into its own roles and groups; it never defines a permission.
+- **The server decides.** Permissions are read from the database and cached per user and tenant (`modules/identity.md`), never from token claims. The front ends only hide what the user can't do.
+- **The token stays small.** Today it carries the user's e-mail, name, phone and roles; from step 38b only the user id, tenant, session, security stamp and, while impersonating, the actor. Clients read roles, permissions and the profile from `/identity/me` and `/identity/permissions`, cached. Never add a claim: add a field to `/identity/me`.
+- **No token in the browser** (step 38b): each front end talks to a backend-for-frontend (BFF) that keeps the tokens, refreshes them, revokes the session on sign-out, sets the app, and forwards `/api`; the browser holds only an httpOnly, Secure, SameSite=Strict cookie, with antiforgery against CSRF.
+- **Machines use service accounts** (step 38b): a tenant admin creates one, gives it roles and gets an API key that is shown once, stored hashed, expires, can be revoked and is audited; the key is exchanged for a short access token.
+- **The product admin** is a member of the root tenant (called "operator" in older code and texts). In another tenant the product admin only reads (D-44, `modules/multitenancy.md`); from step 38b they may also lock or unlock an account and invite a user in a tenant's name, through root endpoints, audited.
+- **Signing keys:** HS256 with one key today, behind a setting that switches to asymmetric keys with key ids once another service validates tokens (step 38b).
+- **OpenAPI and Scalar** are anonymous and on by default today; from step 38b they are on only in Development and need a permission wherever they are turned on.
+- **Every change to security data is audited** (sign-in events, memberships, roles, permissions, groups, service accounts). Role, permission and group changes are not audited yet; step 38b adds them.
 
 ## CORS (`Web/Cors/`) — the SignalR gotcha
 
@@ -19,7 +35,7 @@ Policy `TrislabCorsPolicy`. When `CorsOptions.AllowAll=true` it uses **`SetIsOri
 `IFrontendOriginResolver` builds the origin of user-facing links sent in e-mails (password reset, e-mail confirmation). Backed by **`FrontendOptions`**, deliberately separate from `CorsOptions`: CORS governs which browsers may *call* the API, this governs which origins may appear *inside an outbound link*. Never merge the two lists — coupling them breaks same-origin/reverse-proxy topologies and overloads a security boundary.
 
 - **`ResolveForCurrentRequest()`** — self-service flows only (forgot-password, self-register), where the caller *is* the recipient. Validates the request `Origin` against `FrontendOptions:AllowedOrigins` and returns the **canonical configured entry**, never the client's string. Present-but-unlisted against a non-empty list → `CustomException(HttpStatusCode.BadRequest)`: these endpoints are anonymous, so a forged header must never reach an e-mail. No `Origin` header, or an empty/all-unparseable list, falls through to the default.
-- **`ResolveDefault()`** — operator-driven flows (admin register, resend-confirmation) and background jobs, where the caller is **not** the recipient. Chain: `FrontendOptions:DefaultOrigin` → throw. Never the caller's `Origin`, or an operator would send a tenant user a link into the admin console; and never the request's `Host` either, which is the same string under a different name. There is deliberately no fallback to `OriginOptions:OriginUrl`: these links address SPA routes (`/confirm-email`, `/reset-password`), so the API's own origin would 404 them.
+- **`ResolveDefault()`** — product-admin-driven flows (admin register, resend-confirmation) and background jobs, where the caller is **not** the recipient. Chain: `FrontendOptions:DefaultOrigin` → throw. Never the caller's `Origin`, or a product admin would send a tenant user a link into the admin console; and never the request's `Host` either, which is the same string under a different name. There is deliberately no fallback to `OriginOptions:OriginUrl`: these links address SPA routes (`/confirm-email`, `/reset-password`), so the API's own origin would 404 them.
 
 Picking the wrong method is a silent bug — both compile and both return a plausible origin. Match the method to **who receives the link**, not to who sent the request.
 
@@ -31,7 +47,7 @@ No `ValidateOnStart` on `FrontendOptions`, on purpose: a deployment that never s
 
 ## Health endpoints (`Web/Health/`)
 
-The probes `GET /api/health/live` and `/ready` are anonymous, so they answer the overall status only, never which check failed or its data. `GET /api/health/details` runs every check with its details and needs `Health.View` (Admin, and the operator). A check whose outage must not take the instance out of service is registered `Degraded` with the tag `HealthCheckTags.DetailsOnly` (`Shared/Health`): only `/details` runs it. File storage is one: `AddTrislabStorage` registers `storage`, which lists one key of the S3 bucket (the credentials need `s3:ListBucket` on the prefix) or writes and deletes a file in the local folder. The storage service itself turns every error into "not found", so never build a health check on it. A host that maps its own probes (`/readyz`) leaves the details-only checks out with a predicate, as `src/Tests/TestHost/Program.cs` does.
+The probes `GET /api/health/live` and `/ready` are anonymous, so they answer the overall status only, never which check failed or its data. `GET /api/health/details` runs every check with its details and needs `Health.View` (Admin, and the product admin). A check whose outage must not take the instance out of service is registered `Degraded` with the tag `HealthCheckTags.DetailsOnly` (`Shared/Health`): only `/details` runs it. File storage is one: `AddTrislabStorage` registers `storage`, which lists one key of the S3 bucket (the credentials need `s3:ListBucket` on the prefix) or writes and deletes a file in the local folder. The storage service itself turns every error into "not found", so never build a health check on it. A host that maps its own probes (`/readyz`) leaves the details-only checks out with a predicate, as `src/Tests/TestHost/Program.cs` does.
 
 ## Rate limiting (`Web/RateLimiting/`)
 

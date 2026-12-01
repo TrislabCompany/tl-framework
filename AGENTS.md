@@ -84,8 +84,8 @@ apps built from them (the hosts, the React apps, the samples) live in `tl-produc
 
 ```bash
 dotnet build src/App.slnx    # build the packages and the tests
-pwsh scripts/affected-tests.ps1 -Run   # the tests this branch affects; run before every PR
-dotnet test src/App.slnx     # all tests; integration tests REQUIRE Docker
+pwsh scripts/affected-tests.ps1 -Run   # the tests this branch affects: once, before the push
+dotnet test src/App.slnx     # all tests (integration tests REQUIRE Docker): CI's job after the merge, not yours
 cd packages/framework-ui && npm ci && npm test   # the npm package
 ```
 
@@ -129,6 +129,8 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 7. **Propagate `CancellationToken`** into every EF/IO call; add as `= default` on public service methods.
 8. **Every command handler + paginated query handler needs a validator** (`{Name}Validator`). Enforced by `Architecture.Tests`.
 9. **Docs travel with the change** — a change to a setting, a module, an endpoint or a package isn't done until `README.md` and `docs/` match it.
+10. **Reuse before you write; share at three** — a new module or building block needs three products that use it (D-45). Never move a product's code here without a yes; report what would be shared and what it affects (`architecture.md`).
+11. **Run tests sparingly** — the affected tests once before the push, only the failing project after a fix, never the whole suite locally, never two runs at once (`testing.md`).
 
 ## Rules index — read the relevant file before you work
 
@@ -137,7 +139,9 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 | Working on… | Read |
 |---|---|
 | C# style, naming, async, errors, comments | `coding-csharp.md` |
-| Module structure, boundaries, registration, DI, middleware order, config | `architecture.md` |
+| Module structure, boundaries (server and browser), the rule of three, the party with profiles, registration, DI, middleware order | `architecture.md` |
+| What every module has (a checklist, server and browser) | `modules/README.md` |
+| Settings and secrets: options, validation, names, defaults | `configuration.md` |
 | Endpoints, CQRS, validation, exceptions, permissions, versioning, contract compatibility | `api-conventions.md` |
 | EF Core, entities, migrations, tenant isolation, query filters | `database.md` |
 | Cross-module events, Outbox/Inbox, idempotent handlers | `eventing.md` |
@@ -145,11 +149,11 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 | Background jobs (Hangfire), recurring jobs | `jobs.md` |
 | Outbound HTTP resilience (Polly) | `resilience.md` |
 | Files/blobs, presigned uploads, providers | `storage.md` |
-| CORS, security headers, rate limiting, idempotency, quotas, front-end link origins | `security.md` |
+| The security model (sign-in, permissions, token, BFF, service accounts, product admin), CORS, security headers, rate limiting, idempotency, quotas, front-end link origins | `security.md` |
 | SignalR / SSE backend | `realtime.md` |
-| Logging (levels, never-logged data), correlation, OpenTelemetry | `logging.md` |
+| Logging (levels, never-logged data, the log contract), metrics and traces per module, audit or log, correlation, OpenTelemetry | `logging.md` |
 | Localization (i18n), request culture, resource catalogs, localized exceptions | `localization.md` |
-| Unit test conventions, what to test, NetArchTest | `testing.md` |
+| Unit test conventions, what to test, NetArchTest, how agents run tests | `testing.md` |
 | Integration tests (Testcontainers harness + gotchas) | `integration-testing.md` |
 | **Modifying `src/BuildingBlocks`** (read first — it's protected) | `buildingblocks-protection.md` |
 | A specific module's quirks | `modules/{module}.md` (identity, multitenancy, files, webhooks, auditing, subscriptions-usage, invoice-documents, invoice-documents-si, notifications, translations) |
@@ -169,7 +173,7 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 ## Adding things (quick pointers)
 
 - **Feature** — Contracts command/query → handler → validator → endpoint → wire in module `MapEndpoints()` → tests. Details: `api-conventions.md`.
-- **Module** — new `Modules.{Name}` + `.Contracts`, implement `IModule` w/ assembly-level `[assembly: TrislabModule(typeof(XModule), order)]`, register in **all four places**, add migration folder + tests. Details: `architecture.md`.
+- **Module** — only when three products need it (golden rule 10). New `Modules.{Name}` + `.Contracts`, implement `IModule` w/ assembly-level `[assembly: TrislabModule(typeof(XModule), order)]`, register in **all four places**, add migration folder + tests. The full list, server and browser: `modules/README.md`; details: `architecture.md`.
 
 ## AI tooling resources
 

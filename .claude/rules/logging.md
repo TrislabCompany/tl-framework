@@ -41,7 +41,21 @@ Build runs with `TreatWarningsAsErrors` — interpolated log calls won't even co
 
 ## Never logged
 
-Secrets, tokens, keys, connection strings, passwords; request and response bodies; e-mail addresses, names, phone numbers, IP addresses. Log the id instead (`{UserId}`, not `{Email}`). `HttpRequestContextEnricher` still adds `UserEmail`; don't add more like it, and don't query by it. When in doubt, leave it out: a missing field costs a query, a leaked one is a data-protection incident.
+Secrets, tokens, keys, connection strings, passwords; request and response bodies; e-mail addresses, names, phone numbers, IP addresses. Log the id instead (`{UserId}`, not `{Email}`). `HttpRequestContextEnricher` still adds `UserEmail`; step 38d removes it (D-48). Don't add more like it, and don't query by it. When in doubt, leave it out: a missing field costs a query, a leaked one is a data-protection incident.
+
+## The log contract in deployed environments (D-48)
+
+Every deployed environment writes JSON lines to the console, which the platform collects. Each line carries the environment and the stamp (from `PLATFORM_ENVIRONMENT` and `PLATFORM_STAMP`, added in step 38d), the tenant, the user id and the trace id. Plain-text console output is for local runs only.
+
+## Metrics and traces per module (D-48)
+
+Every module has a `Meter` and an `ActivitySource` named `Trislab.Modules.<Name>`, and counts what it does (documents issued, messages sent, jobs run), tagged by tenant where that is safe. From step 38d the module loader registers them; until then add the name to `OpenTelemetryOptions` config as below. Counters never carry personal data.
+
+## Audit or log (D-48)
+
+- **Audit** (`modules/auditing.md`): who changed what, for the customer, readable in the app and kept as the product's retention says. Every security event is audited; so is every change a tenant admin needs to account for.
+- **Log:** what the system did, for running it. A log line is never the only record of a change a customer may ask about.
+- Front-end errors reach the logs through the product's BFF (step 38b), rate limited, never from the browser straight to a log store.
 
 ## Serilog
 
