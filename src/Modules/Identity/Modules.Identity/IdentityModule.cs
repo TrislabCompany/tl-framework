@@ -261,7 +261,11 @@ public class IdentityModule : IModule
         group.MapGetPermissionCatalogEndpoint();
 
         // service accounts and API keys (D-46)
-        group.MapServiceAccountEndpoints();
+        group.MapGetServiceAccountsEndpoint();
+        group.MapCreateServiceAccountEndpoint();
+        group.MapDeleteServiceAccountEndpoint();
+        group.MapCreateApiKeyEndpoint();
+        group.MapRevokeApiKeyEndpoint();
 
         // users
         group.MapAssignUserRolesEndpoint();
