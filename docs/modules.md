@@ -17,7 +17,7 @@ The samples Catalog, Tickets and Chat show how a module is built. They are not p
 | SubscriptionsUsage | How a product charges its own tenants: plans, subscriptions, the limits of the things a product counts ([section 8](#8-usage-limits)), usage, wallets and the monthly usage invoice, marked paid by hand (there is no payment provider). Its routes, permissions and `billing` schema keep the old name. Multi-tenant mode only | When the product bills its tenants |
 | InvoiceDocuments | The documents a tenant issues to its own customers: customers and items, quotes, pro formas, invoices, credit notes and advance invoices, numbering that never changes, a PDF, e-mail, marked paid by hand, an export for the accountant. It holds no law: each country's rules come from a rule pack the product installs ([section 6](#6-country-rule-packs)). Both tenancy modes | When the product's tenants invoice their own customers |
 | Notifications | Each user's in-app inbox, pushed live over SignalR. Any module adds to it by publishing `UserNotificationRequestedIntegrationEvent` | Optional |
-| Translations | Texts a product changes without a release, by language, namespace and key, for the API's messages and the front ends alike. Global, cached in HybridCache, served to the front ends with an ETag, managed by the product's operator (`.claude/rules/localization.md`) | Optional |
+| Translations | Texts a product changes without a release, by language, namespace and key, for the API's messages and the front ends alike. Global, cached in HybridCache, served to the front ends with an ETag, managed by the product admin (`.claude/rules/localization.md`) | Optional |
 | Webhooks | A tenant's outgoing webhooks, signed and retried | Optional |
 
 The building blocks in `src/BuildingBlocks` are not modules: every module depends on them, so change them rarely and with care (`.claude/rules/buildingblocks-protection.md`).
@@ -25,6 +25,8 @@ The building blocks in `src/BuildingBlocks` are not modules: every module depend
 Every module works in multi-tenant mode. All of them also work in single-tenant mode except Multitenancy and SubscriptionsUsage, which need a tenant catalog ([section 5](#5-tenancy-modes)).
 
 ## 2. Add a module
+
+**When.** A module is added here when three products need it, or when a proposal from tl-product-ideas names three (the rule of three). A need of one or two products stays in each product. Every module has the same shape: the runtime and `.Contracts` projects on the server, and from step 38b a client package `@trislabcompany/module-<name>` that exports only its index, calls `/api` on its own origin and never handles a token. People and organizations come from one party module; a module's own data about them is a 1:1 profile keyed by `PartyId`. The checklist is `.claude/rules/modules/README.md`, the rules `.claude/rules/architecture.md`.
 
 `.agents/skills/add-module/SKILL.md` is the step-by-step recipe. In short:
 

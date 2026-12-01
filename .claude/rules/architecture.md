@@ -29,6 +29,26 @@ Modules.Identity.Contracts/  ← public: ICommand/IQuery types, DTOs, events, se
 
 Cross-module communication: through Contracts service interfaces or integration events only.
 
+## When code belongs here: the rule of three (D-45)
+
+A module or building block is added here when three products need it, or when a proposal from tl-product-ideas (`propose-shared-capability`) names three. A need of one or two products stays in each product; the product marks a second use as a candidate. Never move a product's code here on your own: an agent that finds a third use reports what can be shared, what stays in each product as a profile, and what moving it affects (products and their migrations, the `.Contracts` and package API, breaking changes and the version, demo data, translations, `init-product` choices), and waits for a yes.
+
+## The client side of a module (D-45)
+
+A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. None exists yet: the first, `module-identity`, comes with step 38b, and Chat and Tickets follow in step 39. Until then a module's pages live in the starters, and the same rules hold there.
+
+- **It exports only its index:** pages and sections, an API client whose types match the module's `.Contracts`, its translation namespace (JSON, `localization.md`), and its routes and sections as values a product mounts. Nothing else is imported from it; a deep import (`@trislabcompany/module-x/src/...`) is a boundary break, as a runtime reference is on the server.
+- **It calls `/api` relative to its own origin** (through the product's BFF from step 38b, `security.md`) and never reads, stores or sends a token itself.
+- **It hides what the user's permissions don't allow**, from `/identity/permissions`; the server still checks every call.
+- **It imports `@trislabcompany/framework-ui`**, and another module's index only when its own server side depends on that module's `.Contracts`.
+- **A product composes the packages** (its routes, and lists such as the webapp's staff sections); a product's own features never import each other either.
+
+Lint (`no-restricted-imports` on deep paths) and a test enforce this from step 38b; step 42 adds the boundary tests in the starters.
+
+## Shared cores: a party with profiles (D-45)
+
+People and organizations that several modules need live in one party module (the `contacts` capability; not built yet). Other modules keep only a `PartyId` and read the party through `Parties.Contracts`. What a product or module adds (an employee, a member, a client) is a 1:1 profile table keyed by `PartyId` in its own module: never an extra column in the party table and never inheritance. An issued document keeps its own copy of the party, as InvoiceDocuments does with its customer. Changes travel as `PartyUpdated` and `PartyDeleted` integration events (`eventing.md`). Every shared core with product-specific data follows the same pattern.
+
 ## Feature folder layout (VSA)
 
 Each feature is a vertical slice in `Features/v{version}/{Area}/{Feature}/`:
@@ -103,6 +123,8 @@ In `src/BuildingBlocks/Web/Extensions.cs` (`UseTrislabPlatform`):
 No global mutable static collections enumerated under concurrency. `Audit` (Auditing module) swaps an immutable `IAuditEnricher[]` atomically; `ModuleLoader` guards with a lock. Follow that pattern if you must hold process-global state.
 
 ## Configuration & options
+
+How to add a setting or a secret, step by step: `configuration.md`.
 
 - `appsettings.json` (+ `.Development`) of the test host live in `src/Tests/TestHost/`; a product's are in its host.
 - Bind config with the Options pattern: `AddOptions<T>().BindConfiguration(nameof(T))`, section name == type name (e.g. `JwtOptions`, `DatabaseOptions`, `CachingOptions`, `CorsOptions`, `QuotaOptions`, `RateLimitingOptions`; **storage section is `Storage`**, not `StorageOptions`). Add `.ValidateDataAnnotations().ValidateOnStart()` for fail-fast.
