@@ -34,22 +34,22 @@ public sealed class UnlockAccountCommandValidator : AbstractValidator<UnlockAcco
 }
 
 /// <summary>
-/// The product admin's lock and unlock of a global account (D-46 of tl-product-ideas). The account is global, so it is
-/// read past the membership filter; the lock holds in every tenant.
+/// The product admin's lock of a global account (D-46 of tl-product-ideas). The account is global, so it is read past
+/// the membership filter; the lock holds in every tenant.
 /// </summary>
-public sealed partial class AccountLockHandlers(
+public sealed partial class LockAccountCommandHandler(
     ICurrentUser currentUser,
     IdentityDbContext db,
     IUserPermissionService permissions,
     IdentityAuditor auditor,
     TimeProvider timeProvider,
-    ILogger<AccountLockHandlers> logger)
-    : ICommandHandler<LockAccountCommand, Unit>, ICommandHandler<UnlockAccountCommand, Unit>
+    ILogger<LockAccountCommandHandler> logger)
+    : ICommandHandler<LockAccountCommand, Unit>
 {
     public async ValueTask<Unit> Handle(LockAccountCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var productAdminId = RequireProductAdmin();
+        var productAdminId = AccountLock.RequireProductAdmin(currentUser);
 
         if (string.Equals(command.UserId, productAdminId, StringComparison.Ordinal))
         {
@@ -57,7 +57,7 @@ public sealed partial class AccountLockHandlers(
                 .Localized<IdentityResources>("Identity.CannotLockOwnAccount");
         }
 
-        var account = await FindAccountAsync(command.UserId, cancellationToken).ConfigureAwait(false);
+        var account = await AccountLock.FindAccountAsync(db, command.UserId, cancellationToken).ConfigureAwait(false);
         if (account.LockedOnUtc is not null)
         {
             return Unit.Value;
@@ -97,12 +97,25 @@ public sealed partial class AccountLockHandlers(
         return Unit.Value;
     }
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Account {UserId} locked by the product admin {ProductAdminId}; {SessionsRevoked} sessions revoked")]
+    private static partial void LogLocked(ILogger logger, string userId, string productAdminId, int sessionsRevoked);
+}
+
+/// <summary>The product admin's unlock of an account it locked.</summary>
+public sealed partial class UnlockAccountCommandHandler(
+    ICurrentUser currentUser,
+    IdentityDbContext db,
+    IUserPermissionService permissions,
+    IdentityAuditor auditor,
+    ILogger<UnlockAccountCommandHandler> logger)
+    : ICommandHandler<UnlockAccountCommand, Unit>
+{
     public async ValueTask<Unit> Handle(UnlockAccountCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var productAdminId = RequireProductAdmin();
+        var productAdminId = AccountLock.RequireProductAdmin(currentUser);
 
-        var account = await FindAccountAsync(command.UserId, cancellationToken).ConfigureAwait(false);
+        var account = await AccountLock.FindAccountAsync(db, command.UserId, cancellationToken).ConfigureAwait(false);
         if (account.LockedOnUtc is null)
         {
             return Unit.Value;
@@ -124,7 +137,14 @@ public sealed partial class AccountLockHandlers(
         return Unit.Value;
     }
 
-    private string RequireProductAdmin()
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Account {UserId} unlocked by the product admin {ProductAdminId}")]
+    private static partial void LogUnlocked(ILogger logger, string userId, string productAdminId);
+}
+
+/// <summary>What the lock and the unlock share.</summary>
+internal static class AccountLock
+{
+    public static string RequireProductAdmin(ICurrentUser currentUser)
     {
         if (!currentUser.IsAuthenticated())
         {
@@ -141,16 +161,10 @@ public sealed partial class AccountLockHandlers(
         return currentUser.GetUserId().ToString();
     }
 
-    private async Task<TrislabUser> FindAccountAsync(string userId, CancellationToken ct) =>
+    public static async Task<TrislabUser> FindAccountAsync(IdentityDbContext db, string userId, CancellationToken ct) =>
         await db.Users
             .IgnoreQueryFilters([IdentityDbContext.MembershipFilter])
             .FirstOrDefaultAsync(u => u.Id == userId, ct)
             .ConfigureAwait(false)
         ?? throw new NotFoundException("user not found").Localized<IdentityResources>("Identity.UserNotFound");
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Account {UserId} locked by the product admin {ProductAdminId}; {SessionsRevoked} sessions revoked")]
-    private static partial void LogLocked(ILogger logger, string userId, string productAdminId, int sessionsRevoked);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Account {UserId} unlocked by the product admin {ProductAdminId}")]
-    private static partial void LogUnlocked(ILogger logger, string userId, string productAdminId);
 }
