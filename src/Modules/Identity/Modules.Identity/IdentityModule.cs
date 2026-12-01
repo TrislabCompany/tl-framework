@@ -65,6 +65,7 @@ using Trislab.Modules.Identity.Features.v1.Users.ForgotPassword;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserById;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserGroups;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserPermissions;
+using Trislab.Modules.Identity.Features.v1.ServiceAccounts;
 using Trislab.Modules.Identity.Features.v1.Users.GetMe;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserProfile;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserRoles;
@@ -241,6 +242,7 @@ public class IdentityModule : IModule
         group.MapRefreshTokenEndpoint().AllowAnonymous().RequireRateLimiting("auth");
         group.MapTenantSelectionEndpoint().RequireRateLimiting("auth");
         group.MapTenantSwitchEndpoint().RequireRateLimiting("auth");
+        group.MapExchangeApiKeyEndpoint().RequireRateLimiting("auth");
 
         // The outbox is dispatched by the framework's OutboxDispatcherHostedService (on by default), which now claims
         // rows with FOR UPDATE SKIP LOCKED so several instances can drain safely. This module still registers no
@@ -257,6 +259,9 @@ public class IdentityModule : IModule
         // permission catalog — every permission registered with the host,
         // filtered to the caller's tenant context (root vs admin set)
         group.MapGetPermissionCatalogEndpoint();
+
+        // service accounts and API keys (D-46)
+        group.MapServiceAccountEndpoints();
 
         // users
         group.MapAssignUserRolesEndpoint();

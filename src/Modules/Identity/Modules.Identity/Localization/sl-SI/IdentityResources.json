@@ -92,5 +92,11 @@
   "Identity.ImpersonationNotApproved": "Uporabnik te zahteve ni odobril, ali pa je potekla ali je bila že uporabljena.",
   "Identity.RestoreAdminRootOnly": "Skrbniški dostop lahko obnovijo samo upravljavci platforme.",
   "Identity.RestoreAdminTenantNotFound": "Najemnika ni mogoče najti.",
-  "Identity.ImpersonationRequestOpen": "Zahteva za tega uporabnika že čaka na odgovor ali na začetek."
+  "Identity.ImpersonationRequestOpen": "Zahteva za tega uporabnika že čaka na odgovor ali na začetek.",
+  "Identity.ServiceAccountNotFound": "Storitveni račun ni najden.",
+  "Identity.ServiceAccountRolesForbidden": "Storitvenemu računu lahko dodelite vloge le, če lahko upravljate vloge uporabnikov.",
+  "Identity.ServiceAccountInactive": "Ta storitveni račun je izbrisan, zato ne more dobiti novih ključev.",
+  "Identity.ServiceAccountNotInvitable": "Ta naslov pripada storitvenemu računu in ga ni mogoče povabiti.",
+  "Identity.ApiKeyNotFound": "Ključ API ni najden.",
+  "Identity.ApiKeyInvalid": "Ključ API je neveljaven, potekel ali preklican."
 }

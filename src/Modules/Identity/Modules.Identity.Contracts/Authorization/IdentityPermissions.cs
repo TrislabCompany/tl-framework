@@ -65,6 +65,17 @@ public static class IdentityPermissions
         public const string RevokeAll = $"Permissions.{Resource}.RevokeAll";
     }
 
+    /// <summary>
+    /// Machine access (D-46 of tl-product-ideas): a tenant's service accounts and their API keys. Not basic: a key
+    /// acts with the roles its account holds, so only an administrator manages them.
+    /// </summary>
+    public static class ServiceAccounts
+    {
+        public const string Resource = nameof(ServiceAccounts);
+        public const string View   = $"Permissions.{Resource}.View";
+        public const string Manage = $"Permissions.{Resource}.Manage";
+    }
+
     public static class Groups
     {
         public const string Resource = nameof(Groups);
@@ -109,6 +120,9 @@ public static class IdentityPermissions
 
         new("View Role Claims",    ActionConstants.View,   RoleClaims.Resource, IsBasic: true),
         new("Update Role Claims",  ActionConstants.Update, RoleClaims.Resource),
+
+        new("View Service Accounts",   ActionConstants.View, ServiceAccounts.Resource),
+        new("Manage Service Accounts", "Manage",             ServiceAccounts.Resource),
 
         new("View My Sessions",    ActionConstants.View,    Sessions.Resource, IsBasic: true),
         new("Revoke My Sessions",  "Revoke",                Sessions.Resource, IsBasic: true),

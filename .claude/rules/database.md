@@ -50,7 +50,7 @@ dotnet ef migrations add {Name}   --project src/Modules/{Module}/Modules.{Module
 - `Architecture.Tests` (`ModuleMigrationsTests`) fails when a module's DbContext has no migrations in its own project.
 - **`migrations remove` operates on the snapshot** — run a full build *before* `migrations add` so the snapshot is current, or you can lose the previous migration.
 - The DB is **not** migrated at API startup. A product's migrator (`App.DbMigrator` in `tl-product-saas`) is a separate step: `apply` (default), `seed`, `seed-demo` (also run by `apply` where `SEED_DEMO` is true), `list-pending`; flags `--tenant <id>`, `--catalog-only`, `--seed`. It migrates the tenant catalog first, then each tenant's per-module schema, serialized by a Postgres advisory lock. In single-tenant mode (`TenancyOptions:Mode`) there is no catalog: it migrates every registered module once for the fixed tenant, `--seed` seeds that tenant's first admin, and `seed-demo` is refused.
-- `dotnet-ef` is pinned in `.config/dotnet-tools.json` — run `dotnet tool restore` first.
+- `dotnet-ef` is pinned in `.config/dotnet-tools.json` (11.x, the runtime's major) — run `dotnet tool restore` first. From 11 it names a migration class `_<timestamp>_<Name>`; leave the generated files as they are (`src/.editorconfig` allows the underscores in `Migrations/`).
 
 ## Tests + EF
 

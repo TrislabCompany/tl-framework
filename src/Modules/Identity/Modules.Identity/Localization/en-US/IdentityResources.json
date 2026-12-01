@@ -92,5 +92,11 @@
   "Identity.ImpersonationNotApproved": "The user has not approved this request, or it has expired or was already used.",
   "Identity.RestoreAdminRootOnly": "Only platform operators can restore admin access.",
   "Identity.RestoreAdminTenantNotFound": "Tenant not found.",
-  "Identity.ImpersonationRequestOpen": "A request for this user is already waiting for an answer or for its start."
+  "Identity.ImpersonationRequestOpen": "A request for this user is already waiting for an answer or for its start.",
+  "Identity.ServiceAccountNotFound": "Service account not found.",
+  "Identity.ServiceAccountRolesForbidden": "You can give a service account roles only if you can manage user roles.",
+  "Identity.ServiceAccountInactive": "This service account is deleted; it can't get new keys.",
+  "Identity.ServiceAccountNotInvitable": "This address belongs to a service account and can't be invited.",
+  "Identity.ApiKeyNotFound": "API key not found.",
+  "Identity.ApiKeyInvalid": "The API key is invalid, expired or revoked."
 }

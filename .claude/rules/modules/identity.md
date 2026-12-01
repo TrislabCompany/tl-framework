@@ -49,6 +49,7 @@ These are the model for background loops: stay alive, log with context, never sw
 - **Restore admin access** (`RestoreAdminAccessCommandHandler`, root-only permission `Users.RestoreAdmin`) runs in the target tenant's scope (`IEventTenantScope` plus a new DI scope) and changes only the Admin role of one address: an active member gets it, or an invitation with `GrantsAdmin` gives it on accept. It e-mails the tenant's active Admins and audits `AdminAccessRestored` in the tenant.
 - **Permissions are cached per user and tenant** (`UserPermissionService.EntryKey`), tagged with the user, so `InvalidatePermissionCacheAsync` clears all of a user's tenants. A deactivated member gets an empty set.
 - **The user's info** (`GET /identity/me`: name, e-mail, image, language, roles, the actor while impersonating) is cached the same way by `UserInfoService`, under the same tag, so the same call clears it and sends `UserInfoChanged` to the user's open pages. The access token has only ids (`security.md`).
+- **A service account** is a `TrislabUser` with `IsServiceAccount` and an accepted membership in the one tenant that created it, so roles, groups, permissions and `/identity/me` work unchanged. Its keys are `ApiKey` rows (`IGlobalEntity`: the exchange finds a key by its prefix before a tenant is known; every other query filters by `TenantId`). People queries (`SearchUsers`, the lookup, `UserProfileService`, `ActiveMembers`) filter `!IsServiceAccount`; a new people query does too.
 
 ## Tokens / sessions
 

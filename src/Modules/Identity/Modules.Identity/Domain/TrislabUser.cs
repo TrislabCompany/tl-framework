@@ -27,6 +27,12 @@ public class TrislabUser : IdentityUser, IHasDomainEvents
 
     public string? ObjectId { get; set; }
 
+    /// <summary>
+    /// A tenant's machine identity, not a person (D-46 of tl-product-ideas): it has no password and an address that
+    /// receives no mail, belongs to one tenant, signs in only with an API key, and is left out of the people lists.
+    /// </summary>
+    public bool IsServiceAccount { get; set; }
+
     /// <summary>Timestamp when the user last changed their password</summary>
     public DateTime LastPasswordChangeDate { get; set; } = TimeProvider.System.GetUtcNow().UtcDateTime;
 
