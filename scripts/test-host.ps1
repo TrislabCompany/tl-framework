@@ -76,7 +76,7 @@ switch ($Action) {
         # src/Tests/TestHost/appsettings.Development.json.
         $dev = Get-Content (Join-Path $repo 'src/Tests/TestHost/appsettings.Development.json') -Raw | ConvertFrom-Json
         $body = @{ email = 'admin@root.com'; password = $dev.Seed.DefaultAdminPassword } | ConvertTo-Json
-        $r = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/v1/identity/token/issue" -Headers @{ tenant = 'root' } `
+        $r = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/v1/identity/token/issue" -Headers @{ tenant = 'root'; 'X-Trislab-App' = 'admin' } `
             -ContentType 'application/json' -Body $body
         $r.accessToken
     }
