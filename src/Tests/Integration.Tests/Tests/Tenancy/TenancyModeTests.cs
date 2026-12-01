@@ -154,6 +154,7 @@ public sealed class MultitenantModeTests
     public async Task SignIn_Should_Open_TheUsersTenant_Without_ATenantHeader()
     {
         using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Trislab-App", "admin");
 
         using var response = await client.PostAsJsonAsync(
             $"{TestConstants.IdentityBasePath}/token/issue",
@@ -169,6 +170,7 @@ public sealed class MultitenantModeTests
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Content = JsonContent.Create(new { email = TestConstants.RootAdminEmail, password = TestConstants.DefaultPassword });
 
         using var response = await client.SendAsync(request);

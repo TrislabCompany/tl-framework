@@ -138,6 +138,7 @@ public sealed class TwoFactorAuthTests
         using var loginClient = _factory.CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Content = JsonContent.Create(new { email, password, twoFactorCode });
         var response = await loginClient.SendAsync(request);
         response.EnsureSuccessStatusCode();
@@ -157,6 +158,7 @@ public sealed class TwoFactorAuthTests
         using var client = _factory.CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Content = JsonContent.Create(new { email, password, twoFactorCode });
         return await client.SendAsync(request);
     }

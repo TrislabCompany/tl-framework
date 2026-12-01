@@ -42,7 +42,7 @@ public static class GenerateTokenEndpoint
             })
             .WithName("IssueJwtTokens")
             .WithSummary("Sign in and issue JWT access and refresh tokens")
-            .WithDescription("Submit e-mail and password. No tenant is needed: the server opens the tenant the optional 'tenant' header names when the user is a member there, else the user's default tenant, else their only tenant. A user with several tenants and no default gets tenantSelectionRequired, the tenant list and a selectionToken to send with the choice to POST /token/select. An operator (a member of root) always signs in to root. The 'X-Trislab-App' header (admin|dashboard) enforces the app boundary: root accounts sign in only to admin, tenant accounts only to dashboard.")
+            .WithDescription("Submit e-mail and password. No tenant is needed: the server opens the tenant the optional 'tenant' header names when the user is a member there, else the user's default tenant, else their only tenant. A user with several tenants and no default gets tenantSelectionRequired, the tenant list and a selectionToken to send with the choice to POST /token/select. The product admin (a member of root) always signs in to root. In multitenant mode the 'X-Trislab-App' header (admin|dashboard) is required, and the front end's BFF sets it: root accounts sign in only to admin, tenant accounts only to dashboard.")
             .Produces<SignInResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)

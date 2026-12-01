@@ -43,6 +43,7 @@ public sealed class RateLimitingTests
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", TestConstants.RootTenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(TestConstants.RootTenantId));
         request.Content = JsonContent.Create(new { email = "nobody@example.com", password = "wrong-password" });
         return await client.SendAsync(request);
     }

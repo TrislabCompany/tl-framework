@@ -230,6 +230,10 @@ public sealed partial class GlobalUserSignInTests
             request.Headers.Add("tenant", tenant);
         }
 
+        request.Headers.Add(
+            "X-Trislab-App",
+            string.Equals(email, TestConstants.RootAdminEmail, StringComparison.OrdinalIgnoreCase) ? "admin" : AuthHelper.AppFor(tenant));
+
         return await client.SendAsync(request);
     }
 
@@ -243,7 +247,12 @@ public sealed partial class GlobalUserSignInTests
     private async Task<T> PostAsync<T>(string path, object body)
     {
         using var client = _factory.CreateClient();
-        using var response = await client.PostAsJsonAsync($"{TestConstants.IdentityBasePath}{path}", body);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}{path}")
+        {
+            Content = JsonContent.Create(body),
+        };
+        request.Headers.Add("X-Trislab-App", "dashboard");
+        using var response = await client.SendAsync(request);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<T>(JsonOptions))!;
     }

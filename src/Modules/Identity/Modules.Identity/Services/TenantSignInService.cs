@@ -124,26 +124,36 @@ public sealed class TenantSignInService(
     }
 
     /// <summary>
-    /// The app boundary: root accounts get tokens for the admin app only, tenant accounts never for it.
-    /// No app named, or single-tenant mode: no check.
+    /// The app boundary (D-46 of tl-product-ideas): in multitenant mode every sign-in and tenant choice names its app
+    /// (<c>X-Trislab-App</c>, set by the front end's BFF), and a switch or refresh keeps its session's, so every
+    /// session belongs to one app.
+    /// Root accounts get tokens for the admin app only, tenant accounts never for it. Single-tenant mode has one app
+    /// and no check.
     /// </summary>
     internal static void EnsureAppBoundary(string? app, string? tenantId, bool multitenant)
     {
-        if (!multitenant || string.IsNullOrWhiteSpace(app))
+        if (!multitenant)
         {
             return;
         }
 
-        var isRoot = string.Equals(tenantId, MultitenancyConstants.Root.Id, StringComparison.Ordinal);
-        if (isRoot && string.Equals(app, GenerateTokenEndpoint.AppDashboard, StringComparison.OrdinalIgnoreCase))
+        var isAdmin = string.Equals(app, GenerateTokenEndpoint.AppAdmin, StringComparison.OrdinalIgnoreCase);
+        if (!isAdmin && !string.Equals(app, GenerateTokenEndpoint.AppDashboard, StringComparison.OrdinalIgnoreCase))
         {
-            throw new ForbiddenException("operator accounts sign in to the admin app only")
-                .Localized("Error.AppBoundary.Detail");
+            throw new CustomException("the X-Trislab-App header must name the app: admin or dashboard", errors: null, HttpStatusCode.BadRequest)
+                .Localized<IdentityResources>("Identity.AppRequired");
         }
 
-        if (!isRoot && string.Equals(app, GenerateTokenEndpoint.AppAdmin, StringComparison.OrdinalIgnoreCase))
+        var isRoot = string.Equals(tenantId, MultitenancyConstants.Root.Id, StringComparison.Ordinal);
+        if (isRoot && !isAdmin)
         {
-            throw new ForbiddenException("the admin app is for operators only")
+            throw new ForbiddenException("the product admin signs in to the admin app only")
+                .Localized<IdentityResources>("Identity.ProductAdminAppBoundary.Detail");
+        }
+
+        if (!isRoot && isAdmin)
+        {
+            throw new ForbiddenException("the admin app is for the product admin only")
                 .Localized<IdentityResources>("Identity.OperatorAppBoundary.Detail");
         }
     }
@@ -268,7 +278,8 @@ public sealed class TenantSignInService(
                 .Localized<IdentityResources>("Identity.NotATenantMember");
         }
 
-        var response = await OpenTenantAsync(userId, tenantId, app, TokenIssueKind.TenantSwitch, caller, currentTenant, ct).ConfigureAwait(false);
+        // Like a refresh, a switch comes from a live session, which already belongs to one app.
+        var response = await OpenTenantAsync(userId, tenantId, app ?? session.App, TokenIssueKind.TenantSwitch, caller, currentTenant, ct).ConfigureAwait(false);
 
         if (setDefault)
         {

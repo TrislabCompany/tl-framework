@@ -130,6 +130,7 @@ public sealed class TenantExpiryEnforcementTests
         using var request = new HttpRequestMessage(
             HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", tenantId);
+        request.Headers.Add("X-Trislab-App", AuthHelper.AppFor(tenantId));
         request.Content = JsonContent.Create(new { email = "nobody@example.com", password = "Wrong-Password-1!" });
         using var response = await client.SendAsync(request);
         var grace = response.Headers.TryGetValues("X-Subscription-Grace", out var values)

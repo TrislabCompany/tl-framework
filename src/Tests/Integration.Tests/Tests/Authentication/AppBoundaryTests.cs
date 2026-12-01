@@ -3,9 +3,9 @@ using Integration.Tests.Infrastructure;
 namespace Integration.Tests.Tests.Authentication;
 
 /// <summary>
-/// The admin app is the operator console: only root-tenant accounts get a token through it, and the
-/// dashboard is for tenant accounts only. The token endpoint enforces both through the X-Trislab-App
-/// header; the root-only permissions on every operator endpoint are the real guard behind it.
+/// The admin app is the product admin's console: only root-tenant accounts get a token through it, and the
+/// dashboard is for tenant accounts only. In multi-tenant mode the token endpoint requires the X-Trislab-App
+/// header and enforces both; the root-only permissions on every product admin endpoint are the real guard behind it.
 /// </summary>
 [Collection(TrislabCollectionDefinition.Name)]
 public sealed class AppBoundaryTests
@@ -55,12 +55,28 @@ public sealed class AppBoundaryTests
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    private async Task<HttpResponseMessage> IssueTokenAsync(string tenant, string app, string email, string password)
+    [Theory]
+    [InlineData(null)]
+    [InlineData("console")]
+    public async Task IssueToken_Should_Return400_When_TheAppIsMissingOrUnknown(string? app)
+    {
+        using var response = await IssueTokenAsync(
+            TestConstants.RootTenantId, app, TestConstants.RootAdminEmail, TestConstants.DefaultPassword);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest,
+            "in multi-tenant mode the API requires the app, so no session belongs to no app");
+    }
+
+    private async Task<HttpResponseMessage> IssueTokenAsync(string tenant, string? app, string email, string password)
     {
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{TestConstants.IdentityBasePath}/token/issue");
         request.Headers.Add("tenant", tenant);
-        request.Headers.Add(AppHeader, app);
+        if (app is not null)
+        {
+            request.Headers.Add(AppHeader, app);
+        }
+
         request.Content = JsonContent.Create(new { email, password });
         return await client.SendAsync(request);
     }
