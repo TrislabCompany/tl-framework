@@ -48,7 +48,8 @@ public sealed class StaleProfileLocalizationTests
             Substitute.For<IStorageService>(),
             Substitute.For<ITenantAccessor>(),
             Substitute.For<IRequestContextService>(),
-            new IdentityErrorDescriber());
+            new IdentityErrorDescriber(),
+            Substitute.For<IUserPermissionService>());
 
         // Act
         var ex = await Should.ThrowAsync<CustomException>(() =>

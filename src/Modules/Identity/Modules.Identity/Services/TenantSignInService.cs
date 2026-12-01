@@ -310,9 +310,9 @@ public sealed class TenantSignInService(
 
             var built = await IdentityService.BuildClaimsInScopeAsync(services, userId, tenantId, token).ConfigureAwait(false)
                 ?? throw new UnauthorizedException();
-            var (subject, claims) = built;
-            var claimList = claims.ToList();
-            var userName = claimList.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value ?? caller.Email ?? string.Empty;
+            var subject = built.Subject;
+            var claimList = built.Claims.ToList();
+            var userName = built.DisplayName;
 
             var tokens = services.GetRequiredService<ITokenService>();
             var audit = services.GetRequiredService<ISecurityAudit>();
@@ -356,7 +356,7 @@ public sealed class TenantSignInService(
                     CorrelationId: Guid.NewGuid().ToString(),
                     Source: "Identity",
                     UserId: subject,
-                    Email: caller.Email ?? claimList.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value ?? string.Empty,
+                    Email: caller.Email ?? built.Email,
                     ClientId: caller.ClientId,
                     IpAddress: caller.IpAddress,
                     UserAgent: caller.UserAgent,
@@ -432,8 +432,8 @@ public sealed class TenantSignInService(
             // Null for a former member, a 401 for a deactivated or pending one.
             var built = await IdentityService.BuildClaimsInScopeAsync(services, session.UserId, session.TenantId, token).ConfigureAwait(false)
                 ?? throw SessionEnded();
-            var (subject, claims) = built;
-            var claimList = claims.ToList();
+            var subject = built.Subject;
+            var claimList = built.Claims.ToList();
             claimList.Add(new Claim(IdentityService.SessionClaim, session.Id.ToString()));
 
             var audit = services.GetRequiredService<ISecurityAudit>();
@@ -460,7 +460,7 @@ public sealed class TenantSignInService(
             await audit.TokenRevokedAsync(subject, clientId, "RefreshTokenRotated", token).ConfigureAwait(false);
             await audit.TokenIssuedAsync(
                 subject,
-                claimList.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value ?? string.Empty,
+                built.DisplayName,
                 clientId,
                 Fingerprint(issued.AccessToken),
                 issued.AccessTokenExpiresAt,

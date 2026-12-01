@@ -65,7 +65,7 @@ public sealed class StartImpersonationCommandHandler
         var actorUserId = _currentUser.GetUserId().ToString();
         var actorTenantId = _currentUser.GetTenant()
             ?? throw new UnauthorizedException("missing tenant context").Localized("Error.InvalidTenant");
-        var actorUserName = _currentUser.Name;
+        var actorUserName = await _identityService.GetDisplayNameAsync(actorUserId, actorTenantId, cancellationToken).ConfigureAwait(false);
 
         // Prevent nesting: if the caller is already impersonating, require end-impersonation first.
         var callerClaims = _currentUser.GetUserClaims();
@@ -118,9 +118,9 @@ public sealed class StartImpersonationCommandHandler
                     .Localized<IdentityResources>("Identity.TargetUserNotFound");
             }
 
-            (subject, var claims) = targetClaimsResult.Value;
-            var targetUserName = claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value
-                ?? claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Name)?.Value;
+            subject = targetClaimsResult.Subject;
+            var claims = targetClaimsResult.Claims;
+            var targetUserName = targetClaimsResult.DisplayName;
 
             // Strip the auto-generated jti from BuildClaimsForUserAsync and inject our own, so the persisted
             // ImpersonationGrant row and the issued JWT share the same jti.
@@ -211,15 +211,14 @@ public sealed class StartImpersonationCommandHandler
     }
 
     /// <summary>
-    /// The impersonation token's claims: the target's, without its jti and locale, plus the new jti and the
-    /// RFC 8693 actor claims that record who is acting.
+    /// The impersonation token's claims: the target's, without its jti, plus the new jti and the RFC 8693 actor
+    /// claims that record who is acting. The product admin reads in their own language: the locale source skips an
+    /// impersonated request.
     /// </summary>
     public static IReadOnlyList<Claim> ImpersonationClaims(
         IEnumerable<Claim> targetClaims, string jti, string actorUserId, string actorTenantId) =>
         targetClaims
-            // Drop the target's locale: language is a presentation concern, so the operator reads in
-            // THEIR own language (falls through to Accept-Language), not the impersonated user's.
-            .Where(c => c.Type != JwtRegisteredClaimNames.Jti && c.Type != "locale")
+            .Where(c => c.Type != JwtRegisteredClaimNames.Jti)
             .Concat(
             [
                 new Claim(JwtRegisteredClaimNames.Jti, jti),

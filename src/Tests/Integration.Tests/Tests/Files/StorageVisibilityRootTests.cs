@@ -517,12 +517,9 @@ public sealed class StorageVisibilityRootTests
 
     private sealed class FixedCurrentUser(string tenantId, Guid userId) : Trislab.Framework.Core.Context.ICurrentUser
     {
-        public string? Name => null;
         public Guid GetUserId() => userId;
-        public string? GetUserEmail() => null;
         public string? GetTenant() => tenantId;
         public bool IsAuthenticated() => true;
-        public bool IsInRole(string role) => false;
         public IEnumerable<System.Security.Claims.Claim>? GetUserClaims() => null;
     }
 

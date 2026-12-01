@@ -13,7 +13,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Trislab.Framework.Web.Realtime;
 
 namespace Trislab.Modules.Identity.Services;
 
@@ -24,7 +27,9 @@ internal sealed class UserPermissionService(
     HybridCache cache,
     ITenantAccessor tenantAccessor,
     IHttpContextAccessor httpContextAccessor,
-    IServiceScopeFactory scopeFactory) : IUserPermissionService
+    IServiceScopeFactory scopeFactory,
+    IServiceProvider services,
+    ILogger<UserPermissionService> logger) : IUserPermissionService
 {
     // Hoisted to avoid per-call allocations. Small payload (< 4 KB after base64), so compression
     // CPU beats the marginal network savings — disable it for this hot path.
@@ -54,8 +59,29 @@ internal sealed class UserPermissionService(
 
     // A user is global and has roles in each tenant, so an entry is per user and tenant. Every entry of a
     // user carries the user's tag, so one invalidation clears the user's permissions in all tenants.
-    public Task InvalidatePermissionCacheAsync(string userId, CancellationToken cancellationToken)
-        => cache.RemoveByTagAsync(UserTag(userId), cancellationToken).AsTask();
+    // The user's info (UserInfoService) carries the same tag, so it is cleared too.
+    public async Task InvalidatePermissionCacheAsync(string userId, CancellationToken cancellationToken)
+    {
+        await cache.RemoveByTagAsync(UserTag(userId), cancellationToken).ConfigureAwait(false);
+
+        // A host without SignalR (the migrator, a job host) has no hub: the caches are cleared, nobody to tell.
+        if (services.GetService<IHubContext<AppHub>>() is not { } hub)
+        {
+            return;
+        }
+
+        try
+        {
+            await hub.Clients.Group($"user:{userId}")
+                .SendAsync(IUserPermissionService.UserInfoChangedEvent, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The change is saved and the caches are cleared; an open page that misses the event catches up on
+            // its next fetch. A backplane outage must not fail a role change.
+            logger.LogWarning(ex, "Could not send {Event} to user {UserId}", IUserPermissionService.UserInfoChangedEvent, userId);
+        }
+    }
 
     internal static string UserTag(string userId) => CacheKeys.UserPermissions(userId);
 

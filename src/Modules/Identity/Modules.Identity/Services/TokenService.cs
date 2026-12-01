@@ -62,8 +62,7 @@ public sealed class TokenService : ITokenService
         IEnumerable<Claim> claims,
         TimeSpan? lifetime = null)
     {
-        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SigningKey));
-        var creds = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
+        var creds = JwtSigningKeys.SigningCredentials(_options);
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         // Caller-supplied lifetime wins over the configured default; the caller

@@ -49,14 +49,15 @@ public class ConfigureJwtBearerOptions : IConfigureNamedOptions<JwtBearerOptions
             return;
         }
 
-        byte[] key = Encoding.ASCII.GetBytes(_options.SigningKey);
-
         options.RequireHttpsMetadata = true;
         options.SaveToken = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(key),
+            IssuerSigningKeys = JwtSigningKeys.ValidationKeys(_options),
+            // Only the configured algorithm: a token signed another way (an HS256 token made with an RS256
+            // public key, "none") is refused.
+            ValidAlgorithms = [JwtSigningKeys.Algorithm(_options)],
             ValidIssuer = _options.Issuer,
             ValidateIssuer = true,
             ValidateLifetime = true,

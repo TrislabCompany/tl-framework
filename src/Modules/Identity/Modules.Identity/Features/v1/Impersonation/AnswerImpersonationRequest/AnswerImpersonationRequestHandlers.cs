@@ -85,6 +85,7 @@ public sealed class DenyImpersonationRequestCommandHandler(
     IdentityDbContext db,
     ICurrentUser currentUser,
     IImpersonationGrantService grantService,
+    IIdentityService identityService,
     IdentityAuditor auditor,
     TimeProvider timeProvider)
     : ICommandHandler<DenyImpersonationRequestCommand, ImpersonationRequestDto>
@@ -113,7 +114,8 @@ public sealed class DenyImpersonationRequestCommandHandler(
             await grantService.RevokeAsync(
                 grantId,
                 revokedByUserId: current.TargetUserId,
-                revokedByUserName: currentUser.Name,
+                revokedByUserName: await identityService.GetDisplayNameAsync(
+                    current.TargetUserId, current.TargetTenantId, cancellationToken).ConfigureAwait(false),
                 reason: "Taken back by the impersonated user",
                 ct: cancellationToken).ConfigureAwait(false);
         }

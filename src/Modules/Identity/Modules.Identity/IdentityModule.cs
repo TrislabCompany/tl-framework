@@ -65,6 +65,7 @@ using Trislab.Modules.Identity.Features.v1.Users.ForgotPassword;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserById;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserGroups;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserPermissions;
+using Trislab.Modules.Identity.Features.v1.Users.GetMe;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserProfile;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserRoles;
 using Trislab.Modules.Identity.Features.v1.Users.GetUsers;
@@ -120,6 +121,8 @@ public class IdentityModule : IModule
         services.AddTransient<IUserRoleService, UserRoleService>();
         services.AddTransient<IUserPasswordService, UserPasswordService>();
         services.AddTransient<IUserPermissionService, UserPermissionService>();
+        services.AddScoped<UserInfoService>();
+        services.AddScoped<IUserLocaleSource>(sp => sp.GetRequiredService<UserInfoService>());
 
         // Facade for backward compatibility
         services.AddTransient<IUserService, UserService>();
@@ -263,6 +266,7 @@ public class IdentityModule : IModule
         group.MapDeleteUserEndpoint();
         group.MapGetUserByIdEndpoint();
         group.MapGetCurrentUserPermissionsEndpoint();
+        group.MapGetCurrentUserProfileEndpoint();
         group.MapGetMeEndpoint();
         group.MapGetMyTenantsEndpoint();
         group.MapGetUserRolesEndpoint();

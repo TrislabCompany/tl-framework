@@ -18,11 +18,13 @@ paths:
 - Broadcasts are **scoped to groups** (`tenant:{id}`, `user:{id}`, `channel:{id}`), never `Clients.All`. `PresenceChanged` goes to the tenant group.
 - Redis backplane is added automatically when `CachingOptions:Redis` is set — required for multi-replica. Channel prefix is `{CachingOptions:KeyPrefix}:signalr` (`tl-signalr` when the prefix is empty). Pub/sub ignores the Redis database index, so the prefix is what stops two apps on one Redis server from receiving each other's `tenant:root` / `user:{id}` broadcasts. Changing it splits the backplane during a rolling deploy (old pods on the old channel) until the rollout finishes.
 - Push to a user from a module via `IHubContext<AppHub>` to group `user:{userId}` (e.g. Notifications' `"NotificationCreated"`).
+- `UserInfoChanged` (no payload) goes to `user:{id}` whenever Identity clears a user's cached info or permissions (`InvalidatePermissionCacheAsync`): a front end fetches `/identity/me` and `/identity/permissions` again.
 - `IPresenceTracker` (in-memory, **per-host** — single-replica only for presence). Modules supply `IChannelMembershipChecker`/`IUserChannelLookup` adapters so the shared hub can authorize channel groups without depending on Chat.
 
 ## SSE (`Web/Sse/`) — two-step token
 
 EventSource can't send `Authorization`, so SSE uses a token handshake:
+
 1. `POST /api/v1/sse/token` (authorized) → opaque Guid, **single-use, 30s TTL** in `IDistributedCache`.
 2. `GET /api/v1/sse/stream?token={guid}` (anonymous, consumes the token) → `text/event-stream`, `X-Accel-Buffering: no`, 15s heartbeat.
 

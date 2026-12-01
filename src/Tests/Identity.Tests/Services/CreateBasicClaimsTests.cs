@@ -4,35 +4,42 @@ using Trislab.Modules.Identity.Services;
 namespace Identity.Tests.Services;
 
 /// <summary>
-/// The JWT carries the OIDC-standard `locale` claim only when the user explicitly chose a language;
-/// an unset locale emits no claim so culture resolution can fall through to Accept-Language.
+/// The access token carries only ids (D-46 of tl-product-ideas): the token id, the user, the tenant and the
+/// security stamp. The e-mail, the names, the phone, the image and the language stay in the user store.
 /// </summary>
 public sealed class CreateBasicClaimsTests
 {
-    private static TrislabUser User(string? locale) =>
-        new() { Id = "u1", Email = "u@codefi.com.br", UserName = "u", FirstName = "First", LastName = "Last", Locale = locale };
+    private static TrislabUser User() => new()
+    {
+        Id = "u1",
+        Email = "u@codefi.com.br",
+        UserName = "u",
+        FirstName = "First",
+        LastName = "Last",
+        PhoneNumber = "+38640111222",
+        Locale = "sl-SI",
+        ImageUrl = new Uri("https://cdn.test/a.png"),
+    };
 
     [Fact]
-    public void Emits_locale_claim_when_user_locale_is_set()
+    public void Carries_only_ids()
     {
-        var claims = IdentityService.CreateBasicClaims(User("sl-SI"), "codefi");
+        var claims = IdentityService.CreateBasicClaims(User(), "codefi");
 
-        claims.Single(c => c.Type == "locale").Value.ShouldBe("sl-SI");
+        claims.Select(c => c.Type).ShouldBe(["jti", "sub", "tenant", IdentityService.SecurityStampClaim], ignoreOrder: true);
+        claims.Single(c => c.Type == "sub").Value.ShouldBe("u1");
+        claims.Single(c => c.Type == "tenant").Value.ShouldBe("codefi");
     }
 
     [Fact]
-    public void Omits_locale_claim_when_user_locale_is_null()
+    public void Carries_nothing_a_person_reads()
     {
-        var claims = IdentityService.CreateBasicClaims(User(null), "codefi");
+        var values = IdentityService.CreateBasicClaims(User(), "codefi").Select(c => c.Value).ToList();
 
-        claims.Any(c => c.Type == "locale").ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Omits_locale_claim_when_user_locale_is_whitespace()
-    {
-        var claims = IdentityService.CreateBasicClaims(User("   "), "codefi");
-
-        claims.Any(c => c.Type == "locale").ShouldBeFalse();
+        values.ShouldNotContain(v => v.Contains("codefi.com.br", StringComparison.Ordinal)
+            || v.Contains("First", StringComparison.Ordinal)
+            || v.Contains("+386", StringComparison.Ordinal)
+            || v.Contains("sl-SI", StringComparison.Ordinal)
+            || v.Contains("cdn.test", StringComparison.Ordinal));
     }
 }

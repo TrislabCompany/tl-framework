@@ -23,7 +23,8 @@ internal sealed class UserProfileService(
     IStorageService storageService,
     ITenantAccessor multiTenantContextAccessor,
     IRequestContextService requestContext,
-    IdentityErrorDescriber errorDescriber) : IUserProfileService
+    IdentityErrorDescriber errorDescriber,
+    IUserPermissionService userCache) : IUserProfileService
 {
     public async Task<UserDto> GetAsync(string userId, CancellationToken cancellationToken)
     {
@@ -45,7 +46,7 @@ internal sealed class UserProfileService(
             UserName = user.UserName,
             FirstName = user.FirstName,
             LastName = user.LastName,
-            ImageUrl = ResolveImageUrl(user.ImageUrl),
+            ImageUrl = ResolveImageUrl(user.ImageUrl, requestContext.Origin),
             IsActive = row.IsActive,
             EmailConfirmed = user.EmailConfirmed,
             PhoneNumber = user.PhoneNumber,
@@ -74,7 +75,7 @@ internal sealed class UserProfileService(
                 UserName = user.UserName,
                 FirstName = user.FirstName,
                 LastName = user.LastName,
-                ImageUrl = ResolveImageUrl(user.ImageUrl),
+                ImageUrl = ResolveImageUrl(user.ImageUrl, requestContext.Origin),
                 IsActive = isActive
             });
         }
@@ -155,6 +156,9 @@ internal sealed class UserProfileService(
                 .Localized<IdentityResources>("Identity.UpdateProfileFailed");
         }
 
+        // The name, image and language are read from the cached user info (/identity/me), not the token.
+        await userCache.InvalidatePermissionCacheAsync(user.Id, cancellationToken).ConfigureAwait(false);
+
         // ImageUrl is also settable through SetImageUrlAsync, so the previous value may be a URL the
         // client chose. Only an avatar this service uploaded itself is ours to delete; anything else
         // (a Files-module object, an external URL, a crafted path) is left alone.
@@ -229,6 +233,8 @@ internal sealed class UserProfileService(
                 .Localized<IdentityResources>("Identity.UpdateProfileImageFailed");
         }
 
+        await userCache.InvalidatePermissionCacheAsync(user.Id, cancellationToken).ConfigureAwait(false);
+
         await signInManager.RefreshSignInAsync(user);
     }
 
@@ -258,7 +264,7 @@ internal sealed class UserProfileService(
         }
     }
 
-    private string? ResolveImageUrl(Uri? imageUrl)
+    internal static string? ResolveImageUrl(Uri? imageUrl, string? origin)
     {
         if (imageUrl is null)
         {
@@ -272,7 +278,7 @@ internal sealed class UserProfileService(
         }
 
         // For relative paths from local storage, prefix with the API origin (configured, else the request host).
-        var baseUri = requestContext.Origin;
+        var baseUri = origin;
         if (string.IsNullOrEmpty(baseUri))
         {
             return imageUrl.ToString();

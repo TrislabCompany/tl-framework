@@ -89,10 +89,10 @@ public sealed class TokenGenerationTests
         jwt.Issuer.ShouldBe(TestConstants.JwtIssuer);
         jwt.Audiences.ShouldContain(TestConstants.JwtAudience);
 
-        var emailClaim = jwt.Claims.FirstOrDefault(c =>
-            c.Type is "email" or System.Security.Claims.ClaimTypes.Email);
-        emailClaim.ShouldNotBeNull();
-        emailClaim.Value.ShouldBe(TestConstants.RootAdminEmail, StringCompareShould.IgnoreCase);
+        // Only ids: the e-mail, name and roles come from GET /identity/me (D-46).
+        jwt.Claims.Select(c => c.Type).ShouldNotContain("email");
+        jwt.Claims.Single(c => c.Type == "tenant").Value.ShouldBe(TestConstants.RootTenantId);
+        SlimTokenTests.AssertSlim(token.AccessToken);
     }
 
     [Fact]

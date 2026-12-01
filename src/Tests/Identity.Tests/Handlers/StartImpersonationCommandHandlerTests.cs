@@ -16,34 +16,27 @@ public sealed class StartImpersonationCommandHandlerTests
     private const string TargetUserId = "target-user";
 
     [Fact]
-    public void ImpersonationClaims_strips_locale_but_preserves_identity_claims_and_injects_actor()
+    public void ImpersonationClaims_keeps_the_targets_ids_and_injects_the_actor()
     {
-        // Arrange — a realistic target claim set: the persisted `locale` must be dropped, but every other
-        // identity claim (name, role, subject, tenant) must survive into the impersonation token.
+        // Arrange — the target's token claims: only ids (D-46). The product admin's language comes from no claim:
+        // the locale source skips an impersonated request.
         var actorUserId = Guid.NewGuid().ToString();
         var targetClaims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Jti, "orig-jti"),
             new(JwtRegisteredClaimNames.Sub, TargetUserId),
             new(ClaimConstants.Tenant, TenantId),
-            new(ClaimTypes.Name, "Target User"),
-            new(ClaimTypes.Role, "Admin"),
-            new("locale", "sl-SI"),
+            new("sst", "ABCDEF0123456789"),
         };
 
         // Act
         var issued = StartImpersonationCommandHandler.ImpersonationClaims(targetClaims, "new-jti", actorUserId, TenantId);
 
         // Assert
-        // (a) locale is stripped — the operator keeps reading in their own language.
-        issued.ShouldNotContain(c => c.Type == "locale");
-
-        // (b) every NON-locale identity claim survives — a mutation that over-strips (e.g. drops Name,
-        //     role, sub or tenant) must fail here.
-        issued.ShouldContain(c => c.Type == ClaimTypes.Name && c.Value == "Target User");
-        issued.ShouldContain(c => c.Type == ClaimTypes.Role && c.Value == "Admin");
+        // (a) the target's ids survive — a mutation that over-strips must fail here.
         issued.ShouldContain(c => c.Type == JwtRegisteredClaimNames.Sub && c.Value == TargetUserId);
         issued.ShouldContain(c => c.Type == ClaimConstants.Tenant && c.Value == TenantId);
+        issued.ShouldContain(c => c.Type == "sst" && c.Value == "ABCDEF0123456789");
 
         // (c) RFC 8693 actor claims are injected so the token records who is acting.
         issued.ShouldContain(c => c.Type == ClaimConstants.ActorSubject && c.Value == actorUserId);

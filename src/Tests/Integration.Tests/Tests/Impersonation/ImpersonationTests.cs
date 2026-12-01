@@ -92,6 +92,21 @@ public sealed partial class ImpersonationTests : IAsyncLifetime
         body.ActorTenantId.ShouldBe(TestConstants.RootTenantId);
         body.ImpersonatedUserId.ShouldBe(_tenantAdminUserId);
         body.ImpersonatedTenantId.ShouldBe(_tenantId);
+
+        // The token carries only ids; /identity/me says who is looking in, in the product admin's language.
+        Authentication.SlimTokenTests.AssertSlim(body.AccessToken);
+        using var asUser = _factory.CreateClient();
+        asUser.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", body.AccessToken);
+        asUser.DefaultRequestHeaders.Add("tenant", _tenantId);
+        var me = await asUser.GetFromJsonAsync<Trislab.Modules.Identity.Contracts.DTOs.MeDto>($"{TestConstants.IdentityBasePath}/me", Json);
+        me.ShouldNotBeNull();
+        me.Id.ShouldBe(_tenantAdminUserId);
+        me.Email.ShouldBe(_tenantAdminEmail, StringCompareShould.IgnoreCase);
+        me.Locale.ShouldBeNull();
+        me.Impersonation.ShouldNotBeNull();
+        me.Impersonation.ActorUserId.ShouldBe(_rootAdminUserId);
+        me.Impersonation.ActorTenantId.ShouldBe(TestConstants.RootTenantId);
+        me.Impersonation.ActorDisplayName.ShouldNotBeNullOrWhiteSpace();
     }
 
     [Fact]

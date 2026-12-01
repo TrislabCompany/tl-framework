@@ -1,3 +1,4 @@
+using Trislab.Modules.Identity.Contracts.DTOs;
 using System.Security.Claims;
 
 namespace Trislab.Modules.Identity.Contracts.Services;
@@ -21,6 +22,12 @@ public interface IIdentityService
     /// tenant, so impersonation and end-impersonation use it too. Returns null when the user is not a member
     /// of the tenant; a deactivated membership throws a 401.
     /// </summary>
-    Task<(string Subject, IEnumerable<Claim> Claims)?>
+    Task<UserTokenClaims?>
         BuildClaimsForUserAsync(string userId, string tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The name of a member in a tenant as people read it (the full name, else the e-mail), from the cached user
+    /// info; null when they aren't an active member there. The access token carries no name (D-46).
+    /// </summary>
+    Task<string?> GetDisplayNameAsync(string userId, string tenantId, CancellationToken ct = default);
 }

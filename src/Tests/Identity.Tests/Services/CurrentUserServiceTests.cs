@@ -91,42 +91,6 @@ public sealed class CurrentUserServiceTests
 
     #endregion
 
-    #region GetUserEmail Tests
-
-    [Fact]
-    public void GetUserEmail_Should_ReturnEmail_When_Authenticated()
-    {
-        // Arrange
-        var service = new CurrentUserService();
-        var principal = CreateAuthenticatedPrincipal(
-            Guid.NewGuid().ToString(),
-            email: "test@example.com");
-        service.SetCurrentUser(principal);
-
-        // Act
-        var result = service.GetUserEmail();
-
-        // Assert
-        result.ShouldBe("test@example.com");
-    }
-
-    [Fact]
-    public void GetUserEmail_Should_ReturnEmpty_When_NotAuthenticated()
-    {
-        // Arrange
-        var service = new CurrentUserService();
-        var principal = CreateUnauthenticatedPrincipal();
-        service.SetCurrentUser(principal);
-
-        // Act
-        var result = service.GetUserEmail();
-
-        // Assert
-        result.ShouldBe(string.Empty);
-    }
-
-    #endregion
-
     #region IsAuthenticated Tests
 
     [Fact]
@@ -167,59 +131,6 @@ public sealed class CurrentUserServiceTests
 
         // Act
         var result = service.IsAuthenticated();
-
-        // Assert
-        result.ShouldBeFalse();
-    }
-
-    #endregion
-
-    #region IsInRole Tests
-
-    [Fact]
-    public void IsInRole_Should_ReturnTrue_When_UserHasRole()
-    {
-        // Arrange
-        var service = new CurrentUserService();
-        var principal = CreateAuthenticatedPrincipal(
-            Guid.NewGuid().ToString(),
-            null, null, null,
-            "Admin", "User");
-        service.SetCurrentUser(principal);
-
-        // Act
-        var result = service.IsInRole("Admin");
-
-        // Assert
-        result.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void IsInRole_Should_ReturnFalse_When_UserLacksRole()
-    {
-        // Arrange
-        var service = new CurrentUserService();
-        var principal = CreateAuthenticatedPrincipal(
-            Guid.NewGuid().ToString(),
-            null, null, null,
-            "User");
-        service.SetCurrentUser(principal);
-
-        // Act
-        var result = service.IsInRole("Admin");
-
-        // Assert
-        result.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void IsInRole_Should_ReturnFalse_When_NoPrincipal()
-    {
-        // Arrange
-        var service = new CurrentUserService();
-
-        // Act
-        var result = service.IsInRole("Admin");
 
         // Assert
         result.ShouldBeFalse();
@@ -373,41 +284,4 @@ public sealed class CurrentUserServiceTests
 
     #endregion
 
-    #region Name Property Tests
-
-    [Fact]
-    public void Name_Should_ReturnIdentityName_When_Set()
-    {
-        // Arrange
-        var service = new CurrentUserService();
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
-            new(ClaimTypes.Name, "John Doe")
-        };
-        var identity = new ClaimsIdentity(claims, "TestAuthType", ClaimTypes.Name, ClaimTypes.Role);
-        var principal = new ClaimsPrincipal(identity);
-        service.SetCurrentUser(principal);
-
-        // Act
-        var result = service.Name;
-
-        // Assert
-        result.ShouldBe("John Doe");
-    }
-
-    [Fact]
-    public void Name_Should_ReturnNull_When_NoPrincipal()
-    {
-        // Arrange
-        var service = new CurrentUserService();
-
-        // Act
-        var result = service.Name;
-
-        // Assert
-        result.ShouldBeNull();
-    }
-
-    #endregion
 }

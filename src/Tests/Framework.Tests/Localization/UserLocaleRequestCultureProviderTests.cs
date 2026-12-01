@@ -1,3 +1,4 @@
+using Trislab.Framework.Core.Context;
 using Trislab.Framework.Core.Localization;
 using System.Globalization;
 using System.Security.Claims;
@@ -28,7 +29,10 @@ public sealed class UserLocaleRequestCultureProviderTests
         var context = new DefaultHttpContext();
         if (claim is not null)
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("locale", claim)], "test"));
+            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "u1")], "test"));
+            context.RequestServices = new ServiceCollection()
+                .AddSingleton<IUserLocaleSource>(new FixedLocale(claim))
+                .BuildServiceProvider();
         }
 
         if (header is not null)
@@ -124,7 +128,14 @@ public sealed class UserLocaleRequestCultureProviderTests
                 + "number and date rendering for every endpoint in the request.");
     }
 
-    // The custom provider in isolation: emit the claim only when supported, otherwise fall through (null).
+    // The user's chosen locale comes from the user store (cached), never from the token (D-46).
+    private sealed class FixedLocale(string locale) : IUserLocaleSource
+    {
+        public ValueTask<string?> GetLocaleAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<string?>(locale);
+    }
+
+    // The custom provider in isolation: emit the user's locale only when supported, otherwise fall through (null).
     [Theory]
     [InlineData("sl-SI", "sl-SI")]
     [InlineData("en-US", "en-US")]

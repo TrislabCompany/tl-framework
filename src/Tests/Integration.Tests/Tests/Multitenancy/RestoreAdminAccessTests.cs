@@ -116,10 +116,10 @@ public sealed class RestoreAdminAccessTests : IAsyncLifetime
         });
         accept.StatusCode.ShouldBe(HttpStatusCode.OK, await accept.Content.ReadAsStringAsync());
 
-        // Assert — signed in to the tenant, the new member holds the Admin role.
-        var signedIn = await _auth.GetTokenAsync(email, TestUsers.DefaultUserPassword, _tenant);
-        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(signedIn.AccessToken);
-        jwt.Claims.ShouldContain(c => (c.Type == "role" || c.Type.EndsWith("/role", StringComparison.Ordinal)) && c.Value == "Admin");
+        // Assert — signed in to the tenant, the new member holds the Admin role (read from /me: the token has no roles).
+        using var signedIn = await _auth.CreateAuthenticatedClientAsync(email, TestUsers.DefaultUserPassword, _tenant);
+        var me = await signedIn.GetFromJsonAsync<Trislab.Modules.Identity.Contracts.DTOs.MeDto>($"{TestConstants.IdentityBasePath}/me");
+        me!.Roles.ShouldContain("Admin");
     }
 
     [Fact]

@@ -139,13 +139,22 @@ public sealed class JsonTranslationsTests
         var englishOnly = new UserLocaleRequestCultureProvider(new ProductLanguages(["en-US"], "en-US"));
         var context = new DefaultHttpContext
         {
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("locale", "sl-SI")], "test")),
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "u1")], "test")),
+            RequestServices = new ServiceCollection()
+                .AddSingleton<Trislab.Framework.Core.Context.IUserLocaleSource>(new SlovenianUser())
+                .BuildServiceProvider(),
         };
 
         (await englishOnly.DetermineProviderCultureResult(context)).ShouldBeNull();
     }
 
     // ─── helpers ─────────────────────────────────────────────────────
+
+    private sealed class SlovenianUser : Trislab.Framework.Core.Context.IUserLocaleSource
+    {
+        public ValueTask<string?> GetLocaleAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<string?>("sl-SI");
+    }
 
     private static IStringLocalizer Localizer(ITranslationOverrides overrides)
     {
