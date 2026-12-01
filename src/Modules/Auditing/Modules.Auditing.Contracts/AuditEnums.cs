@@ -64,6 +64,15 @@ public enum SecurityAction
     ImpersonationApproved = 28,
     ImpersonationDenied = 29,
     AdminAccessRestored = 30,
+    RoleCreated = 31,
+    RoleUpdated = 32,
+    RoleDeleted = 33,
+    RolePermissionsChanged = 34,
+    GroupCreated = 35,
+    GroupUpdated = 36,
+    GroupDeleted = 37,
+    GroupMembersAdded = 38,
+    GroupMemberRemoved = 39,
 }
 
 /// <summary>

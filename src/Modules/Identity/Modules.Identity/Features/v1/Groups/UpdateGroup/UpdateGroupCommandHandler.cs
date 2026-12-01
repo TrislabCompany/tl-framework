@@ -8,6 +8,8 @@ using Trislab.Modules.Identity.Domain;
 using Trislab.Modules.Identity.Localization;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
+using Trislab.Modules.Auditing.Contracts;
+using Trislab.Modules.Identity.Services;
 
 namespace Trislab.Modules.Identity.Features.v1.Groups.UpdateGroup;
 
@@ -16,9 +18,11 @@ public sealed class UpdateGroupCommandHandler : ICommandHandler<UpdateGroupComma
     private readonly IdentityDbContext _dbContext;
     private readonly ICurrentUser _currentUser;
     private readonly IUserPermissionService _userPermissionService;
+    private readonly IdentityAuditor _auditor;
 
-    public UpdateGroupCommandHandler(IdentityDbContext dbContext, ICurrentUser currentUser, IUserPermissionService userPermissionService)
+    public UpdateGroupCommandHandler(IdentityDbContext dbContext, ICurrentUser currentUser, IUserPermissionService userPermissionService, IdentityAuditor auditor)
     {
+        _auditor = auditor;
         _dbContext = dbContext;
         _currentUser = currentUser;
         _userPermissionService = userPermissionService;
@@ -42,12 +46,30 @@ public sealed class UpdateGroupCommandHandler : ICommandHandler<UpdateGroupComma
         await ValidateRoleIdsAsync(command.RoleIds, cancellationToken);
 
         var userId = _currentUser.GetUserId().ToString();
+        var before = (group.Name, group.Description, group.IsDefault);
         group.Update(command.Name, command.Description, userId);
         group.SetAsDefault(command.IsDefault, userId);
 
         var currentRoleIdsBefore = group.GroupRoles.Select(gr => gr.RoleId).ToHashSet();
         var newRoleIds = UpdateRoleAssignments(group, command.RoleIds);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        var rolesAdded = newRoleIds.Except(currentRoleIdsBefore).Order(StringComparer.Ordinal).ToList();
+        var rolesRemoved = currentRoleIdsBefore.Except(newRoleIds).Order(StringComparer.Ordinal).ToList();
+        if (before != (group.Name, group.Description, group.IsDefault) || rolesAdded.Count > 0 || rolesRemoved.Count > 0)
+        {
+            await _auditor.WriteAsync(SecurityAction.GroupUpdated, group.Id.ToString(), nameof(SecurityAction.GroupUpdated),
+                new Dictionary<string, object?>
+                {
+                    ["groupName"] = group.Name,
+                    ["previousName"] = before.Name,
+                    ["descriptionChanged"] = before.Description != group.Description,
+                    ["isDefault"] = group.IsDefault,
+                    ["rolesAdded"] = rolesAdded,
+                    ["rolesRemoved"] = rolesRemoved,
+                    ["actorId"] = userId,
+                },
+                ct: cancellationToken).ConfigureAwait(false);
+        }
 
         // If the set of group→role assignments actually changed, every member's
         // effective permission set may have shifted — invalidate each.

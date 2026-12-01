@@ -13,6 +13,8 @@ using Trislab.Modules.Identity.Domain;
 using Trislab.Modules.Identity.Localization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Trislab.Modules.Auditing.Contracts;
+using Trislab.Modules.Identity.Services;
 
 namespace Trislab.Modules.Identity.Features.v1.Roles;
 
@@ -20,8 +22,17 @@ public sealed class RoleService(RoleManager<TrislabRole> roleManager,
     IdentityDbContext context,
     ITenantAccessor multiTenantContextAccessor,
     ICurrentUser currentUser,
-    IUserPermissionService userPermissionService) : IRoleService
+    IUserPermissionService userPermissionService,
+    IdentityAuditor auditor) : IRoleService
 {
+    // Every change to a role is a security event (D-46): audited in the tenant, with the role as the subject.
+    private ValueTask AuditAsync(SecurityAction action, TrislabRole role, Dictionary<string, object?> data, CancellationToken cancellationToken)
+    {
+        data["roleName"] = role.Name;
+        data["actorId"] = currentUser.GetUserId().ToString();
+        return auditor.WriteAsync(action, role.Id, action.ToString(), data, ct: cancellationToken);
+    }
+
     // Invalidate every user whose effective permissions may have shifted from a role mutation:
     // direct holders (AspNetUserRoles) and group-derived holders (members of groups carrying this role).
     private async Task InvalidateAffectedUsersAsync(string roleId, CancellationToken cancellationToken)
@@ -119,9 +130,15 @@ public sealed class RoleService(RoleManager<TrislabRole> roleManager,
             // And no custom role can be renamed to a system role's name.
             EnsureNotSystemRole(name, "Cannot rename a role to a system role's name.", "Identity.CannotRenameToSystemRole");
 
-            role.Name = name;
-            role.Description = description;
-            await roleManager.UpdateAsync(role);
+            var previousName = role.Name;
+            var previousDescription = role.Description;
+            if (previousName != name || previousDescription != description)
+            {
+                role.Name = name;
+                role.Description = description;
+                EnsureSucceeded(await roleManager.UpdateAsync(role));
+                await AuditAsync(SecurityAction.RoleUpdated, role, new() { ["previousName"] = previousName }, cancellationToken).ConfigureAwait(false);
+            }
         }
         else
         {
@@ -129,7 +146,8 @@ public sealed class RoleService(RoleManager<TrislabRole> roleManager,
             EnsureNotSystemRole(name, "Cannot create a role using a system role's name.", "Identity.CannotCreateWithSystemRoleName");
 
             role = new TrislabRole(name, description);
-            await roleManager.CreateAsync(role);
+            EnsureSucceeded(await roleManager.CreateAsync(role));
+            await AuditAsync(SecurityAction.RoleCreated, role, [], cancellationToken).ConfigureAwait(false);
         }
 
         return new RoleDto { Id = role.Id, Name = role.Name!, Description = role.Description };
@@ -147,7 +165,8 @@ public sealed class RoleService(RoleManager<TrislabRole> roleManager,
         // otherwise the lookup returns an empty set after delete.
         await InvalidateAffectedUsersAsync(id, cancellationToken).ConfigureAwait(false);
 
-        await roleManager.DeleteAsync(role);
+        EnsureSucceeded(await roleManager.DeleteAsync(role));
+        await AuditAsync(SecurityAction.RoleDeleted, role, [], cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<RoleDto> GetWithPermissionsAsync(string id, CancellationToken cancellationToken = default)
@@ -175,14 +194,33 @@ public sealed class RoleService(RoleManager<TrislabRole> roleManager,
         FilterRootPermissions(permissions);
 
         var currentClaims = await roleManager.GetClaimsAsync(role);
+        var held = currentClaims.Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
+        var granted = permissions.Where(p => !string.IsNullOrEmpty(p) && !held.Contains(p)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var revoked = held.Where(p => !permissions.Contains(p)).Order(StringComparer.Ordinal).ToList();
         await RemoveRevokedPermissionsAsync(role, currentClaims, permissions, cancellationToken);
         await AddNewPermissionsAsync(role, currentClaims, permissions, cancellationToken);
+        if (granted.Count > 0 || revoked.Count > 0)
+        {
+            await AuditAsync(SecurityAction.RolePermissionsChanged, role, new() { ["granted"] = granted, ["revoked"] = revoked }, cancellationToken).ConfigureAwait(false);
+        }
 
         // Permissions on the role just changed — every user reachable through this
         // role (directly or via group membership) now has a stale cache entry.
         await InvalidateAffectedUsersAsync(roleId, cancellationToken).ConfigureAwait(false);
 
         return "permissions updated";
+    }
+
+    // A failed save is an error, never an audited change: a duplicate name, a validation error or a concurrency
+    // conflict stops here, before the audit.
+    private static void EnsureSucceeded(IdentityResult result)
+    {
+        if (!result.Succeeded)
+        {
+            var errors = result.Errors.Select(error => error.Description).ToList();
+            throw new CustomException("operation failed", errors)
+                .Localized<IdentityResources>("Identity.OperationFailed");
+        }
     }
 
     private static void EnsureNotSystemRole(string? roleName, string message, string messageKey)

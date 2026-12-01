@@ -7,6 +7,8 @@ using Trislab.Modules.Identity.Domain;
 using Trislab.Modules.Identity.Localization;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
+using Trislab.Modules.Auditing.Contracts;
+using Trislab.Modules.Identity.Services;
 
 namespace Trislab.Modules.Identity.Features.v1.Groups.CreateGroup;
 
@@ -14,9 +16,11 @@ public sealed class CreateGroupCommandHandler : ICommandHandler<CreateGroupComma
 {
     private readonly IdentityDbContext _dbContext;
     private readonly ICurrentUser _currentUser;
+    private readonly IdentityAuditor _auditor;
 
-    public CreateGroupCommandHandler(IdentityDbContext dbContext, ICurrentUser currentUser)
+    public CreateGroupCommandHandler(IdentityDbContext dbContext, ICurrentUser currentUser, IdentityAuditor auditor)
     {
+        _auditor = auditor;
         _dbContext = dbContext;
         _currentUser = currentUser;
     }
@@ -68,6 +72,9 @@ public sealed class CreateGroupCommandHandler : ICommandHandler<CreateGroupComma
 
         _dbContext.Groups.Add(group);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await _auditor.WriteAsync(SecurityAction.GroupCreated, group.Id.ToString(), nameof(SecurityAction.GroupCreated),
+            new Dictionary<string, object?> { ["groupName"] = group.Name, ["roleIds"] = resolvedRoles.Select(r => r.Id).ToList(), ["actorId"] = _currentUser.GetUserId().ToString() },
+            ct: cancellationToken).ConfigureAwait(false);
 
         return new GroupDto
         {

@@ -6,6 +6,8 @@ using Trislab.Modules.Identity.Data;
 using Trislab.Modules.Identity.Localization;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
+using Trislab.Modules.Auditing.Contracts;
+using Trislab.Modules.Identity.Services;
 
 namespace Trislab.Modules.Identity.Features.v1.Groups.DeleteGroup;
 
@@ -14,9 +16,11 @@ public sealed class DeleteGroupCommandHandler : ICommandHandler<DeleteGroupComma
     private readonly IdentityDbContext _dbContext;
     private readonly ICurrentUser _currentUser;
     private readonly IUserPermissionService _userPermissionService;
+    private readonly IdentityAuditor _auditor;
 
-    public DeleteGroupCommandHandler(IdentityDbContext dbContext, ICurrentUser currentUser, IUserPermissionService userPermissionService)
+    public DeleteGroupCommandHandler(IdentityDbContext dbContext, ICurrentUser currentUser, IUserPermissionService userPermissionService, IdentityAuditor auditor)
     {
+        _auditor = auditor;
         _dbContext = dbContext;
         _currentUser = currentUser;
         _userPermissionService = userPermissionService;
@@ -48,6 +52,9 @@ public sealed class DeleteGroupCommandHandler : ICommandHandler<DeleteGroupComma
         group.Delete(_currentUser.GetUserId().ToString());
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await _auditor.WriteAsync(SecurityAction.GroupDeleted, group.Id.ToString(), nameof(SecurityAction.GroupDeleted),
+            new Dictionary<string, object?> { ["groupName"] = group.Name, ["memberCount"] = memberIds.Count, ["actorId"] = _currentUser.GetUserId().ToString() },
+            ct: cancellationToken).ConfigureAwait(false);
 
         // A deleted group can no longer contribute its roles to members' effective
         // permission sets — flush each member's cached entry.

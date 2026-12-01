@@ -23,8 +23,8 @@ What every module and product keeps. Parts marked "step 38b" are decided and not
 - **Machines use service accounts** (step 38b): a tenant admin creates one, gives it roles and gets an API key that is shown once, stored hashed, expires, can be revoked and is audited; the key is exchanged for a short access token.
 - **The product admin** is a member of the root tenant (called "operator" in older code and texts). In another tenant the product admin only reads (D-44, `modules/multitenancy.md`); from step 38b they may also lock or unlock an account and invite a user in a tenant's name, through root endpoints, audited.
 - **Signing keys:** HS256 with one key today, behind a setting that switches to asymmetric keys with key ids once another service validates tokens (step 38b).
-- **OpenAPI and Scalar** are anonymous and on by default today; from step 38b they are on only in Development and need a permission wherever they are turned on.
-- **Every change to security data is audited** (sign-in events, memberships, roles, permissions, groups, service accounts). Role, permission and group changes are not audited yet; step 38b adds them.
+- **OpenAPI and Scalar** are on only in Development by default (`OpenApiOptions.IsEnabled`: `OpenApiOptions:Enabled` when set, otherwise the environment), and public there for the developer's browser. Anywhere else a host turns them on, `UseTrislabOpenApi` requires `Permissions.OpenApi.View` (Admins and the product admin); `OpenApiAccessTests` pins both. Nothing lets a path through without authorization any more.
+- **Every change to security data is audited** (sign-in events, memberships, roles, permissions, groups, service accounts) through `IdentityAuditor`, with the role, group or account as the subject and the actor in the data: `RoleCreated`, `RoleUpdated`, `RoleDeleted`, `RolePermissionsChanged` (granted and revoked), `GroupCreated`, `GroupUpdated` (roles added and removed), `GroupDeleted`, `GroupMembersAdded`, `GroupMemberRemoved` (`RoleAndGroupAuditTests`). A new kind of security change adds its `SecurityAction` at the end of the enum.
 
 ## CORS (`Web/Cors/`) — the SignalR gotcha
 

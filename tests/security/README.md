@@ -14,8 +14,8 @@ authorization metadata, so a forgotten `RequireAuthorization()` is still protect
 - the endpoints marked `AllowAnonymous()` are exactly the list `AnonymousEndpoints` in the test, each with a reason. A
   new public endpoint fails the test until it is listed; an entry that matches nothing fails too, so the list never
   goes stale;
-- the documentation paths that `PathAwareAuthorizationHandler` lets through (`/openapi`, `/scalar`) are exactly
-  `PublicPathPrefixes`;
+- the documentation paths (`/openapi`, `/scalar`), public only because the tests run in Development, are exactly
+  `PublicPathPrefixes`; outside Development they need `Permissions.OpenApi.View` (`OpenApiAccessTests`);
 - every other endpoint, in every method it maps, answers a request without a token with `401`, before its handler runs
   (this is the behavioural check; it also catches an endpoint that a middleware or a handler lets through).
 

@@ -5,6 +5,9 @@ using Trislab.Modules.Identity.Data;
 using Trislab.Modules.Identity.Localization;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
+using Trislab.Modules.Auditing.Contracts;
+using Trislab.Modules.Identity.Services;
+using Trislab.Framework.Core.Context;
 
 namespace Trislab.Modules.Identity.Features.v1.Groups.RemoveUserFromGroup;
 
@@ -12,9 +15,13 @@ public sealed class RemoveUserFromGroupCommandHandler : ICommandHandler<RemoveUs
 {
     private readonly IdentityDbContext _dbContext;
     private readonly IUserPermissionService _userPermissionService;
+    private readonly ICurrentUser _currentUser;
+    private readonly IdentityAuditor _auditor;
 
-    public RemoveUserFromGroupCommandHandler(IdentityDbContext dbContext, IUserPermissionService userPermissionService)
+    public RemoveUserFromGroupCommandHandler(IdentityDbContext dbContext, IUserPermissionService userPermissionService, ICurrentUser currentUser, IdentityAuditor auditor)
     {
+        _currentUser = currentUser;
+        _auditor = auditor;
         _dbContext = dbContext;
         _userPermissionService = userPermissionService;
     }
@@ -43,6 +50,9 @@ public sealed class RemoveUserFromGroupCommandHandler : ICommandHandler<RemoveUs
 
         _dbContext.UserGroups.Remove(membership);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await _auditor.WriteAsync(SecurityAction.GroupMemberRemoved, command.GroupId.ToString(), nameof(SecurityAction.GroupMemberRemoved),
+            new Dictionary<string, object?> { ["userId"] = command.UserId, ["actorId"] = _currentUser.GetUserId().ToString() },
+            ct: cancellationToken).ConfigureAwait(false);
 
         // Leaving a group may revoke roles the user only held through this group —
         // invalidate so the cached permission set is rebuilt on next request.
