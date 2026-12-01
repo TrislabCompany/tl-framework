@@ -6,7 +6,7 @@ namespace Integration.Tests.Tests.Roles;
 
 /// <summary>
 /// Privilege-escalation guard. A NON-root tenant admin legitimately holds Roles.Create/Update, but
-/// must NOT be able to grant ROOT-only permissions (Permissions.Tenants.* / Permissions.Platform.*)
+/// must NOT be able to grant ROOT-only permissions (the permissions flagged IsRoot, such as Permissions.Tenants.*)
 /// to a role. <c>RoleService.FilterRootPermissions</c> previously stripped only names with a
 /// "Permissions.Root." prefix — which matches NO real root permission — so the root permission was
 /// persisted and the caller could escalate to operating on every tenant. These tests encode that

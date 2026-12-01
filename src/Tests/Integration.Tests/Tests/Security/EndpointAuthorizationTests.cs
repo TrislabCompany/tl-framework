@@ -46,9 +46,9 @@ public sealed class EndpointAuthorizationTests
     };
 
     /// <summary>
-    /// Paths that <c>PathAwareAuthorizationHandler</c> lets through without a token although their endpoints carry no
-    /// <c>AllowAnonymous()</c>: the API documentation. A host that does not want it public leaves
-    /// <c>OpenApiOptions:Enabled</c> off.
+    /// The API documentation, public only because the tests run in Development: <c>UseTrislabOpenApi</c> marks it
+    /// <c>AllowAnonymous()</c> there, and requires <c>Permissions.OpenApi.View</c> everywhere else
+    /// (<c>OpenApiAccessTests</c> in Framework.Tests).
     /// </summary>
     private static readonly Dictionary<string, string> PublicPathPrefixes = new(StringComparer.OrdinalIgnoreCase)
     {

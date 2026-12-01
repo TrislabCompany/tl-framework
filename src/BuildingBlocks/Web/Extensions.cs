@@ -142,7 +142,7 @@ public static class Extensions
         builder.Services.AddTrislabRateLimiting(builder.Configuration);
 
         var corsEnabled = options.EnableCors && IsCorsEnabled(builder.Configuration);
-        var openApiEnabled = options.EnableOpenApi && IsOpenApiEnabled(builder.Configuration);
+        var openApiEnabled = options.EnableOpenApi && OpenApiOptions.IsEnabled(builder.Configuration, builder.Environment);
 
         if (corsEnabled)
         {
@@ -236,7 +236,7 @@ public static class Extensions
         configure?.Invoke(options);
 
         var corsEnabled = options.UseCors && IsCorsEnabled(app.Configuration);
-        var openApiEnabled = options.UseOpenApi && IsOpenApiEnabled(app.Configuration);
+        var openApiEnabled = options.UseOpenApi && OpenApiOptions.IsEnabled(app.Configuration, app.Environment);
 
         app.UseExceptionHandler();
 
@@ -322,11 +322,6 @@ public static class Extensions
         var allowAll = configuration.GetValue("CorsOptions:AllowAll", false);
         var origins = configuration.GetSection("CorsOptions:AllowedOrigins").Get<string[]>() ?? [];
         return allowAll || origins.Length > 0;
-    }
-
-    private static bool IsOpenApiEnabled(IConfiguration configuration)
-    {
-        return configuration.GetValue("OpenApiOptions:Enabled", true);
     }
 
     // One Warning at boot, never per request: the resolver is scoped, so logging there would either

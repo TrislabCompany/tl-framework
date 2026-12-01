@@ -7,6 +7,8 @@ using Trislab.Modules.Identity.Domain;
 using Trislab.Modules.Identity.Localization;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
+using Trislab.Modules.Auditing.Contracts;
+using Trislab.Modules.Identity.Services;
 
 namespace Trislab.Modules.Identity.Features.v1.Groups.AddUsersToGroup;
 
@@ -15,9 +17,11 @@ public sealed class AddUsersToGroupCommandHandler : ICommandHandler<AddUsersToGr
     private readonly IdentityDbContext _dbContext;
     private readonly ICurrentUser _currentUser;
     private readonly IUserPermissionService _userPermissionService;
+    private readonly IdentityAuditor _auditor;
 
-    public AddUsersToGroupCommandHandler(IdentityDbContext dbContext, ICurrentUser currentUser, IUserPermissionService userPermissionService)
+    public AddUsersToGroupCommandHandler(IdentityDbContext dbContext, ICurrentUser currentUser, IUserPermissionService userPermissionService, IdentityAuditor auditor)
     {
+        _auditor = auditor;
         _dbContext = dbContext;
         _currentUser = currentUser;
         _userPermissionService = userPermissionService;
@@ -67,6 +71,12 @@ public sealed class AddUsersToGroupCommandHandler : ICommandHandler<AddUsersToGr
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (usersToAdd.Count > 0)
+        {
+            await _auditor.WriteAsync(SecurityAction.GroupMembersAdded, command.GroupId.ToString(), nameof(SecurityAction.GroupMembersAdded),
+                new Dictionary<string, object?> { ["userIds"] = usersToAdd, ["actorId"] = currentUserId },
+                ct: cancellationToken).ConfigureAwait(false);
+        }
 
         // Joining a group can grant new roles (via GroupRoles) feeding JWT claims; invalidate
         // each newly-added user's cached permission set so their next request reflects it.

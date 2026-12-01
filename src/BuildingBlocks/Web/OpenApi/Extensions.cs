@@ -1,9 +1,12 @@
 ﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
+using Trislab.Framework.Shared.Constants;
+using Trislab.Framework.Shared.Identity.Authorization;
 
 namespace Trislab.Framework.Web.OpenApi;
 
@@ -67,15 +70,19 @@ public static class Extensions
         return services;
     }
 
+    /// <summary>
+    /// Maps the OpenAPI documents and the Scalar reference page. In Development they are public, for the developer's
+    /// browser; anywhere else they need <see cref="SystemPermissions.OpenApi.View"/>, like any other endpoint.
+    /// </summary>
     public static void UseTrislabOpenApi(
         this WebApplication app,
         string openApiPath = "/openapi/{documentName}.json")
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapOpenApi(openApiPath);
+        var document = app.MapOpenApi(openApiPath);
 
-        app.MapScalarApiReference(options =>
+        var reference = app.MapScalarApiReference(options =>
         {
             var configuration = app.Configuration;
             options
@@ -85,6 +92,31 @@ public static class Extensions
                 .HideModels()
                 .WithOpenApiRoutePattern(openApiPath)
                 .AddPreferredSecuritySchemes("Bearer");
+        });
+
+        if (app.Environment.IsDevelopment())
+        {
+            document.AllowAnonymous();
+            reference.AllowAnonymous();
+        }
+        else
+        {
+            RequireViewPermission(document);
+            RequireViewPermission(reference);
+        }
+    }
+
+    // Scalar marks its own endpoint AllowAnonymous(), which would win over any permission: strip it last, after every
+    // other convention, so the page and the document need the permission like every other endpoint.
+    private static void RequireViewPermission(IEndpointConventionBuilder builder)
+    {
+        builder.RequirePermission(SystemPermissions.OpenApi.View);
+        builder.Finally(endpoint =>
+        {
+            foreach (var anonymous in endpoint.Metadata.OfType<Microsoft.AspNetCore.Authorization.IAllowAnonymous>().ToList())
+            {
+                endpoint.Metadata.Remove(anonymous);
+            }
         });
     }
 }
