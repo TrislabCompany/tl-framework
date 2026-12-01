@@ -38,6 +38,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\TestHost\TestHost.csproj" />
+        <ProjectReference Include="..\..\BuildingBlocks\Bff\Bff.csproj" />
     </ItemGroup>
 
 </Project>

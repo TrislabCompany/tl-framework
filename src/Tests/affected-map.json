@@ -47,6 +47,7 @@
     "renovate/**"
   ],
   "areas": {
+    "Bff": ["Bff"],
     "Caching": ["Caching"],
     "Eventing.Abstractions": ["Eventing", "Webhooks", "Notifications"],
     "Eventing": ["Eventing", "Webhooks", "Notifications"],

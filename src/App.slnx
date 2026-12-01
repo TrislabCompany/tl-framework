@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/BuildingBlocks/">
+    <Project Path="BuildingBlocks/Bff/Bff.csproj" />
     <Project Path="BuildingBlocks/Caching/Caching.csproj" />
     <Project Path="BuildingBlocks/Core/Core.csproj" />
     <Project Path="BuildingBlocks/Eventing.Abstractions/Eventing.Abstractions.csproj" />
