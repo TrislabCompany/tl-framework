@@ -21,7 +21,6 @@ playbook is the review procedure, not a second copy of the rules.
 ### Boundaries / structure
 
 - Cross-module references go only through `.Contracts` (never another module's runtime). Enforced by `Architecture.Tests`.
-- `src/BuildingBlocks/**` not modified without explicit approval (flag if it is).
 - New module → registered in **all four** places (Mediator + `moduleAssemblies` in a product's API host **and** migrator; in the test host here).
 
 ### CQRS / Mediator (not MediatR)

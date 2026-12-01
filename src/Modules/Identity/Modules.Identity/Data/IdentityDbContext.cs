@@ -79,6 +79,7 @@ public class IdentityDbContext : IdentityDbContext<TrislabUser,
     public DbSet<MembershipInvitation> MembershipInvitations => Set<MembershipInvitation>();
 
     public DbSet<SignInSelection> SignInSelections => Set<SignInSelection>();
+    public DbSet<UsedSsoToken> UsedSsoTokens => Set<UsedSsoToken>();
 
     public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
 

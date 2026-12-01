@@ -173,6 +173,12 @@ public class TrislabWebApplicationFactory : WebApplicationFactory<Program>, IAsy
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["DatabaseOptions:Provider"] = "POSTGRESQL",
+
+                // Single sign-on with the tests' own identity provider (TestSsoProvider).
+                [$"SsoOptions:Providers:{TestSsoProvider.Name}:Authority"] = TestSsoProvider.Issuer,
+                [$"SsoOptions:Providers:{TestSsoProvider.Name}:ClientId"] = TestSsoProvider.ClientId,
+                [$"SsoOptions:Providers:{TestSsoProvider.DownName}:Authority"] = TestSsoProvider.Issuer,
+                [$"SsoOptions:Providers:{TestSsoProvider.DownName}:ClientId"] = TestSsoProvider.ClientId,
                 ["DatabaseOptions:ConnectionString"] = _postgres.GetConnectionString(),
                 ["CachingOptions:Redis"] = "",
                 ["JwtOptions:Issuer"] = TestConstants.JwtIssuer,
@@ -226,6 +232,9 @@ public class TrislabWebApplicationFactory : WebApplicationFactory<Program>, IAsy
         {
             // Stamp the connection IP from a test header so forwarded-headers trust checks are testable.
             services.AddSingleton<IStartupFilter, TestRemoteIpStartupFilter>();
+
+            // The test provider's issuer and key, instead of a discovery document over the network.
+            services.AddSingleton<Trislab.Modules.Identity.Services.Sso.ISsoMetadataSource, TestSsoProvider.Metadata>();
 
             // The production TrustedProxyOptions read happens eagerly, before the test config overlay
             // applies (same quirk as storage below), so bind the trusted upstream here instead. Note what

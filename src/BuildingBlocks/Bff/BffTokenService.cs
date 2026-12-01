@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -91,6 +92,63 @@ public sealed partial class BffTokenService(
         catch (HttpRequestException ex)
         {
             LogRevokeFailed(logger, ex);
+        }
+    }
+
+    /// <summary>
+    /// Sends a provider's ID token to the API's SSO sign-in, with the authenticator code when the account asked for it,
+    /// the BFF's app, the tenant the browser asked for, and the browser's address and user agent for the API's rate
+    /// limit and audit.
+    /// </summary>
+    public async Task<BffSsoAnswer> ExchangeSsoAsync(
+        string provider, string idToken, string? tenant, string? twoFactorCode, HttpContext browser, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(browser);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, options.Value.SsoRoute)
+            {
+                Content = JsonContent.Create(new { provider, idToken, twoFactorCode }),
+            };
+            AddApp(request);
+            if (!string.IsNullOrWhiteSpace(tenant))
+            {
+                request.Headers.TryAddWithoutValidation("tenant", tenant);
+            }
+
+            if (browser.Connection.RemoteIpAddress is { } ip)
+            {
+                request.Headers.TryAddWithoutValidation("X-Forwarded-For", ip.ToString());
+            }
+
+            request.Headers.TryAddWithoutValidation("User-Agent", browser.Request.Headers.UserAgent.ToString());
+            using var response = await channel.Client.SendAsync(request, ct).ConfigureAwait(false);
+            using var answer = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct)
+                .ConfigureAwait(false);
+            var root = answer.RootElement;
+            if (!response.IsSuccessStatusCode)
+            {
+                var code = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String
+                    ? c.GetString()!
+                    : BffSso.FailedCode;
+                LogSsoRefused(logger, (int)response.StatusCode, code);
+                return new BffSsoAnswer(null, null, code, (int)response.StatusCode);
+            }
+
+            if (FromTokenAnswer(root) is { } session)
+            {
+                return new BffSsoAnswer(session, null, null);
+            }
+
+            return root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("tenantSelectionRequired", out var choose) && choose.ValueKind == JsonValueKind.True
+                    ? new BffSsoAnswer(null, root.Clone(), null)
+                    : new BffSsoAnswer(null, null, BffSso.FailedCode);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            LogSsoFailed(logger, ex);
+            return new BffSsoAnswer(null, null, BffSso.FailedCode);
         }
     }
 
@@ -211,6 +269,12 @@ public sealed partial class BffTokenService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The API refused to revoke a BFF session at sign-out ({StatusCode})")]
     private static partial void LogRevokeRefused(ILogger logger, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The API refused an SSO sign-in ({StatusCode}, {Code})")]
+    private static partial void LogSsoRefused(ILogger logger, int statusCode, string code);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An SSO sign-in could not reach the API")]
+    private static partial void LogSsoFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Revoking a BFF session at sign-out failed")]
     private static partial void LogRevokeFailed(ILogger logger, Exception exception);

@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201155951_AddAccountLock";
+    public override string LastMigrationId => "20261201192724_AddUsedSsoTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -750,6 +750,22 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("UserNameIndex");
 
                 b.ToTable("Users", "identity");
+            });
+
+        modelBuilder.Entity("Trislab.Modules.Identity.Domain.UsedSsoToken", b =>
+            {
+                b.Property<string>("Id")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTime>("ExpiresOnUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ExpiresOnUtc");
+
+                b.ToTable("UsedSsoTokens", "identity");
             });
 
         modelBuilder.Entity("Trislab.Modules.Identity.Domain.UserGroup", b =>

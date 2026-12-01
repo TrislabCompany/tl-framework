@@ -102,6 +102,10 @@
   "Identity.ApiKeyNotFound": "API key not found.",
   "Identity.ApiKeyInvalid": "The API key is invalid, expired or revoked.",
   "Identity.AccountLockedByProductAdmin": "Your account is locked. Contact support.",
+  "Identity.SsoFailed": "Single sign-on failed. Try again.",
+  "Identity.SsoEmailNotVerified": "Your identity provider has not verified your e-mail address, so it can't be linked to an account.",
+  "Identity.SsoNoAccount": "No account uses this e-mail address. Ask your administrator for an invitation.",
+  "Identity.SsoUnavailable": "The identity provider can't be reached. Try again later, or sign in with your password.",
   "Identity.CannotLockOwnAccount": "You can't lock your own account.",
   "Identity.ProductAdminOnly": "Only the product admin can do this.",
   "Identity.TenantNotFound": "Tenant not found."

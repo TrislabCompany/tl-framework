@@ -1,4 +1,6 @@
-﻿using Trislab.Framework.Shared.Multitenancy;
+﻿using Trislab.Modules.Identity.Features.v1.Tokens.Sso;
+using Trislab.Modules.Identity.Services.Sso;
+using Trislab.Framework.Shared.Multitenancy;
 using Asp.Versioning;
 using Trislab.Framework.Core.Context;
 using Trislab.Framework.Eventing;
@@ -138,6 +140,16 @@ public class IdentityModule : IModule
         services.AddScoped<IdentityAuditor>();
         services.AddSingleton<AuditSubjectHasher>();
         services.AddScoped<SelectionTokenCodec>();
+        services.AddScoped<TwoFactorVerifier>();
+
+        // Single sign-on (D-46): the providers whose ID tokens the API accepts; none until one is configured.
+        services.AddOptions<SsoOptions>()
+            .BindConfiguration(nameof(SsoOptions))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddHttpClient(OidcSsoMetadataSource.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<ISsoMetadataSource, OidcSsoMetadataSource>();
+        services.AddScoped<SsoTokenValidator>();
         services.Configure<InvitationOptions>(builder.Configuration.GetSection(InvitationOptions.SectionName));
         services.Configure<SelfRegistrationOptions>(builder.Configuration.GetSection(SelfRegistrationOptions.SectionName));
         services.AddTrislabDbContext<IdentityDbContext>(IdentityModuleConstants.SchemaName);
@@ -245,6 +257,7 @@ public class IdentityModule : IModule
         group.MapTenantSelectionEndpoint().RequireRateLimiting("auth");
         group.MapTenantSwitchEndpoint().RequireRateLimiting("auth");
         group.MapExchangeApiKeyEndpoint().RequireRateLimiting("auth");
+        group.MapExchangeSsoTokenEndpoint().RequireRateLimiting("auth");
 
         // The outbox is dispatched by the framework's OutboxDispatcherHostedService (on by default), which now claims
         // rows with FOR UPDATE SKIP LOCKED so several instances can drain safely. This module still registers no

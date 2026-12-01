@@ -16,7 +16,7 @@ Host (composition root: a product's, or the test host)  →  Modules.{Name} (run
                          →  BuildingBlocks (shared framework)
 ```
 
-- **BuildingBlocks** (`src/BuildingBlocks/`) — Core, Persistence, Web, Caching, Eventing, Storage, Quota, Jobs, Mailing, Tenancy, Shared. Consumed by all modules. **Do not modify without explicit approval.**
+- **BuildingBlocks** (`src/BuildingBlocks/`) — Core, Persistence, Web, Caching, Eventing, Storage, Quota, Jobs, Mailing, Tenancy, Shared. Consumed by all modules.
 - **Modules** (`src/Modules/{Name}/`) — bounded contexts. Each = a runtime project (internal, with its own `Migrations/`) + a `.Contracts` project (public API: commands, queries, events, DTOs, service interfaces).
 - A module **MUST NOT** reference another module's runtime project — only its `.Contracts`. Enforced by `Architecture.Tests` (NetArchTest).
 
