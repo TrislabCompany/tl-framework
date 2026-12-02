@@ -109,6 +109,10 @@
   "Identity.SsoRequired": "This organization signs in with single sign-on only. Sign in with your organization's account.",
   "Identity.SsoProviderUnknown": "No single sign-on provider has this name.",
   "Identity.SsoPolicyNeedsSsoSession": "Sign in with this provider first: only then can you require it, so you can still sign in afterwards.",
+  "Identity.SsoLinkRemoved": "You removed this sign-in from your account. To use it again, sign in another way and link it on your security page.",
+  "Identity.SsoLinkedToAnotherAccount": "This sign-in is already linked to another account.",
+  "Identity.SsoLinkEmailMismatch": "Your identity provider has not verified this account's e-mail address, so it can't be linked.",
+  "Identity.SsoLinkRequiredByTenant": "An organization you belong to signs in with this provider only, so it can't be removed.",
   "Identity.CannotLockOwnAccount": "You can't lock your own account.",
   "Identity.ProductAdminOnly": "Only the product admin can do this.",
   "Identity.TenantNotFound": "Tenant not found."

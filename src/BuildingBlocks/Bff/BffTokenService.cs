@@ -96,6 +96,56 @@ public sealed partial class BffTokenService(
     }
 
     /// <summary>
+    /// Sends a provider's ID token to the API's link route with the session's own access token, and the browser's
+    /// address and user agent for the API's audit. Null when linked, else the API's error code.
+    /// </summary>
+    public async Task<string?> LinkSsoAsync(BffSession session, string provider, string idToken, HttpContext browser, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(browser);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, options.Value.SsoLinkRoute)
+            {
+                Content = JsonContent.Create(new { provider, idToken }),
+            };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", session.AccessToken);
+            AddApp(request);
+            if (browser.Connection.RemoteIpAddress is { } ip)
+            {
+                request.Headers.TryAddWithoutValidation("X-Forwarded-For", ip.ToString());
+            }
+
+            request.Headers.TryAddWithoutValidation("User-Agent", browser.Request.Headers.UserAgent.ToString());
+            using var response = await channel.Client.SendAsync(request, ct).ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var code = BffSso.FailedCode;
+            if (response.Content.Headers.ContentLength != 0)
+            {
+                using var answer = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct)
+                    .ConfigureAwait(false);
+                var root = answer.RootElement;
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String)
+                {
+                    code = c.GetString()!;
+                }
+            }
+
+            LogSsoRefused(logger, (int)response.StatusCode, code);
+            return code;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            LogSsoFailed(logger, ex);
+            return BffSso.FailedCode;
+        }
+    }
+
+    /// <summary>
     /// Sends a provider's ID token to the API's SSO sign-in, with the authenticator code when the account asked for it,
     /// the BFF's app, the tenant the browser asked for or the invitation the sign-in accepts, and the browser's address
     /// and user agent for the API's rate limit and audit.

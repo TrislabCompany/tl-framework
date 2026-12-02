@@ -286,6 +286,74 @@ public sealed class BffSsoTests : IAsyncLifetime
         SetCookie(selected, ChoiceCookieName)!.ShouldContain("expires=Thu, 01 Jan 1970", Case.Insensitive);
     }
 
+    [Fact]
+    public async Task Link_Should_LinkTheProvider_ToTheSignedInUser_AndReturnToThePage()
+    {
+        var user = await CreateRootUserAsync("bff-link");
+        using var browser = _admin.GetTestClient();
+        var session = await PasswordCookieAsync(browser, user);
+
+        // The provider's post to the callback is cross-site: it comes without the SameSite=Strict session cookie.
+        using var callback = await SsoAsync(
+            browser, user.Email, query: string.Empty, form: new Dictionary<string, string> { ["returnUrl"] = "/security#sso" }, link: session);
+
+        callback.StatusCode.ShouldBe(HttpStatusCode.Redirect, await callback.Content.ReadAsStringAsync());
+        callback.Headers.Location!.OriginalString.ShouldBe("/security#sso");
+        SetCookie(callback, CookieName).ShouldBeNull();
+        using var list = Get($"{Identity}/sso-links", session);
+        using var links = await browser.SendAsync(list);
+        (await links.Content.ReadAsStringAsync()).ShouldContain($"\"provider\":\"{TestSsoProvider.Name}\"");
+    }
+
+    [Fact]
+    public async Task Link_Should_ReturnToThePage_WithTheApiError()
+    {
+        var user = await CreateRootUserAsync("bff-link-err");
+        using var browser = _admin.GetTestClient();
+        var session = await PasswordCookieAsync(browser, user);
+
+        using var callback = await SsoAsync(
+            browser, "someone-else@example.com", query: string.Empty, form: new Dictionary<string, string> { ["returnUrl"] = "/security#sso" }, link: session);
+
+        callback.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        callback.Headers.Location!.OriginalString.ShouldBe("/security?ssoError=Identity.SsoLinkEmailMismatch#sso");
+    }
+
+    [Fact]
+    public async Task Link_Should_Return401_When_TheBrowserIsNotSignedIn()
+    {
+        using var browser = _admin.GetTestClient();
+
+        using var login = await browser.PostAsync(
+            $"/bff/sso/{TestSsoProvider.Name}/link", new FormUrlEncodedContent(new Dictionary<string, string> { ["returnUrl"] = "/security" }));
+
+        login.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task LinkRoute_Should_BeClosed_ToTheBrowser_ButItsListAndRemovalPassThrough()
+    {
+        var user = await CreateRootUserAsync("bff-link-route");
+        using var browser = _admin.GetTestClient();
+        var session = await PasswordCookieAsync(browser, user);
+
+        using var post = new HttpRequestMessage(HttpMethod.Post, $"{Identity}/sso-links")
+        {
+            Content = JsonContent.Create(new { provider = TestSsoProvider.Name, idToken = TestSsoProvider.IdToken($"sso-{Guid.NewGuid():N}", user.Email) }),
+        };
+        post.Headers.Add(BffDefaults.CsrfHeader, "1");
+        post.Headers.Add("Cookie", session);
+        using var linked = await browser.SendAsync(post);
+        linked.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        using var list = Get($"{Identity}/sso-links", session);
+        (await browser.SendAsync(list)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var remove = new HttpRequestMessage(HttpMethod.Delete, $"{Identity}/sso-links/{TestSsoProvider.Name}");
+        remove.Headers.Add(BffDefaults.CsrfHeader, "1");
+        remove.Headers.Add("Cookie", session);
+        (await browser.SendAsync(remove)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     private static async Task<HttpResponseMessage> TwoFactorAsync(HttpClient browser, string? cookie, string code)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/bff/sso/two-factor") { Content = JsonContent.Create(new { code }) };
@@ -300,14 +368,26 @@ public sealed class BffSsoTests : IAsyncLifetime
 
     /// <summary>
     /// Starts the code flow, plays the provider (an ID token with the flow's nonce for <paramref name="email"/>), and
-    /// posts the provider's answer to the callback, as the browser would.
+    /// posts the provider's answer to the callback, as the browser would. With <paramref name="link"/> (the browser's
+    /// session cookie), the flow links the provider to the signed-in user instead.
     /// </summary>
     private async Task<HttpResponseMessage> SsoAsync(
-        HttpClient browser, string email, string query, string? state = null, bool byGet = false, Dictionary<string, string>? form = null)
+        HttpClient browser, string email, string query, string? state = null, bool byGet = false, Dictionary<string, string>? form = null,
+        string? link = null)
     {
-        using var login = form is null
-            ? await browser.GetAsync($"/bff/sso/{TestSsoProvider.Name}/login?{query}")
-            : await browser.PostAsync($"/bff/sso/{TestSsoProvider.Name}/login", new FormUrlEncodedContent(form));
+        var route = link is null ? "login" : "link";
+        using var start = form is null
+            ? new HttpRequestMessage(HttpMethod.Get, $"/bff/sso/{TestSsoProvider.Name}/login?{query}")
+            : new HttpRequestMessage(HttpMethod.Post, $"/bff/sso/{TestSsoProvider.Name}/{route}")
+            {
+                Content = new FormUrlEncodedContent(form),
+            };
+        if (link is not null)
+        {
+            start.Headers.Add("Cookie", link);
+        }
+
+        using var login = await browser.SendAsync(start);
         login.StatusCode.ShouldBe(HttpStatusCode.Redirect, await login.Content.ReadAsStringAsync());
 
         var authorize = login.Headers.Location!;
@@ -393,6 +473,26 @@ public sealed class BffSsoTests : IAsyncLifetime
         bff.MapTrislabBff();
         await bff.StartAsync();
         return bff;
+    }
+
+    private async Task<InvitedUser> CreateRootUserAsync(string prefix)
+    {
+        using var root = await _auth.CreateRootAdminClientAsync();
+        return await TestUsers.InviteAndAcceptAsync(_factory, root, prefix);
+    }
+
+    /// <summary>Signs the user in with their password through the BFF; the browser's session cookie.</summary>
+    private static async Task<string> PasswordCookieAsync(HttpClient browser, InvitedUser user)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Identity}/token/issue")
+        {
+            Content = JsonContent.Create(new { email = user.Email, password = user.Password }),
+        };
+        request.Headers.Add(BffDefaults.CsrfHeader, "1");
+        request.Headers.Add("tenant", TestConstants.RootTenantId);
+        using var response = await browser.SendAsync(request);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return $"{CookieName}={Value(SetCookie(response, CookieName)!)}";
     }
 
     private static string? SetCookie(HttpResponseMessage response, string name) =>

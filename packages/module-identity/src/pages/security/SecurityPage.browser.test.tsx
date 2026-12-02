@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { accessibilityViolations, renderPage } from "../../testing/render";
-import type { UserDto, UserSessionDto } from "../../api/types";
+import type { SsoLinksDto, UserDto, UserSessionDto } from "../../api/types";
 import SecurityPage from "./SecurityPage";
 
 const PROFILE: UserDto = { id: "11111111-1111-1111-1111-111111111111", email: "admin@acme.com", twoFactorEnabled: false };
@@ -23,8 +23,16 @@ const SESSION: UserSessionDto = {
   isCurrentSession: true,
 };
 
+const NO_LINKS: SsoLinksDto = { links: [], providers: ["entra", "google"] };
+
+const PROVIDERS = [
+  { name: "entra", label: "Microsoft" },
+  { name: "google", label: "Google" },
+];
+
 const routes = {
   "GET /identity/profile": { body: PROFILE },
+  "GET /identity/sso-links": { body: NO_LINKS },
   "GET /identity/sessions/me": { body: [SESSION] },
   "POST /identity/change-password": { status: 204 },
   "POST /identity/2fa/enroll": {
@@ -60,5 +68,58 @@ describe("SecurityPage", () => {
     await expect.element(screen.getByLabelText("6-digit code from your app")).toBeVisible();
     await expect.element(screen.getByRole("img", { name: /QR/i })).toBeVisible();
     expect(await accessibilityViolations()).toEqual([]);
+  });
+
+  it("lists the linked sign-ins, and offers to link the product's other providers", async () => {
+    const { screen } = await renderPage(<SecurityPage />, {
+      routes: { ...routes, "GET /identity/sso-links": { body: { ...NO_LINKS, links: [{ provider: "entra", requiredByTenant: false }] } } },
+      ssoProviders: PROVIDERS,
+    });
+    await expect.element(screen.getByRole("button", { name: "Remove the Microsoft sign-in" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Link Google" })).toBeVisible();
+    expect(await accessibilityViolations()).toEqual([]);
+  });
+
+  it("removes a sign-in after the confirmation, with a delete of its provider", async () => {
+    const { screen, api } = await renderPage(<SecurityPage />, {
+      routes: {
+        ...routes,
+        "GET /identity/sso-links": { body: { ...NO_LINKS, links: [{ provider: "entra", requiredByTenant: false }] } },
+        "DELETE /identity/sso-links/entra": { status: 204 },
+      },
+      ssoProviders: PROVIDERS,
+    });
+    await screen.getByRole("button", { name: "Remove the Microsoft sign-in" }).click();
+    await expect.element(screen.getByRole("dialog")).toBeVisible();
+    expect(await accessibilityViolations()).toEqual([]);
+    await screen.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect.poll(() => api.calls.some((c) => c.route === "DELETE /identity/sso-links/entra")).toBe(true);
+  });
+
+  it("keeps a sign-in that a tenant requires", async () => {
+    const { screen } = await renderPage(<SecurityPage />, {
+      routes: { ...routes, "GET /identity/sso-links": { body: { ...NO_LINKS, links: [{ provider: "entra", requiredByTenant: true }] } } },
+      ssoProviders: PROVIDERS,
+    });
+    await expect.element(screen.getByText("Required by an organization you belong to")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Remove the Microsoft sign-in" }).query()).toBeNull();
+  });
+
+  it("says why a link was refused, from the BFF's ?ssoError=", async () => {
+    const { screen } = await renderPage(<SecurityPage />, {
+      routes,
+      ssoProviders: PROVIDERS,
+      path: "/security?ssoError=Identity.SsoLinkEmailMismatch",
+      pattern: "/security",
+    });
+    await expect
+      .element(screen.getByText("Not linked: your identity provider hasn't verified this account's e-mail address.", { exact: false }))
+      .toBeVisible();
+  });
+
+  it("shows no single sign-on card when the product offers no provider", async () => {
+    const { screen } = await renderPage(<SecurityPage />, { routes });
+    await expect.element(screen.getByRole("button", { name: "Change password" })).toBeVisible();
+    expect(screen.getByText("Single sign-on").query()).toBeNull();
   });
 });

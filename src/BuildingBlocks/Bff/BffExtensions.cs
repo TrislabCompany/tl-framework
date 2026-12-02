@@ -77,6 +77,7 @@ public static class BffExtensions
         endpoints.MapPost("/bff/logout", LogoutAsync).ExcludeFromDescription();
         endpoints.MapGet("/bff/sso/{provider}/login", SsoLogin).ExcludeFromDescription();
         endpoints.MapPost("/bff/sso/{provider}/login", SsoLoginFormAsync).ExcludeFromDescription();
+        endpoints.MapPost("/bff/sso/{provider}/link", SsoLinkFormAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/sso/{provider}/callback", SsoCallbackAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/sso/two-factor", SsoTwoFactorAsync).ExcludeFromDescription();
         endpoints.Map("/api/{**rest}", ForwardAsync).ExcludeFromDescription();
@@ -125,7 +126,32 @@ public static class BffExtensions
         return StartSso(provider, form["returnUrl"], tenant: null, invitation, options.Value);
     }
 
-    private static IResult StartSso(string provider, string? returnUrl, string? tenant, string? invitation, BffOptions options)
+    /// <summary>
+    /// Starts a flow that links the provider to the signed-in user's account: the front end's security page submits a
+    /// form with <c>returnUrl</c>. The session cookie is SameSite=Strict, so a post from another site comes without it
+    /// and is refused; the flow's encrypted state carries the session's id to the callback, which the provider's
+    /// cross-site post reaches without the cookie.
+    /// </summary>
+    private static async Task<IResult> SsoLinkFormAsync(
+        HttpContext context, string provider, BffTokenService tokens, IOptions<BffOptions> options)
+    {
+        if (!context.Request.HasFormContentType)
+        {
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+        }
+
+        var sessionId = context.Request.Cookies[options.Value.CookieName];
+        if (sessionId is null || await tokens.GetFreshAsync(sessionId, context.RequestAborted).ConfigureAwait(false) is null)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Sign in first.");
+        }
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
+        return StartSso(provider, form["returnUrl"], tenant: null, invitation: null, options.Value, linkSession: sessionId);
+    }
+
+    private static IResult StartSso(
+        string provider, string? returnUrl, string? tenant, string? invitation, BffOptions options, string? linkSession = null)
     {
         if (BffSso.ProviderName(options, provider) is not { } name)
         {
@@ -146,6 +172,11 @@ public static class BffExtensions
         if (invitation is not null)
         {
             properties.Items[BffSso.InvitationItem] = invitation;
+        }
+
+        if (linkSession is not null)
+        {
+            properties.Items[BffSso.LinkSessionItem] = linkSession;
         }
 
         return Results.Challenge(properties, [BffSso.SchemePrefix + name]);
@@ -252,10 +283,11 @@ public static class BffExtensions
         }
 
         var path = request.Path.Value ?? string.Empty;
-        if (string.Equals(path, o.SsoRoute, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(path, o.SsoRoute, StringComparison.OrdinalIgnoreCase)
+            || (HttpMethods.IsPost(request.Method) && string.Equals(path, o.SsoLinkRoute, StringComparison.OrdinalIgnoreCase)))
         {
-            // Only the BFF itself sends an ID token there, after the code flow: from anyone else it would make a
-            // session out of a token without the flow's state, nonce and PKCE.
+            // Only the BFF itself sends an ID token to either, after the code flow: from anyone else a token without
+            // the flow's state, nonce and PKCE would become a session or a link.
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
