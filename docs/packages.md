@@ -20,7 +20,7 @@ The npm packages are in `packages/`, one folder each, published as `@trislabcomp
 
 | Folder | Package | What it is |
 | --- | --- | --- |
-| `packages/framework-ui` | `@trislabcompany/framework-ui` | The shared React UI: the Trislab theme and the raw-colour check, i18n, the language switch, formatting by language, the Turnstile widget ([its README](../packages/framework-ui/README.md)) |
+| `packages/framework-ui` | `@trislabcompany/framework-ui` | The shared React UI: the Trislab theme and the raw-colour check, the UI kit, the BFF's client and the session with its permissions, i18n, the language switch, formatting by language, the Turnstile widget ([its README](../packages/framework-ui/README.md)) |
 
 The React apps of the product admin console and the tenant app live in `tl-product-saas` for now; they become `framework-admin` and `framework-dashboard` later.
 

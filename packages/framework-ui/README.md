@@ -2,7 +2,7 @@
 
 The shared React UI of `tl-framework`, published to GitHub Packages at the framework's version ([docs/packages.md](../../docs/packages.md)). The starters `tl-product-webapp` and `tl-product-saas` build their front ends on it.
 
-It holds the Trislab theme, i18n, the bot check of public forms and a record's attachments. English (`en-US`) and Slovenian (`sl-SI`) ship with the framework, and every text is in both.
+It holds the Trislab theme, the UI kit, the client of the product's BFF and the session with its permissions, i18n, the bot check of public forms and a record's attachments. English (`en-US`) and Slovenian (`sl-SI`) ship with the framework, and every text is in both.
 
 | Export | What it does |
 | --- | --- |
@@ -17,6 +17,11 @@ It holds the Trislab theme, i18n, the bot check of public forms and a record's a
 | `framework-ui-check-colors` | A command that fails on a colour written into code instead of a theme variable ([Theme](#theme)) |
 | `createFilesClient(options)` | A client of the Files module's endpoints: an owner's files, the three-step upload (presigned URL, PUT to storage, finalize), a download URL, delete. Pass the app's authenticated `fetch`; the bytes go to storage with the browser's own, so storage never sees a token. Errors are `FilesRequestError`, with the API's `traceId` |
 | `Attachments` | The files of one record (`ownerType`, `ownerId`): list with sizes, upload, download, delete (only on the user's own files, `currentUserId`), "Show more" by page, busy and error states. Native controls, unstyled but for theme variables; texts in English and Slovenian (`ATTACHMENTS_TEXTS`, override with `texts`). The owning module registers an `IFileAccessPolicy` for the owner type ([modules.md](../../docs/modules.md)) |
+| `Button`, `Input`, `Label`, `Badge`, `Card`, `Dialog`, `Sheet`, `DropdownMenu`, `Switch`, `Skeleton`, `Avatar`, `cn` | The UI kit on the theme's variables (Radix for the dialog, menu and label). Its few texts are in both languages (`KIT_TEXTS`) and follow the language on screen |
+| `EntityPageHeader`, `EntitySearch`, `EntityFilterPill`, `EntityPager`, `EntityListCard` and the other `Entity*` parts, `Combobox`, `Field`, `ErrorBand`, `PageHero`, `ToneIconTile` | The list and detail pages every module builds: a header with the count (in words, from the page), search, filters, pages, rows, empty and loading states, the detail's hero, stats and sections. `EntityDetailBack` links with React Router |
+| `createApiClient(options)`, `ApiError` | The browser's client of the API, through the product's BFF on its own origin: `/api/v1` paths only (another origin is refused), the BFF's cookie, the `X-CSRF` header on every unsafe call, never a token. A failed call is an `ApiError` with the status, the error's `code` (`Identity.SsoRequired`), its `errors`, the validator's `fieldErrors` and the `traceId`. `onUnauthorized` hears a 401 (the session ended) |
+| `getBffSession`, `signOut`, `ssoLoginUrl`, `acceptInvitationBySso`, `submitSsoTwoFactor`, `readSsoError` | The BFF's own routes: the session, sign-out (the BFF revokes it), a provider's sign-in (a return address on this origin only), accepting an invitation by SSO with a posted form (the token is in no URL), the authenticator code after SSO, and the code of a refused SSO sign-in (`?ssoError=`) |
+| `SessionProvider`, `useSession`, `useCan`, `Can` | Who is signed in (`/identity/me`) and what they may do (`/identity/permissions`), read once for every page and module package. `Can` hides what the permissions don't allow; the API still checks every call. `refresh` reads them again, after a sign-in or the realtime notice `UserInfoChanged` |
 | `Turnstile`, `TURNSTILE_HEADER` | Cloudflare Turnstile, the bot check of a public form; the token goes in `X-Turnstile-Token` to an endpoint with `RequireTurnstile()` ([bot-protection.md](../../docs/bot-protection.md)) |
 
 ```tsx
@@ -39,6 +44,21 @@ await i18n.init(config.PUBLIC_DEFAULT_LANGUAGE); // the deployment's default, fr
 ```
 
 ```tsx
+import { Can, SessionProvider, createApiClient, useSession } from "@trislabcompany/framework-ui";
+
+export const api = createApiClient({ onUnauthorized: () => window.location.assign("/login") });
+
+<SessionProvider client={api}>
+  <App />
+</SessionProvider>;
+
+// In a page: the API answers 403 anyway; the button is hidden so nobody clicks it.
+<Can permission="Permissions.Users.Create">
+  <Button onClick={invite}>Invite</Button>
+</Can>;
+```
+
+```tsx
 import { Attachments, createFilesClient } from "@trislabcompany/framework-ui";
 
 const files = createFilesClient({ fetch: apiFetch }); // the app's fetch, with the token and tenant
@@ -57,7 +77,7 @@ Every framework app looks like Trislab by default: dark slate, the orange accent
 @import "./theme.css"; /* the product's own look, the only file with colours */
 ```
 
-With Tailwind CSS v4, add `@import "tailwindcss";` first and `@import "@trislabcompany/framework-ui/tailwind.css";` after the theme, so `bg-primary`, `text-muted-foreground` and `rounded-lg` follow it.
+With Tailwind CSS v4, add `@import "tailwindcss";` first and `@import "@trislabcompany/framework-ui/tailwind.css";` after the theme, so `bg-primary`, `text-muted-foreground` and `rounded-lg` follow it. It also makes Tailwind scan the package, so the UI kit's classes are built in the app, and adds the kit's type scale (`text-display-page`) and dialog animations.
 
 **A product changes its look in one file**, its own `theme.css`, which overrides only the variables it needs:
 
@@ -70,18 +90,19 @@ Keep the contrast: every `--*-foreground` needs 4.5:1 on its colour, and `--prim
 
 **No raw colours outside a `theme.css`.** `framework-ui-check-colors src` fails on a hex value, a colour function (`rgb(`, `oklch(`, …) or Tailwind's own palette (`bg-red-500`, `text-white`) in CSS or in a script. A `theme.css` is not checked. A colour that must stay fixed, such as a logo's, gets the comment `raw-color-allowed: <why>` on its line. Run it with the app's other checks.
 
-Peer dependencies: `react` 19, `i18next` 26, `react-i18next` 17, `i18next-browser-languagedetector` 8. Dependency: `@fontsource-variable/inter` 5, for `fonts.css`.
+Peer dependencies: `react` and `react-dom` 19, `react-router` 7 or 8, `i18next` 26, `react-i18next` 17, `i18next-browser-languagedetector` 8. Dependencies: `@fontsource-variable/inter` 5, for `fonts.css`; the Radix primitives, `class-variance-authority`, `clsx`, `tailwind-merge` and `lucide-react`, for the UI kit.
 
 ## Working on it
 
 `npm ci`, then `npm test`: the type check, Vitest, the build, and `framework-ui-check-colors` on the package's own `src`. In a clone, `node cli/check-colors.mjs <folder>` needs `npm run build` first. `ci / ci` runs `npm test` for every package in `packages/`. A release tag publishes it (`.github/workflows/packages.yml`).
 
-Vitest has two projects ([vitest.config.ts](vitest.config.ts)):
+Vitest has three projects ([vitest.config.ts](vitest.config.ts)):
 
 | Project | Files | What it checks |
 | --- | --- | --- |
 | `unit` | `*.test.ts(x)` | In Node: the logic, the theme's contrast as numbers, the colour check |
 | `browser` | `*.browser.test.tsx` | In Chromium, through Playwright, with the theme's CSS and Inter loaded: each component's behaviour (keyboard, busy and error states), the WCAG 2.2 AA rules of axe, contrast included, and screenshots of every component in light and dark |
+| `kit` | `src/ui` and `src/list` `*.browser.test.tsx` | The UI kit in Chromium, with Tailwind building its classes as in an app (`src/testing/kit.css`): texts in both languages and axe. Tailwind stays out of `browser`, so the theme's screenshots keep its CSS exactly as written |
 
 - **First run:** `npx playwright install chromium`.
 - **The screenshots** are kept for Linux, the platform of CI, in `src/**/__screenshots__`; on Windows and macOS those tests are skipped. After a change to how a component or the theme looks, `npm run test:screenshots` makes them again in Playwright's Linux image (Docker needed). Look at each image before committing it.
