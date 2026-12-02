@@ -2,10 +2,29 @@ import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-// Two projects: "unit" runs in Node (the logic, the theme's contrast maths, the colour check);
+// Three projects: "unit" runs in Node (the logic, the theme's contrast maths, the colour check);
 // "browser" renders the components in a real Chromium through Playwright, with the theme's CSS
-// loaded, and checks behaviour, accessibility (axe) and screenshots, light and dark. Tailwind builds the UI
-// kit's classes there (src/testing/kit.css), as in an app.
+// loaded, and checks behaviour, accessibility (axe) and screenshots, light and dark; "kit" does the
+// same for the UI kit with Tailwind building its classes (src/testing/kit.css), as in an app. Tailwind
+// stays out of "browser", so the theme's screenshots keep the CSS exactly as written.
+// Each project gets its own browser settings: Vitest names the instances in place.
+const browser = () => ({
+  enabled: true,
+  provider: playwright(),
+  headless: true,
+  instances: [{ browser: "chromium" as const }],
+  viewport: { width: 640, height: 480 },
+  expect: {
+    toMatchScreenshot: {
+      comparatorName: "pixelmatch" as const,
+      // Anti-aliasing differs a little between machines; a real change moves far more.
+      comparatorOptions: { allowedMismatchedPixelRatio: 0.01 },
+    },
+  },
+});
+
+const KIT = ["src/ui/**/*.browser.test.tsx", "src/list/**/*.browser.test.tsx"];
+
 export default defineConfig({
   test: {
     projects: [
@@ -18,24 +37,19 @@ export default defineConfig({
         },
       },
       {
-        plugins: [tailwindcss()],
         test: {
           name: "browser",
           include: ["src/**/*.browser.test.tsx"],
-          browser: {
-            enabled: true,
-            provider: playwright(),
-            headless: true,
-            instances: [{ browser: "chromium" }],
-            viewport: { width: 640, height: 480 },
-            expect: {
-              toMatchScreenshot: {
-                comparatorName: "pixelmatch",
-                // Anti-aliasing differs a little between machines; a real change moves far more.
-                comparatorOptions: { allowedMismatchedPixelRatio: 0.01 },
-              },
-            },
-          },
+          exclude: KIT,
+          browser: browser(),
+        },
+      },
+      {
+        plugins: [tailwindcss()],
+        test: {
+          name: "kit",
+          include: KIT,
+          browser: browser(),
         },
       },
     ],

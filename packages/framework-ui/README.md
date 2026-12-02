@@ -96,12 +96,13 @@ Peer dependencies: `react` and `react-dom` 19, `react-router` 7 or 8, `i18next` 
 
 `npm ci`, then `npm test`: the type check, Vitest, the build, and `framework-ui-check-colors` on the package's own `src`. In a clone, `node cli/check-colors.mjs <folder>` needs `npm run build` first. `ci / ci` runs `npm test` for every package in `packages/`. A release tag publishes it (`.github/workflows/packages.yml`).
 
-Vitest has two projects ([vitest.config.ts](vitest.config.ts)):
+Vitest has three projects ([vitest.config.ts](vitest.config.ts)):
 
 | Project | Files | What it checks |
 | --- | --- | --- |
 | `unit` | `*.test.ts(x)` | In Node: the logic, the theme's contrast as numbers, the colour check |
 | `browser` | `*.browser.test.tsx` | In Chromium, through Playwright, with the theme's CSS and Inter loaded: each component's behaviour (keyboard, busy and error states), the WCAG 2.2 AA rules of axe, contrast included, and screenshots of every component in light and dark |
+| `kit` | `src/ui` and `src/list` `*.browser.test.tsx` | The UI kit in Chromium, with Tailwind building its classes as in an app (`src/testing/kit.css`): texts in both languages and axe. Tailwind stays out of `browser`, so the theme's screenshots keep its CSS exactly as written |
 
 - **First run:** `npx playwright install chromium`.
 - **The screenshots** are kept for Linux, the platform of CI, in `src/**/__screenshots__`; on Windows and macOS those tests are skipped. After a change to how a component or the theme looks, `npm run test:screenshots` makes them again in Playwright's Linux image (Docker needed). Look at each image before committing it.
