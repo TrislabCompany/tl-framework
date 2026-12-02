@@ -1,0 +1,15 @@
+{
+  "eyebrow": "Security",
+  "title": "Sign-in policy",
+  "subtitle": "Choose how the members of this organisation may sign in.",
+  "card.title": "Required sign-in",
+  "card.description": "Requiring single sign-on means members sign in only through that provider; the account's own two-factor authentication still applies.",
+  "legend": "Members sign in with",
+  "any": "Password or any sign-in",
+  "only": "Only {{provider}}",
+  "noProviders": "Single sign-on isn't set up for this product, so members sign in with their password.",
+  "readOnly": "You can view the policy but not change it.",
+  "save": "Save policy",
+  "saved": "Sign-in policy saved.",
+  "needsSsoSession": "Sign in with this provider first, then require it."
+}

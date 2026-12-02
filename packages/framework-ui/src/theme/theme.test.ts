@@ -58,6 +58,12 @@ const PAIRS: [string, string][] = [
   ["--primary-text", "--background"],
   ["--primary-text", "--card"],
   ["--primary-text", "--muted"],
+  ["--success-text", "--background"],
+  ["--success-text", "--card"],
+  ["--success-text", "--muted"],
+  ["--warning-text", "--background"],
+  ["--warning-text", "--card"],
+  ["--warning-text", "--muted"],
 ];
 
 describe("theme.css", () => {

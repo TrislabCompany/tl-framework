@@ -118,7 +118,7 @@ export function Combobox({
           <DropdownMenuTrigger asChild disabled={disabled}>
             <FieldTrigger
               id={id}
-              placeholder={placeholder ?? `Select ${label.toLowerCase()}…`}
+              placeholder={placeholder ?? texts.choose(label)}
               selected={selected}
               hasValue={hasValue}
               hasClear={showFieldClear}
@@ -129,9 +129,9 @@ export function Combobox({
           {showFieldClear && (
             <button
               type="button"
-              aria-label={`Clear ${label.toLowerCase()}`}
+              aria-label={`${texts.clear}: ${label}`}
               onClick={() => onChange(null)}
-              className="absolute right-8 top-1/2 grid h-5 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)] hover:text-[var(--color-foreground)]"
+              className="absolute right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 cursor-pointer place-items-center rounded text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)] hover:text-[var(--color-foreground)]"
             >
               <X className="h-3 w-3" />
             </button>
@@ -251,7 +251,7 @@ function Option({
           "group/opt flex w-full cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left text-sm",
           "transition-colors duration-[var(--duration-fast)]",
           selected
-            ? "bg-[var(--color-primary-soft)] text-[var(--color-primary)]"
+            ? "bg-[var(--color-primary-soft)] text-[var(--color-primary-text)]"
             : "text-[var(--color-foreground)] hover:bg-[var(--color-accent)]",
         )}
       >
@@ -259,7 +259,7 @@ function Option({
           className={cn(
             "h-3.5 w-3.5 shrink-0 transition-opacity",
             selected
-              ? "text-[var(--color-primary)] opacity-100"
+              ? "text-[var(--color-primary-text)] opacity-100"
               : "opacity-0",
           )}
         />
@@ -289,12 +289,13 @@ const FilterTrigger = ({
   disabled?: boolean;
   className?: string;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) => {
+  const { texts } = useKitTexts();
+  // The button's name is its visible text ("ROLE: ALL"), so a voice command naming what the user sees works.
   return (
     <span className={cn("relative inline-flex items-center", className)}>
       <button
         type="button"
         disabled={disabled}
-        aria-label={label}
         className={cn(
           "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full pl-3 pr-2.5",
           "text-[11px] font-semibold uppercase tracking-wider",
@@ -302,14 +303,14 @@ const FilterTrigger = ({
           "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/18",
           "disabled:cursor-not-allowed disabled:opacity-50",
           hasValue
-            ? "border-primary/25 bg-primary/10 text-[var(--color-primary)]"
+            ? "border-primary/25 bg-primary/10 text-[var(--color-primary-text)]"
             : "border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)] hover:text-[var(--color-foreground)]",
           "data-[state=open]:bg-[var(--color-muted)] data-[state=open]:text-[var(--color-foreground)]",
         )}
         {...props}
       >
-        <span className="opacity-70">{label.toUpperCase()}:</span>
-        <span className="truncate">{selected?.label.toUpperCase() ?? "ALL"}</span>
+        <span className="text-[var(--color-muted-foreground)]">{label.toUpperCase()}:</span>
+        <span className="truncate">{(selected?.label ?? texts.all).toUpperCase()}</span>
         <ChevronDown
           aria-hidden
           className="h-3 w-3 transition-transform duration-[var(--duration-fast)] data-[state=open]:rotate-180"
@@ -318,10 +319,10 @@ const FilterTrigger = ({
       {clearable && hasValue && (
         <button
           type="button"
-          aria-label={`Clear ${label} filter`}
+          aria-label={`${texts.clearFilter}: ${label}`}
           onClick={onClear}
           disabled={disabled}
-          className="ml-1 grid h-5 w-5 cursor-pointer place-items-center rounded-full text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)] hover:text-[var(--color-foreground)]"
+          className="ml-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)] hover:text-[var(--color-foreground)]"
         >
           <X className="h-3 w-3" />
         </button>

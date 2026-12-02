@@ -35,7 +35,7 @@ A module or building block is added here when three products need it, or when a 
 
 ## The client side of a module (D-45)
 
-A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. None exists yet: the first, `module-identity`, comes with step 38b, and Chat and Tickets follow in step 39. Until then a module's pages live in the starters, and the same rules hold there.
+A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. The first is `packages/module-identity`; Chat and Tickets follow in step 39. Until a module has its package, its pages live in the starters, and the same rules hold there.
 
 - **It exports only its index:** pages and sections, an API client whose types match the module's `.Contracts`, its translation namespace (JSON, `localization.md`), and its routes and sections as values a product mounts. Nothing else is imported from it; a deep import (`@trislabcompany/module-x/src/...`) is a boundary break, as a runtime reference is on the server.
 - **It calls `/api` relative to its own origin** with framework-ui's `createApiClient` (through the product's BFF, `security.md`) and never reads, stores or sends a token itself.
@@ -44,7 +44,7 @@ A module's pages are a package too, `@trislabcompany/module-<name>`, built from 
 - **It imports `@trislabcompany/framework-ui`**, and another module's index only when its own server side depends on that module's `.Contracts`.
 - **A product composes the packages** (its routes, and lists such as the webapp's staff sections); a product's own features never import each other either.
 
-Lint (`no-restricted-imports` on deep paths) and a test enforce this from step 38b; step 42 adds the boundary tests in the starters.
+Each module package's `src/boundary.test.ts` enforces the imports and that no token is touched; step 42 adds the boundary tests in the starters. A module package also follows `docs/packages.md` (framework-ui as a `file:` link and a peer at the same version).
 
 ## Shared cores: a party with profiles (D-45)
 

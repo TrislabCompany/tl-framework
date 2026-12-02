@@ -1,0 +1,72 @@
+{
+  "name": "@trislabcompany/module-identity",
+  "version": "0.1.0",
+  "description": "The pages of tl-framework's Identity module: users, invitations, roles, groups, sessions, the audit log, the account's security and the tenant's sign-in policy.",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TrislabCompany/tl-framework.git",
+    "directory": "packages/module-identity"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./tailwind.css": "./dist/tailwind.css"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
+    "prepack": "node scripts/pin-peers.mjs && node -e \"require('fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run typecheck && vitest run && npm run build && node ../framework-ui/cli/check-colors.mjs src && node ../framework-ui/cli/check-i18n.mjs src/locales"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.105.3",
+    "lucide-react": "^1.67.0",
+    "qrcode": "^1.5.4"
+  },
+  "peerDependencies": {
+    "@trislabcompany/framework-ui": "*",
+    "i18next": "^26.7.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^17.1.12",
+    "react-router": "^7.0.0 || ^8.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@trislabcompany/framework-ui": "file:../framework-ui",
+    "@types/node": "^24.19.4",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitest/browser-playwright": "^5.1.1",
+    "axe-core": "^4.14.1",
+    "i18next": "^26.7.1",
+    "i18next-browser-languagedetector": "^8.3.0",
+    "playwright": "^1.65.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^17.1.12",
+    "react-router": "^7.18.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.1",
+    "vitest-browser-react": "^2.3.0"
+  }
+}

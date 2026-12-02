@@ -16,7 +16,9 @@ Takes the changed paths (from git against -Base, or from -ChangedFiles, one path
   tests, which have their own workflows).
 
 Architecture.Tests runs whenever any .NET project changed. Each npm package in packages/ runs its tests
-when a path inside it changed. Prints the plan; with -Run it builds once and runs it, and writes the plan
+when a path inside it changed, and every module package (packages/module-*) also when framework-ui
+changed: it builds on framework-ui through a file: link. A module package's tests need framework-ui
+built, so framework-ui is installed and built first when its own tests don't run. Prints the plan; with -Run it builds once and runs it, and writes the plan
 to the GitHub step summary when GITHUB_STEP_SUMMARY is set.
 
 .PARAMETER Base
@@ -137,6 +139,11 @@ while ($queue.Count -gt 0) {
     }
 }
 
+# The module packages build on framework-ui (a file: link), so a change to it runs their tests too.
+$modulePackages = @(Get-ChildItem (Join-Path $root 'packages') -Directory -Filter 'module-*' |
+    Where-Object { Test-Path (Join-Path $_.FullName 'package.json') } | ForEach-Object Name)
+if ($npm.Contains('framework-ui')) { foreach ($m in $modulePackages) { [void]$npm.Add($m) } }
+
 $testProjects = [Collections.Generic.SortedSet[string]]::new()
 if (-not $everything) {
     foreach ($name in $affected) {
@@ -200,6 +207,15 @@ if ($everything) {
             Invoke-Checked $t { dotnet test $csproj --no-build }
         }
     }
+}
+# A module package's tests read framework-ui's build (dist). Its own tests build it when they run, and
+# they run first: the set is sorted, and framework-ui sorts before module-*.
+if (-not $npm.Contains('framework-ui') -and @($npm | Where-Object { $_ -like 'module-*' }).Count -gt 0) {
+    Push-Location (Join-Path $root 'packages/framework-ui')
+    try {
+        Invoke-Checked 'npm ci (framework-ui)' { npm ci }
+        Invoke-Checked 'npm run build (framework-ui)' { npm run build }
+    } finally { Pop-Location }
 }
 foreach ($n in $npm) {
     Push-Location (Join-Path $root "packages/$n")

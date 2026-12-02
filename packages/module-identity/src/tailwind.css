@@ -1,0 +1,5 @@
+/*
+ * The classes of the module's pages. A product imports it next to framework-ui's, so Tailwind
+ * builds them: @import "@trislabcompany/module-identity/tailwind.css";
+ */
+@source ".";
