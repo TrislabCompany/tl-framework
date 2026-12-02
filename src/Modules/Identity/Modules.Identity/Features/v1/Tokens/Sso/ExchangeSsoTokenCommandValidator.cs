@@ -11,5 +11,8 @@ public sealed class ExchangeSsoTokenCommandValidator : AbstractValidator<Exchang
 
         // An ID token is a few kilobytes; anything far larger is not one.
         RuleFor(c => c.IdToken).NotEmpty().MaximumLength(16 * 1024);
+
+        // An invitation token is 43 characters of base64url.
+        RuleFor(c => c.Invitation).MaximumLength(256);
     }
 }

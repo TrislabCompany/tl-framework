@@ -21,7 +21,9 @@ namespace Trislab.Framework.Bff;
 /// the user in. Only the BFF calls that route; the browser only follows redirects and never sees a token.
 /// </summary>
 /// <remarks>
-/// <para><c>GET /bff/sso/{provider}/login?returnUrl=/path&amp;tenant=acme</c> starts it; the provider posts back to
+/// <para><c>GET /bff/sso/{provider}/login?returnUrl=/path&amp;tenant=acme</c> starts it. A form post to the same
+/// address with <c>invitation</c> (and <c>returnUrl</c>) starts one that accepts an invitation; the token never sits in
+/// a URL, and the flow's encrypted state carries it. The provider posts back to
 /// <c>/bff/sso/{provider}/callback</c>, which must be registered with the provider as the redirect URI. The BFF host
 /// must see the browser's scheme and host (forwarded headers) to build that address, and every replica must share a
 /// persisted Data Protection key ring: the flow's state cookies are encrypted with it.</para>
@@ -35,6 +37,7 @@ public static partial class BffSso
 
     internal const string CorrelationScheme = "bff-sso";
     internal const string TenantItem = "tenant";
+    internal const string InvitationItem = "invitation";
     internal const string FailedCode = "Bff.SsoFailed";
     internal const string ExpiredCode = "Bff.SsoExpired";
     internal const string TwoFactorRequiredCode = "Identity.TwoFactorRequired";
@@ -95,6 +98,9 @@ public static partial class BffSso
     /// <summary>A tenant id as the API knows them; anything else never becomes a header.</summary>
     internal static bool IsTenantId(string tenant) => TenantIdPattern().IsMatch(tenant);
 
+    /// <summary>An invitation token is base64url; anything else is refused before the flow starts.</summary>
+    internal static bool IsInvitationToken(string invitation) => InvitationPattern().IsMatch(invitation);
+
     internal static string ErrorUrl(BffOptions options, string code)
     {
         var path = LocalOrRoot(options.SsoErrorPath);
@@ -127,13 +133,19 @@ public static partial class BffSso
 
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", RegexOptions.CultureInvariant)]
     private static partial Regex TenantIdPattern();
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{16,256}$", RegexOptions.CultureInvariant)]
+    private static partial Regex InvitationPattern();
 }
 
 /// <summary>What the API answered to an SSO sign-in: a session, a tenant choice, or its status and error code.</summary>
 public sealed record BffSsoAnswer(BffSession? Session, JsonElement? TenantChoice, string? ErrorCode, int StatusCode = 200);
 
-/// <summary>A sign-in that waits for its authenticator code: the provider's ID token stays in the BFF meanwhile.</summary>
-internal sealed record BffSsoPending(string Provider, string IdToken, string? Tenant);
+/// <summary>
+/// A sign-in that waits for its authenticator code: the provider's ID token, and the invitation it accepts, stay in the
+/// BFF meanwhile.
+/// </summary>
+internal sealed record BffSsoPending(string Provider, string IdToken, string? Tenant, string? Invitation = null);
 
 /// <summary>How an SSO answer ended for the browser.</summary>
 internal enum BffSsoOutcome
@@ -170,7 +182,7 @@ internal sealed class BffSsoSignIn(
     private string TwoFactorCookieName => BffSso.TwoFactorCookieName(Options);
 
     public Task<BffSsoAnswer> ExchangeAsync(HttpContext http, BffSsoPending pending, string? twoFactorCode) =>
-        tokens.ExchangeSsoAsync(pending.Provider, pending.IdToken, pending.Tenant, twoFactorCode, http, http.RequestAborted);
+        tokens.ExchangeSsoAsync(pending.Provider, pending.IdToken, pending.Tenant, twoFactorCode, pending.Invitation, http, http.RequestAborted);
 
     /// <summary>Applies the answer to the browser; the pending sign-in is kept only while a code is still wanted.</summary>
     public async Task<(BffSsoOutcome Outcome, JsonElement? Choice)> ApplyAsync(HttpContext http, BffSsoPending pending, BffSsoAnswer answer)
@@ -333,7 +345,9 @@ internal sealed partial class BffSsoEvents(
 
         var idToken = context.TokenEndpointResponse?.IdToken ?? context.ProtocolMessage?.IdToken;
         string? tenant = null;
+        string? invitation = null;
         context.Properties?.Items.TryGetValue(BffSso.TenantItem, out tenant);
+        context.Properties?.Items.TryGetValue(BffSso.InvitationItem, out invitation);
         var returnUrl = BffSso.LocalOrRoot(context.Properties?.RedirectUri);
         if (idToken is null)
         {
@@ -341,7 +355,7 @@ internal sealed partial class BffSsoEvents(
             return;
         }
 
-        var pending = new BffSsoPending(BffSso.ProviderOfScheme(context.Scheme.Name), idToken, tenant);
+        var pending = new BffSsoPending(BffSso.ProviderOfScheme(context.Scheme.Name), idToken, tenant, invitation);
         var answer = await signIn.ExchangeAsync(http, pending, twoFactorCode: null).ConfigureAwait(false);
         var (outcome, _) = await signIn.ApplyAsync(http, pending, answer).ConfigureAwait(false);
         http.Response.Redirect(outcome == BffSsoOutcome.Failed

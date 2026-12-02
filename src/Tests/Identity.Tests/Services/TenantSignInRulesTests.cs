@@ -103,7 +103,8 @@ public sealed class TenantSignInRulesTests
     {
         var clock = new ManualClock(new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero));
         var codec = new SelectionTokenCodec(new EphemeralDataProtectionProvider(), clock);
-        var payload = new SelectionTokenPayload(Guid.NewGuid(), "user-1", "ABCD", clock.GetUtcNow().UtcDateTime.Add(SelectionTokenCodec.Lifetime));
+        var payload = new SelectionTokenPayload(
+            Guid.NewGuid(), "user-1", "ABCD", clock.GetUtcNow().UtcDateTime.Add(SelectionTokenCodec.Lifetime), SignInMethods.Sso("Entra"));
         var token = codec.Protect(payload);
 
         codec.Read(token).ShouldBe(payload);
@@ -112,13 +113,33 @@ public sealed class TenantSignInRulesTests
         codec.Read(token).ShouldBeNull("an expired selection token must not work");
     }
 
+    [Theory]
+    [InlineData(null, "password", true)]
+    [InlineData(null, null, true)]
+    [InlineData("entra", "sso:entra", true)]
+    [InlineData("Entra", "sso:entra", true)]
+    [InlineData("entra", "password", false)]
+    [InlineData("entra", "sso:google", false)]
+    [InlineData("entra", null, false)]
+    public void A_Tenant_That_Requires_A_Provider_Opens_Only_To_Its_Sign_In(string? required, string? method, bool allowed) =>
+        TenantSignInPolicyService.Allows(required, method).ShouldBe(allowed);
+
+    [Fact]
+    public void A_Sign_In_Method_Names_Its_Provider_In_Lower_Case()
+    {
+        SignInMethods.Sso(" Entra ").ShouldBe("sso:entra");
+        SignInMethods.ProviderOf("sso:entra").ShouldBe("entra");
+        SignInMethods.ProviderOf(SignInMethods.Password).ShouldBeNull();
+    }
+
     [Fact]
     public void A_Tampered_Or_Foreign_Selection_Token_Reads_As_Null()
     {
         var clock = new ManualClock(DateTimeOffset.UtcNow);
         var provider = new EphemeralDataProtectionProvider();
         var codec = new SelectionTokenCodec(provider, clock);
-        var token = codec.Protect(new SelectionTokenPayload(Guid.NewGuid(), "user-1", "ABCD", clock.GetUtcNow().UtcDateTime.AddMinutes(5)));
+        var token = codec.Protect(new SelectionTokenPayload(
+            Guid.NewGuid(), "user-1", "ABCD", clock.GetUtcNow().UtcDateTime.AddMinutes(5), SignInMethods.Password));
 
         codec.Read(token[..^2] + "xx").ShouldBeNull();
         codec.Read("not-a-token").ShouldBeNull();

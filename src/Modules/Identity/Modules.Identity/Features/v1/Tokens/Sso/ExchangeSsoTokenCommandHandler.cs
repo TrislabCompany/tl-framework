@@ -24,11 +24,16 @@ namespace Trislab.Modules.Identity.Features.v1.Tokens.Sso;
 /// replaces the account's own second factor. A wrong code counts as a failed attempt.</item>
 /// <item>Only then is the token used up (it works once) and a first sign-in linked, with an audit record.</item>
 /// </list>
-/// From there it is a sign-in like any other: the account, membership, tenant and app checks are the same.
+/// From there it is a sign-in like any other: the account, membership, tenant and app checks are the same, and a
+/// tenant that requires another provider stays closed.
+/// <para>With an invitation, the sign-in accepts it first: the provider's sign-in must be the invited account's, and
+/// the invitation's tenant opens. That is how a new member of a tenant that requires single sign-on joins.</para>
 /// </summary>
 public sealed class ExchangeSsoTokenCommandHandler(
     SsoTokenValidator validator,
     TwoFactorVerifier twoFactor,
+    MembershipInvitationService invitations,
+    TenantSignInPolicyService policies,
     UserManager<TrislabUser> userManager,
     IdentityDbContext db,
     TenantSignInService signIn,
@@ -55,6 +60,12 @@ public sealed class ExchangeSsoTokenCommandHandler(
             throw Failed();
         }
 
+        var method = SignInMethods.Sso(request.Provider);
+        if (!string.IsNullOrWhiteSpace(request.Invitation))
+        {
+            return await AcceptInvitationAsync(request, identity, method, caller, cancellationToken).ConfigureAwait(false);
+        }
+
         var linked = await FindLinkedAccountAsync(request.Provider, identity.Subject, cancellationToken).ConfigureAwait(false);
         var user = linked ?? await FindAccountToLinkAsync(request.Provider, identity, caller, cancellationToken).ConfigureAwait(false);
         if (user.IsServiceAccount)
@@ -63,17 +74,7 @@ public sealed class ExchangeSsoTokenCommandHandler(
             throw new UnauthorizedException();
         }
 
-        if (user.TwoFactorEnabled)
-        {
-            // Before the token is used up: the BFF sends it again with the code the user then types.
-            await twoFactor.VerifyOrThrowAsync(user, request.TwoFactorCode).ConfigureAwait(false);
-        }
-
-        if (!await ConsumeAsync(identity, cancellationToken).ConfigureAwait(false))
-        {
-            await FailAsync($"sso:{request.Provider}", "SsoTokenReused", caller, cancellationToken).ConfigureAwait(false);
-            throw Failed();
-        }
+        await VerifyAndConsumeAsync(request, identity, user, caller, cancellationToken).ConfigureAwait(false);
 
         if (linked is null)
         {
@@ -81,8 +82,73 @@ public sealed class ExchangeSsoTokenCommandHandler(
         }
 
         return await signIn
-            .SignInAsync(user.Id, request.Tenant, request.App, caller with { Email = user.Email }, cancellationToken)
+            .SignInAsync(user.Id, request.Tenant, request.App, caller with { Email = user.Email }, method, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Accepts an invitation with the provider's sign-in, then opens its tenant. The sign-in must be the invited
+    /// account's: its linked subject, or the address the provider verified, which also proves a new account's address.
+    /// A tenant that requires another provider refuses before anything is used up.
+    /// </summary>
+    private async Task<SignInResponse> AcceptInvitationAsync(
+        ExchangeSsoTokenCommand request, SsoIdentity identity, string method, SignInCaller caller, CancellationToken ct)
+    {
+        var target = await invitations.FindPendingAsync(request.Invitation!, ct).ConfigureAwait(false);
+        var required = await policies.GetRequiredProviderAsync(target.TenantId, ct).ConfigureAwait(false);
+        if (!TenantSignInPolicyService.Allows(required, method))
+        {
+            throw TenantSignInPolicyService.SsoRequired(required!);
+        }
+
+        var account = await db.FindAccountAsync(target.UserId, ct).ConfigureAwait(false) ?? throw Failed();
+        var linked = await FindLinkedAccountAsync(request.Provider, identity.Subject, ct).ConfigureAwait(false);
+        if (linked is null && (!identity.EmailVerified || string.IsNullOrWhiteSpace(identity.Email)))
+        {
+            await FailAsync($"sso:{request.Provider}", "SsoEmailNotVerified", caller, ct).ConfigureAwait(false);
+            throw new UnauthorizedException("the provider did not verify the e-mail address")
+                .Localized<IdentityResources>("Identity.SsoEmailNotVerified");
+        }
+
+        var owner = linked is not null
+            ? string.Equals(linked.Id, account.Id, StringComparison.Ordinal)
+            : string.Equals(userManager.NormalizeEmail(identity.Email!.Trim()), account.NormalizedEmail, StringComparison.Ordinal);
+        if (!owner || account.IsServiceAccount)
+        {
+            await FailAsync(account.Id, "SsoInvitationForAnotherAccount", caller, ct).ConfigureAwait(false);
+            throw new ForbiddenException("this invitation is for another account")
+                .Localized<IdentityResources>("Identity.InvitationForAnotherAccount");
+        }
+
+        await VerifyAndConsumeAsync(request, identity, account, caller, ct).ConfigureAwait(false);
+        await invitations.AcceptBySsoAsync(request.Invitation!, account.Id, ct).ConfigureAwait(false);
+        if (linked is null)
+        {
+            await LinkAsync(request.Provider, identity, account, caller, ct).ConfigureAwait(false);
+        }
+
+        return await signIn
+            .SignInAsync(account.Id, target.TenantId, request.App, caller with { Email = account.Email }, method, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The account's own second factor, then the token is used up. The code comes first: the BFF sends the same token
+    /// again with the code the user then types.
+    /// </summary>
+    private async Task VerifyAndConsumeAsync(
+        ExchangeSsoTokenCommand request, SsoIdentity identity, TrislabUser user, SignInCaller caller, CancellationToken ct)
+    {
+        if (user.TwoFactorEnabled)
+        {
+            await twoFactor.VerifyOrThrowAsync(user, request.TwoFactorCode).ConfigureAwait(false);
+        }
+
+        if (!await ConsumeAsync(identity, ct).ConfigureAwait(false))
+        {
+            await FailAsync($"sso:{request.Provider}", "SsoTokenReused", caller, ct).ConfigureAwait(false);
+            throw Failed();
+        }
     }
 
     /// <summary>

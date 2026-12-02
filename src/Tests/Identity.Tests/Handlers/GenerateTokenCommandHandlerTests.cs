@@ -31,7 +31,7 @@ public sealed class GenerateTokenCommandHandlerTests
         _requestContext.ClientId.Returns("web");
 
         // The sign-in service is never reached when the credentials fail.
-        var signIn = new TenantSignInService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        var signIn = new TenantSignInService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         _sut = new GenerateTokenCommandHandler(_identityService, signIn, _securityAudit, _requestContext, Hasher);
     }
 

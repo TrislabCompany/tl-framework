@@ -9,7 +9,8 @@ namespace Trislab.Modules.Identity.Services;
 /// <param name="UserId">The signed-in account.</param>
 /// <param name="StampHash">The account's security-stamp hash at sign-in; a later change cancels the token.</param>
 /// <param name="ExpiresOnUtc">When it stops working.</param>
-public sealed record SelectionTokenPayload(Guid Id, string UserId, string StampHash, DateTime ExpiresOnUtc);
+/// <param name="SignInMethod">How the sign-in proved the user (<see cref="SignInMethods"/>); the chosen tenant's policy checks it.</param>
+public sealed record SelectionTokenPayload(Guid Id, string UserId, string StampHash, DateTime ExpiresOnUtc, string SignInMethod);
 
 /// <summary>
 /// Seals and opens sign-in selection tokens with Data Protection under their own purpose. A token that was
@@ -33,7 +34,8 @@ public sealed class SelectionTokenCodec(IDataProtectionProvider dataProtection, 
             payload.Id.ToString("N"),
             payload.UserId,
             payload.StampHash,
-            payload.ExpiresOnUtc.Ticks.ToString(CultureInfo.InvariantCulture)));
+            payload.ExpiresOnUtc.Ticks.ToString(CultureInfo.InvariantCulture),
+            payload.SignInMethod));
     }
 
     public SelectionTokenPayload? Read(string token)
@@ -58,7 +60,7 @@ public sealed class SelectionTokenCodec(IDataProtectionProvider dataProtection, 
         }
 
         var parts = plain.Split('\n');
-        if (parts.Length != 4
+        if (parts.Length != 5
             || !Guid.TryParseExact(parts[0], "N", out var id)
             || !long.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks))
         {
@@ -68,6 +70,6 @@ public sealed class SelectionTokenCodec(IDataProtectionProvider dataProtection, 
         var expires = new DateTime(ticks, DateTimeKind.Utc);
         return timeProvider.GetUtcNow().UtcDateTime >= expires
             ? null
-            : new SelectionTokenPayload(id, parts[1], parts[2], expires);
+            : new SelectionTokenPayload(id, parts[1], parts[2], expires, parts[4]);
     }
 }

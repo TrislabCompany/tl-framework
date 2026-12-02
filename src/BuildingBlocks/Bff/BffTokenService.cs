@@ -97,18 +97,24 @@ public sealed partial class BffTokenService(
 
     /// <summary>
     /// Sends a provider's ID token to the API's SSO sign-in, with the authenticator code when the account asked for it,
-    /// the BFF's app, the tenant the browser asked for, and the browser's address and user agent for the API's rate
-    /// limit and audit.
+    /// the BFF's app, the tenant the browser asked for or the invitation the sign-in accepts, and the browser's address
+    /// and user agent for the API's rate limit and audit.
     /// </summary>
     public async Task<BffSsoAnswer> ExchangeSsoAsync(
-        string provider, string idToken, string? tenant, string? twoFactorCode, HttpContext browser, CancellationToken ct)
+        string provider,
+        string idToken,
+        string? tenant,
+        string? twoFactorCode,
+        string? invitation,
+        HttpContext browser,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(browser);
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, options.Value.SsoRoute)
             {
-                Content = JsonContent.Create(new { provider, idToken, twoFactorCode }),
+                Content = JsonContent.Create(new { provider, idToken, twoFactorCode, invitation }),
             };
             AddApp(request);
             if (!string.IsNullOrWhiteSpace(tenant))

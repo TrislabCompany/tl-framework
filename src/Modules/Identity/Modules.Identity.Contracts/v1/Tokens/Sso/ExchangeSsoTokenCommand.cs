@@ -17,10 +17,16 @@ namespace Trislab.Modules.Identity.Contracts.v1.Tokens.Sso;
 /// </param>
 /// <param name="Tenant">From the <c>tenant</c> header, never the body.</param>
 /// <param name="App">From the <c>X-Trislab-App</c> header, never the body.</param>
+/// <param name="Invitation">
+/// The token of an invitation this sign-in accepts: the provider's sign-in must be the invited account's (its subject
+/// is linked to it, or the provider verified its address). The invitation's tenant then opens. Last, so the record only
+/// gains a parameter.
+/// </param>
 public record ExchangeSsoTokenCommand(
     string Provider,
     string IdToken,
     string? TwoFactorCode = null,
     [property: JsonIgnore] string? Tenant = null,
-    [property: JsonIgnore] string? App = null)
+    [property: JsonIgnore] string? App = null,
+    string? Invitation = null)
     : ICommand<SignInResponse>;

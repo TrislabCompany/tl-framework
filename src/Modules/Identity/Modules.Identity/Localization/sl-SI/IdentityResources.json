@@ -106,6 +106,9 @@
   "Identity.SsoEmailNotVerified": "Vaš ponudnik identitete ni potrdil vašega e-poštnega naslova, zato ga ni mogoče povezati z računom.",
   "Identity.SsoNoAccount": "Noben račun ne uporablja tega e-poštnega naslova. Za povabilo prosite skrbnika.",
   "Identity.SsoUnavailable": "Ponudnik identitete ni dosegljiv. Poskusite znova pozneje ali se prijavite z geslom.",
+  "Identity.SsoRequired": "Ta organizacija se prijavlja samo z enotno prijavo. Prijavite se z računom svoje organizacije.",
+  "Identity.SsoProviderUnknown": "Ponudnik enotne prijave s tem imenom ne obstaja.",
+  "Identity.SsoPolicyNeedsSsoSession": "Najprej se prijavite s tem ponudnikom: šele nato ga lahko zahtevate in se boste še vedno lahko prijavili.",
   "Identity.CannotLockOwnAccount": "Svojega računa ne morete zakleniti.",
   "Identity.ProductAdminOnly": "To lahko stori samo skrbnik produkta.",
   "Identity.TenantNotFound": "Najemnika ni mogoče najti."

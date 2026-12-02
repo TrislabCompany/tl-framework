@@ -34,6 +34,13 @@ public class UserSession : IHasDomainEvents
     /// <summary>The app (X-Trislab-App) the session signed in through, when the client named one.</summary>
     public string? App { get; private set; }
 
+    /// <summary>
+    /// How the session signed in (<c>password</c> or <c>sso:{provider}</c>, see <c>SignInMethods</c>); a switch keeps
+    /// it. Null for a session that no sign-in opened (the product admin's own, after an impersonation ends). A tenant
+    /// that requires a provider refuses every other method.
+    /// </summary>
+    public string? SignInMethod { get; private set; }
+
     // Navigation property (init for EF Core materialization)
     public virtual TrislabUser? User { get; init; }
 
@@ -80,11 +87,12 @@ public class UserSession : IHasDomainEvents
         LastActivityAt = TimeProvider.System.GetUtcNow().UtcDateTime;
     }
 
-    /// <summary>Binds the session to the account's security stamp and the app it signed in through.</summary>
-    public void Bind(string? securityStampHash, string? app)
+    /// <summary>Binds the session to the account's security stamp, the app it signed in through and how it signed in.</summary>
+    public void Bind(string? securityStampHash, string? app, string? signInMethod = null)
     {
         SecurityStampHash = securityStampHash;
         App = string.IsNullOrWhiteSpace(app) ? null : app.Trim().ToLowerInvariant();
+        SignInMethod = signInMethod;
     }
 
     public void UpdateRefreshToken(string refreshTokenHash, DateTime expiresAt)

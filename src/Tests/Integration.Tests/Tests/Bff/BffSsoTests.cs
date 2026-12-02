@@ -149,6 +149,42 @@ public sealed class BffSsoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Sso_Should_AcceptAnInvitation_FromAFormPost_WithTheTokenOutOfEveryUrl()
+    {
+        var tenant = await CreateTenantAsync($"sso-inv-{Guid.NewGuid().ToString("N")[..8]}");
+        using var admin = await _auth.CreateAuthenticatedClientAsync(AdminEmail(tenant), TestConstants.DefaultPassword, tenant);
+        var email = $"sso-bff-{Guid.NewGuid().ToString("N")[..8]}@example.com";
+        await TestUsers.InviteAsync(admin, email);
+        var invitation = await TestUsers.WaitForInvitationTokenAsync(email);
+        using var browser = _dashboard.GetTestClient();
+
+        using var callback = await SsoAsync(
+            browser, email, query: string.Empty, form: new Dictionary<string, string> { ["invitation"] = invitation, ["returnUrl"] = "/welcome" });
+
+        callback.StatusCode.ShouldBe(HttpStatusCode.Redirect, await callback.Content.ReadAsStringAsync());
+        callback.Headers.Location!.OriginalString.ShouldBe("/welcome");
+        _idp.LastAuthorizeUrl!.ShouldNotContain(invitation);
+        var cookie = SetCookie(callback, CookieName);
+        cookie.ShouldNotBeNull();
+
+        using var me = Get($"{Identity}/me", $"{CookieName}={Value(cookie)}");
+        (await browser.SendAsync(me)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("short")]
+    [InlineData("not a token, it has spaces in it")]
+    public async Task Login_Should_Return400_When_TheInvitationIsNotAToken(string invitation)
+    {
+        using var browser = _dashboard.GetTestClient();
+
+        using var response = await browser.PostAsync(
+            $"/bff/sso/{TestSsoProvider.Name}/login", new FormUrlEncodedContent(new Dictionary<string, string> { ["invitation"] = invitation }));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Login_Should_Return400_When_TheTenantIsNotATenantId()
     {
         using var browser = _admin.GetTestClient();
@@ -267,12 +303,15 @@ public sealed class BffSsoTests : IAsyncLifetime
     /// posts the provider's answer to the callback, as the browser would.
     /// </summary>
     private async Task<HttpResponseMessage> SsoAsync(
-        HttpClient browser, string email, string query, string? state = null, bool byGet = false)
+        HttpClient browser, string email, string query, string? state = null, bool byGet = false, Dictionary<string, string>? form = null)
     {
-        using var login = await browser.GetAsync($"/bff/sso/{TestSsoProvider.Name}/login?{query}");
+        using var login = form is null
+            ? await browser.GetAsync($"/bff/sso/{TestSsoProvider.Name}/login?{query}")
+            : await browser.PostAsync($"/bff/sso/{TestSsoProvider.Name}/login", new FormUrlEncodedContent(form));
         login.StatusCode.ShouldBe(HttpStatusCode.Redirect, await login.Content.ReadAsStringAsync());
 
         var authorize = login.Headers.Location!;
+        _idp.LastAuthorizeUrl = authorize.ToString();
         authorize.GetLeftPart(UriPartial.Path).ShouldBe(TestSsoProvider.Configuration.AuthorizationEndpoint);
         var parameters = QueryHelpers.ParseQuery(authorize.Query);
         parameters["code_challenge_method"].ToString().ShouldBe("S256");
@@ -375,6 +414,9 @@ public sealed class BffSsoTests : IAsyncLifetime
     private sealed class FakeTokenEndpoint : HttpMessageHandler
     {
         public string? NextIdToken { get; set; }
+
+        /// <summary>The address the browser was sent to at the provider.</summary>
+        public string? LastAuthorizeUrl { get; set; }
 
         public Dictionary<string, string>? LastRequest { get; private set; }
 
