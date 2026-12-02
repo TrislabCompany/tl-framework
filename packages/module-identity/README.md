@@ -11,7 +11,7 @@ The pages of the framework's Identity module, for every product that runs it: th
 | `sessions` | `sessions` | `Permissions.Sessions.ViewAll` | Every signed-in session of the tenant; end one or all of a user's |
 | `audits` | `audits` | `Permissions.AuditTrails.View` | The audit log: who changed what, security events, errors |
 | `signInPolicy` | `sign-in-policy` | `Permissions.SignInPolicy.View` (`.Manage` to change) | Whether the tenant's members must sign in through one SSO provider |
-| `security` | `security` | signed in | The user's password, two-factor sign-in and own sessions |
+| `security` | `security` | signed in | The user's password, two-factor sign-in, linked single sign-on providers (link one, remove one) and own sessions |
 | `acceptInvitation` | `accept-invitation` | nothing (public) | The invitation link: set a password, or sign in with the organization's SSO, and join |
 
 The pages are built from framework-ui's UI kit, call the API through the product's BFF (backend for frontend) with framework-ui's `createApiClient`, never handle a token, and hide what the user's permissions don't allow (`/identity/permissions`); the API checks every call again. The rules are tl-framework `.claude/rules/architecture.md`, "The client side of a module".
@@ -62,7 +62,7 @@ Both at the same framework release: this package's peer range is its own release
    ```
 
    - `basePath`: where the product mounts the pages; the links between them start there.
-   - `ssoProviders`: the providers the product's BFF offers (its `Bff:Sso` settings), for the invitation page's "Sign in with ..." buttons. None by default.
+   - `ssoProviders`: the providers the product's BFF offers (its `Bff:Sso` settings), for the invitation page's "Sign in with ..." buttons and the security page's "Link ..." buttons. None by default.
    - `signInPath`: the product's sign-in page, which its BFF serves; the invitation page links to it. Default `/login`.
    - `queryClient`: the product's own TanStack Query cache, when it has one.
 
@@ -86,7 +86,7 @@ Both at the same framework release: this package's peer range is its own release
    );
    ```
 
-The API's calls are also exported (`identityApi`, `sessionsApi`, `auditsApi`, `signInPolicyApi`) with the DTO types, for a product's own pages that need a user list or the roles.
+The API's calls are also exported (`identityApi`, `sessionsApi`, `auditsApi`, `signInPolicyApi`, `ssoLinksApi`) with the DTO types, for a product's own pages that need a user list or the roles.
 
 ## Working on it
 

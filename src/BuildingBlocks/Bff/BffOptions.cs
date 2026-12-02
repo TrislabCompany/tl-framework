@@ -64,6 +64,14 @@ public sealed class BffOptions : IValidatableObject
     [Required]
     public string SsoRoute { get; set; } = "/api/v1/identity/token/sso";
 
+    /// <summary>
+    /// The API's route that links a provider to the signed-in user's account, with the provider's ID token. Like
+    /// <see cref="SsoRoute"/>, only the BFF posts to it, after the code flow; a post forwarded from anyone else
+    /// answers 404. Its <c>GET</c> (the user's linked sign-ins) and <c>DELETE</c> pass through.
+    /// </summary>
+    [Required]
+    public string SsoLinkRoute { get; set; } = "/api/v1/identity/sso-links";
+
     /// <summary>Where a failed SSO sign-in lands, with <c>?ssoError=</c> and the API's error code; a local path.</summary>
     [Required]
     public string SsoErrorPath { get; set; } = "/";

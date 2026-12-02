@@ -185,6 +185,20 @@ public class UsedSsoTokenConfig : IEntityTypeConfiguration<UsedSsoToken>
     }
 }
 
+public class SsoLinkBlockConfig : IEntityTypeConfiguration<SsoLinkBlock>
+{
+    public void Configure(EntityTypeBuilder<SsoLinkBlock> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("SsoLinkBlocks", IdentityModuleConstants.SchemaName);
+        builder.HasKey(b => new { b.UserId, b.Provider });
+        builder.Property(b => b.UserId).HasMaxLength(450);
+        builder.Property(b => b.Provider).HasMaxLength(64);
+        builder.HasOne<TrislabUser>().WithMany().HasForeignKey(b => b.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public class TenantSignInPolicyConfig : IEntityTypeConfiguration<TenantSignInPolicy>
 {
     public void Configure(EntityTypeBuilder<TenantSignInPolicy> builder)

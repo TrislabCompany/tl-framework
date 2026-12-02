@@ -19,7 +19,8 @@ namespace Trislab.Modules.Identity.Features.v1.Tokens.Sso;
 /// <list type="number">
 /// <item>The token must be valid and fresh (<see cref="SsoTokenValidator"/>).</item>
 /// <item>The account is the one linked to the provider's subject, or at the first sign-in the one with the token's
-/// verified e-mail address. SSO never creates an account: invitations stay the only way in.</item>
+/// verified e-mail address, unless the owner unlinked that provider (<see cref="SsoLinkBlock"/>). SSO never creates
+/// an account: invitations stay the only way in.</item>
 /// <item>An account with an authenticator app also gives its code, whatever the provider checked: the provider never
 /// replaces the account's own second factor. A wrong code counts as a failed attempt.</item>
 /// <item>Only then is the token used up (it works once) and a first sign-in linked, with an audit record.</item>
@@ -31,6 +32,7 @@ namespace Trislab.Modules.Identity.Features.v1.Tokens.Sso;
 /// </summary>
 public sealed class ExchangeSsoTokenCommandHandler(
     SsoTokenValidator validator,
+    SsoAccountLinks links,
     TwoFactorVerifier twoFactor,
     MembershipInvitationService invitations,
     TenantSignInPolicyService policies,
@@ -40,8 +42,7 @@ public sealed class ExchangeSsoTokenCommandHandler(
     ISecurityAudit securityAudit,
     IdentityAuditor auditor,
     IRequestContext requestContext,
-    AuditSubjectHasher subjectHasher,
-    TimeProvider timeProvider)
+    AuditSubjectHasher subjectHasher)
     : ICommandHandler<ExchangeSsoTokenCommand, SignInResponse>
 {
     public async ValueTask<SignInResponse> Handle(ExchangeSsoTokenCommand request, CancellationToken cancellationToken)
@@ -66,8 +67,8 @@ public sealed class ExchangeSsoTokenCommandHandler(
             return await AcceptInvitationAsync(request, identity, method, caller, cancellationToken).ConfigureAwait(false);
         }
 
-        var linked = await FindLinkedAccountAsync(request.Provider, identity.Subject, cancellationToken).ConfigureAwait(false);
-        var user = linked ?? await FindAccountToLinkAsync(request.Provider, identity, caller, cancellationToken).ConfigureAwait(false);
+        var linked = await links.FindLinkedAccountAsync(request.Provider, identity.Subject, cancellationToken).ConfigureAwait(false);
+        var user = linked ?? await FindAccountToLinkAsync(request.Provider, identity, request.Tenant, caller, cancellationToken).ConfigureAwait(false);
         if (user.IsServiceAccount)
         {
             await FailAsync(user.Id, "SsoServiceAccount", caller, cancellationToken).ConfigureAwait(false);
@@ -102,7 +103,7 @@ public sealed class ExchangeSsoTokenCommandHandler(
         }
 
         var account = await db.FindAccountAsync(target.UserId, ct).ConfigureAwait(false) ?? throw Failed();
-        var linked = await FindLinkedAccountAsync(request.Provider, identity.Subject, ct).ConfigureAwait(false);
+        var linked = await links.FindLinkedAccountAsync(request.Provider, identity.Subject, ct).ConfigureAwait(false);
         if (linked is null && (!identity.EmailVerified || string.IsNullOrWhiteSpace(identity.Email)))
         {
             await FailAsync($"sso:{request.Provider}", "SsoEmailNotVerified", caller, ct).ConfigureAwait(false);
@@ -118,6 +119,11 @@ public sealed class ExchangeSsoTokenCommandHandler(
             await FailAsync(account.Id, "SsoInvitationForAnotherAccount", caller, ct).ConfigureAwait(false);
             throw new ForbiddenException("this invitation is for another account")
                 .Localized<IdentityResources>("Identity.InvitationForAnotherAccount");
+        }
+
+        if (linked is null && await links.IsBlockedAsync(account.Id, request.Provider, ct).ConfigureAwait(false))
+        {
+            throw await LinkRemovedAsync(account.Id, caller, ct).ConfigureAwait(false);
         }
 
         await VerifyAndConsumeAsync(request, identity, account, caller, ct).ConfigureAwait(false);
@@ -144,7 +150,7 @@ public sealed class ExchangeSsoTokenCommandHandler(
             await twoFactor.VerifyOrThrowAsync(user, request.TwoFactorCode).ConfigureAwait(false);
         }
 
-        if (!await ConsumeAsync(identity, ct).ConfigureAwait(false))
+        if (!await links.ConsumeAsync(identity, ct).ConfigureAwait(false))
         {
             await FailAsync($"sso:{request.Provider}", "SsoTokenReused", caller, ct).ConfigureAwait(false);
             throw Failed();
@@ -152,25 +158,11 @@ public sealed class ExchangeSsoTokenCommandHandler(
     }
 
     /// <summary>
-    /// The account linked to the provider's subject. Not <c>UserManager.FindByLoginAsync</c>: it finds the account by
-    /// id, which only sees members of the current tenant, and a sign-in may have no tenant yet.
-    /// </summary>
-    private async Task<TrislabUser?> FindLinkedAccountAsync(string provider, string subject, CancellationToken ct)
-    {
-        var userId = await db.UserLogins.AsNoTracking()
-            .Where(l => l.LoginProvider == provider && l.ProviderKey == subject)
-            .Select(l => l.UserId)
-            .FirstOrDefaultAsync(ct)
-            .ConfigureAwait(false);
-        return userId is null ? null : await db.FindAccountAsync(userId, ct).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// The first sign-in with a provider: the account with the token's address, when the provider verified it and the
     /// account's owner confirmed it with us too. An unconfirmed account may have a password someone else set.
     /// </summary>
     private async Task<TrislabUser> FindAccountToLinkAsync(
-        string provider, SsoIdentity identity, SignInCaller caller, CancellationToken ct)
+        string provider, SsoIdentity identity, string? tenant, SignInCaller caller, CancellationToken ct)
     {
         if (!identity.EmailVerified || string.IsNullOrWhiteSpace(identity.Email))
         {
@@ -187,32 +179,47 @@ public sealed class ExchangeSsoTokenCommandHandler(
                 .Localized<IdentityResources>("Identity.SsoNoAccount");
         }
 
+        if (await links.IsBlockedAsync(user.Id, provider, ct).ConfigureAwait(false)
+            && !await IsRequiredByOwnTenantAsync(user.Id, provider, tenant, ct).ConfigureAwait(false))
+        {
+            throw await LinkRemovedAsync(user.Id, caller, ct).ConfigureAwait(false);
+        }
+
         return user;
     }
 
     /// <summary>
-    /// Links the provider's subject to the account, and tells every tenant of the account. Only the login row is
-    /// written: <c>UserManager.AddLoginAsync</c> would also save the whole account as it was read, over any change
-    /// made to it since.
+    /// Whether the sign-in opens a tenant the account is already a member of, and that tenant requires the provider.
+    /// Then the owner's block gives way: the provider is the member's only way into their tenant, and a block must not
+    /// lock them out. Membership first, so a tenant someone else runs can't lift the block.
+    /// </summary>
+    private async Task<bool> IsRequiredByOwnTenantAsync(string userId, string provider, string? tenant, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(tenant)
+            || !string.Equals(await policies.GetRequiredProviderAsync(tenant, ct).ConfigureAwait(false), provider, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return (await MembershipRules.ActiveTenantIdsAsync(db, userId, ct).ConfigureAwait(false)).Contains(tenant);
+    }
+
+    private async Task<CustomException> LinkRemovedAsync(string userId, SignInCaller caller, CancellationToken ct)
+    {
+        await FailAsync(userId, "SsoLinkRemoved", caller, ct).ConfigureAwait(false);
+        return new UnauthorizedException("the account's owner removed this sign-in")
+            .Localized<IdentityResources>("Identity.SsoLinkRemoved");
+    }
+
+    /// <summary>
+    /// Links the provider's subject to the account (<see cref="SsoAccountLinks.TryLinkAsync"/>), and tells every tenant
+    /// of the account.
     /// </summary>
     private async Task LinkAsync(string provider, SsoIdentity identity, TrislabUser user, SignInCaller caller, CancellationToken ct)
     {
-        var login = new IdentityUserLogin<string>
-        {
-            LoginProvider = provider,
-            ProviderKey = identity.Subject,
-            ProviderDisplayName = provider,
-            UserId = user.Id,
-        };
-        db.UserLogins.Add(login);
-        try
-        {
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        }
-        catch (DbUpdateException)
+        if (!await links.TryLinkAsync(provider, identity.Subject, user.Id, ct).ConfigureAwait(false))
         {
             // Another account holds this subject already (a race with a parallel first sign-in): refuse.
-            db.Entry(login).State = EntityState.Detached;
             await FailAsync(user.Id, "SsoLinkFailed", caller, ct).ConfigureAwait(false);
             throw Failed();
         }
@@ -223,33 +230,6 @@ public sealed class ExchangeSsoTokenCommandHandler(
             nameof(SecurityAction.SignInLinked),
             new Dictionary<string, object?> { ["provider"] = provider, ["ip"] = caller.IpAddress },
             ct: ct).ConfigureAwait(false);
-    }
-
-    /// <summary>Records the token as used until it expires; false when it was used before.</summary>
-    private async Task<bool> ConsumeAsync(SsoIdentity identity, CancellationToken ct)
-    {
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        await db.UsedSsoTokens.Where(t => t.ExpiresOnUtc < now).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-
-        var used = UsedSsoToken.Create(identity.ReplayKey, identity.ExpiresOnUtc < now ? now : identity.ExpiresOnUtc);
-        db.UsedSsoTokens.Add(used);
-        try
-        {
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return true;
-        }
-        catch (DbUpdateException)
-        {
-            db.Entry(used).State = EntityState.Detached;
-
-            // Only the token's own row means a replay; any other failure is the database's, and stays an error.
-            if (await db.UsedSsoTokens.AsNoTracking().AnyAsync(t => t.Id == identity.ReplayKey, ct).ConfigureAwait(false))
-            {
-                return false;
-            }
-
-            throw;
-        }
     }
 
     private static CustomException Failed() =>

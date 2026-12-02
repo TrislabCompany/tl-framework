@@ -189,6 +189,16 @@ export type UserSessionDto = {
   isCurrentSession: boolean;
 };
 
+export type SsoLinkDto = {
+  provider: string;
+  requiredByTenant: boolean;
+};
+
+export type SsoLinksDto = {
+  links: SsoLinkDto[];
+  providers: string[];
+};
+
 export type SignInPolicyDto = {
   requiredSsoProvider: null | string;
   providers: string[];
@@ -198,7 +208,7 @@ export type SetSignInPolicyCommand = {
   requiredSsoProvider: null | string;
 };
 
-export type SecurityAction = "None" | "LoginSucceeded" | "LoginFailed" | "TokenIssued" | "TokenRevoked" | "PasswordChanged" | "RoleAssigned" | "RoleRevoked" | "PermissionDenied" | "PolicyFailed" | "ImpersonationStarted" | "ImpersonationEnded" | "TwoFactorEnabled" | "TwoFactorDisabled" | "InvitationSent" | "InvitationAccepted" | "InvitationRevoked" | "InvitationExpired" | "MembershipAdded" | "MembershipRemoved" | "MembershipDeactivated" | "MembershipActivated" | "TenantSwitched" | "RefreshTokenReuseDetected" | "SessionsRevoked" | "PasswordReset" | "AccountLockedOut" | "ImpersonationRequested" | "ImpersonationApproved" | "ImpersonationDenied" | "AdminAccessRestored" | "RoleCreated" | "RoleUpdated" | "RoleDeleted" | "RolePermissionsChanged" | "GroupCreated" | "GroupUpdated" | "GroupDeleted" | "GroupMembersAdded" | "GroupMemberRemoved" | "ServiceAccountCreated" | "ServiceAccountDeleted" | "ApiKeyCreated" | "ApiKeyRevoked" | "ApiKeyRejected" | "AccountLocked" | "AccountUnlocked" | "InvitedByProductAdmin" | "SignInLinked" | "SignInPolicyChanged";
+export type SecurityAction = "None" | "LoginSucceeded" | "LoginFailed" | "TokenIssued" | "TokenRevoked" | "PasswordChanged" | "RoleAssigned" | "RoleRevoked" | "PermissionDenied" | "PolicyFailed" | "ImpersonationStarted" | "ImpersonationEnded" | "TwoFactorEnabled" | "TwoFactorDisabled" | "InvitationSent" | "InvitationAccepted" | "InvitationRevoked" | "InvitationExpired" | "MembershipAdded" | "MembershipRemoved" | "MembershipDeactivated" | "MembershipActivated" | "TenantSwitched" | "RefreshTokenReuseDetected" | "SessionsRevoked" | "PasswordReset" | "AccountLockedOut" | "ImpersonationRequested" | "ImpersonationApproved" | "ImpersonationDenied" | "AdminAccessRestored" | "RoleCreated" | "RoleUpdated" | "RoleDeleted" | "RolePermissionsChanged" | "GroupCreated" | "GroupUpdated" | "GroupDeleted" | "GroupMembersAdded" | "GroupMemberRemoved" | "ServiceAccountCreated" | "ServiceAccountDeleted" | "ApiKeyCreated" | "ApiKeyRevoked" | "ApiKeyRejected" | "AccountLocked" | "AccountUnlocked" | "InvitedByProductAdmin" | "SignInLinked" | "SignInPolicyChanged" | "SignInUnlinked";
 
 export type AuditEventType = "None" | "EntityChange" | "Security" | "Activity" | "Exception";
 

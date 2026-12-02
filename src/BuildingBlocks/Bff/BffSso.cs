@@ -27,6 +27,10 @@ namespace Trislab.Framework.Bff;
 /// <c>/bff/sso/{provider}/callback</c>, which must be registered with the provider as the redirect URI. The BFF host
 /// must see the browser's scheme and host (forwarded headers) to build that address, and every replica must share a
 /// persisted Data Protection key ring: the flow's state cookies are encrypted with it.</para>
+/// <para>A form post to <c>/bff/sso/{provider}/link</c> (with <c>returnUrl</c>) from a signed-in browser links the
+/// provider to the user's account instead of signing in: the BFF sends the ID token to the API's
+/// <c>/identity/sso-links</c> with the user's own access token, then returns to <c>returnUrl</c>, with
+/// <c>?ssoError=</c> when the API refused.</para>
 /// <para>An account with an authenticator app gives its code after the provider's sign-in: <c>/bff/session</c>
 /// answers <c>twoFactorRequired</c>, and the front end posts the code to <c>/bff/sso/two-factor</c>.</para>
 /// </remarks>
@@ -38,6 +42,7 @@ public static partial class BffSso
     internal const string CorrelationScheme = "bff-sso";
     internal const string TenantItem = "tenant";
     internal const string InvitationItem = "invitation";
+    internal const string LinkSessionItem = "linkSession";
     internal const string FailedCode = "Bff.SsoFailed";
     internal const string ExpiredCode = "Bff.SsoExpired";
     internal const string TwoFactorRequiredCode = "Identity.TwoFactorRequired";
@@ -101,11 +106,16 @@ public static partial class BffSso
     /// <summary>An invitation token is base64url; anything else is refused before the flow starts.</summary>
     internal static bool IsInvitationToken(string invitation) => InvitationPattern().IsMatch(invitation);
 
-    internal static string ErrorUrl(BffOptions options, string code)
+    internal static string ErrorUrl(BffOptions options, string code) => WithError(LocalOrRoot(options.SsoErrorPath), code);
+
+    /// <summary>A local path with <c>ssoError=</c> added to its query, before any fragment.</summary>
+    internal static string WithError(string path, string code)
     {
-        var path = LocalOrRoot(options.SsoErrorPath);
+        var hash = path.IndexOf('#', StringComparison.Ordinal);
+        var fragment = hash < 0 ? string.Empty : path[hash..];
+        path = hash < 0 ? path : path[..hash];
         var separator = path.Contains('?', StringComparison.Ordinal) ? '&' : '?';
-        return new StringBuilder(path).Append(separator).Append("ssoError=").Append(Uri.EscapeDataString(code)).ToString();
+        return new StringBuilder(path).Append(separator).Append("ssoError=").Append(Uri.EscapeDataString(code)).Append(fragment).ToString();
     }
 
     private static void Configure(OpenIdConnectOptions o, string name, BffOptions bff)
@@ -180,6 +190,21 @@ internal sealed class BffSsoSignIn(
     private string ChoiceCookieName => BffSso.ChoiceCookieName(Options);
 
     private string TwoFactorCookieName => BffSso.TwoFactorCookieName(Options);
+
+    /// <summary>
+    /// Links the provider to the account of the session that started the flow; null when linked, else the error code.
+    /// The session must still be alive: one that ended meanwhile links nothing.
+    /// </summary>
+    public async Task<string?> LinkAsync(HttpContext http, string sessionId, string provider, string idToken)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        if (await tokens.GetFreshAsync(sessionId, http.RequestAborted).ConfigureAwait(false) is not { } session)
+        {
+            return BffSso.ExpiredCode;
+        }
+
+        return await tokens.LinkSsoAsync(session, provider, idToken, http, http.RequestAborted).ConfigureAwait(false);
+    }
 
     public Task<BffSsoAnswer> ExchangeAsync(HttpContext http, BffSsoPending pending, string? twoFactorCode) =>
         tokens.ExchangeSsoAsync(pending.Provider, pending.IdToken, pending.Tenant, twoFactorCode, pending.Invitation, http, http.RequestAborted);
@@ -346,12 +371,21 @@ internal sealed partial class BffSsoEvents(
         var idToken = context.TokenEndpointResponse?.IdToken ?? context.ProtocolMessage?.IdToken;
         string? tenant = null;
         string? invitation = null;
+        string? linkSession = null;
         context.Properties?.Items.TryGetValue(BffSso.TenantItem, out tenant);
+        context.Properties?.Items.TryGetValue(BffSso.LinkSessionItem, out linkSession);
         context.Properties?.Items.TryGetValue(BffSso.InvitationItem, out invitation);
         var returnUrl = BffSso.LocalOrRoot(context.Properties?.RedirectUri);
         if (idToken is null)
         {
             http.Response.Redirect(BffSso.ErrorUrl(options.Value, BffSso.FailedCode));
+            return;
+        }
+
+        if (linkSession is not null)
+        {
+            var refused = await signIn.LinkAsync(http, linkSession, BffSso.ProviderOfScheme(context.Scheme.Name), idToken).ConfigureAwait(false);
+            http.Response.Redirect(refused is null ? returnUrl : BffSso.WithError(returnUrl, refused));
             return;
         }
 

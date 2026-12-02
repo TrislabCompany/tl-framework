@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, CSRF_HEADER, asApiError, createApiClient, withQuery } from "./apiClient";
-import { acceptInvitationBySso, getBffSession, readSsoError, signOut, ssoLoginUrl, submitSsoTwoFactor } from "./bffSession";
+import { acceptInvitationBySso, getBffSession, linkSsoProvider, readSsoError, signOut, ssoLoginUrl, submitSsoTwoFactor } from "./bffSession";
 
 type Call = { url: string; init: RequestInit };
 
@@ -142,25 +142,7 @@ describe("the BFF's routes", () => {
   });
 
   it("accepts an invitation by SSO with a posted form, so the token is in no URL", () => {
-    const appended: { method: string; action: string; inputs: Record<string, string>; submitted: boolean }[] = [];
-    const doc = {
-      createElement: (tag: string) => {
-        if (tag === "form") {
-          const form = {
-            method: "",
-            action: "",
-            hidden: false,
-            inputs: {} as Record<string, string>,
-            submitted: false,
-            appendChild: (input: { name: string; value: string }) => (form.inputs[input.name] = input.value),
-            submit: () => (form.submitted = true),
-          };
-          return form;
-        }
-        return { type: "", name: "", value: "" };
-      },
-      body: { appendChild: (form: (typeof appended)[number]) => appended.push(form) },
-    } as unknown as Document;
+    const { doc, appended } = fakeDocument();
 
     acceptInvitationBySso("entra", "tok_ABCDEFGHIJKLMNOP", { returnUrl: "https://evil.example", document: doc });
 
@@ -173,8 +155,46 @@ describe("the BFF's routes", () => {
     });
   });
 
+  it("links a provider with a posted form that returns to a local page", () => {
+    const { doc, appended } = fakeDocument();
+
+    linkSsoProvider("entra", { returnUrl: "/identity/security", document: doc });
+
+    expect(appended).toHaveLength(1);
+    expect(appended[0]).toMatchObject({
+      method: "POST",
+      action: "/bff/sso/entra/link",
+      inputs: { returnUrl: "/identity/security" },
+      submitted: true,
+    });
+  });
+
   it("reads the code of a refused SSO sign-in", () => {
     expect(readSsoError("?ssoError=Identity.SsoRequired")).toBe("Identity.SsoRequired");
     expect(readSsoError("?x=1")).toBeUndefined();
   });
 });
+
+/** A document that keeps the forms appended to its body, with their inputs. */
+function fakeDocument() {
+  const appended: { method: string; action: string; inputs: Record<string, string>; submitted: boolean }[] = [];
+  const doc = {
+    createElement: (tag: string) => {
+      if (tag === "form") {
+        const form = {
+          method: "",
+          action: "",
+          hidden: false,
+          inputs: {} as Record<string, string>,
+          submitted: false,
+          appendChild: (input: { name: string; value: string }) => (form.inputs[input.name] = input.value),
+          submit: () => (form.submitted = true),
+        };
+        return form;
+      }
+      return { type: "", name: "", value: "" };
+    },
+    body: { appendChild: (form: (typeof appended)[number]) => appended.push(form) },
+  } as unknown as Document;
+  return { doc, appended };
+}

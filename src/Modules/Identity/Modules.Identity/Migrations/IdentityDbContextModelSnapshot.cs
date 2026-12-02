@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201220955_AddTenantSignInPolicy";
+    public override string LastMigrationId => "20261202135819_AddSsoLinkBlocks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -541,6 +541,24 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SignInSelections", "identity");
             });
 
+        modelBuilder.Entity("Trislab.Modules.Identity.Domain.SsoLinkBlock", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("character varying(450)");
+
+                b.Property<string>("Provider")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTime>("CreatedOnUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("UserId", "Provider");
+
+                b.ToTable("SsoLinkBlocks", "identity");
+            });
+
         modelBuilder.Entity("Trislab.Modules.Identity.Domain.TenantMembership", b =>
             {
                 b.Property<Guid>("Id")
@@ -1002,6 +1020,15 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Trislab.Modules.Identity.Domain.SsoLinkBlock", b =>
+            {
+                b.HasOne("Trislab.Modules.Identity.Domain.TrislabUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Trislab.Modules.Identity.Domain.TenantMembership", b =>

@@ -71,6 +71,7 @@ using Trislab.Modules.Identity.Features.v1.Users.GetUserGroups;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserPermissions;
 using Trislab.Modules.Identity.Features.v1.ServiceAccounts;
 using Trislab.Modules.Identity.Features.v1.SignInPolicy;
+using Trislab.Modules.Identity.Features.v1.SsoLinks;
 using Trislab.Modules.Identity.Features.v1.Users.GetMe;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserProfile;
 using Trislab.Modules.Identity.Features.v1.Users.GetUserRoles;
@@ -143,6 +144,8 @@ public class IdentityModule : IModule
         services.AddScoped<SelectionTokenCodec>();
         services.AddScoped<TwoFactorVerifier>();
         services.AddScoped<TenantSignInPolicyService>();
+        services.AddScoped<SsoAccountLinks>();
+        services.AddScoped<SsoLinkRules>();
 
         // Single sign-on (D-46): the providers whose ID tokens the API accepts; none until one is configured.
         services.AddOptions<SsoOptions>()
@@ -287,6 +290,11 @@ public class IdentityModule : IModule
         // sign-in policy: a tenant that requires single sign-on (D-46)
         group.MapGetSignInPolicyEndpoint();
         group.MapSetSignInPolicyEndpoint();
+
+        // the user's own linked sign-ins
+        group.MapGetMySsoLinksEndpoint();
+        group.MapLinkSsoEndpoint();
+        group.MapRemoveSsoLinkEndpoint();
 
         // users
         group.MapAssignUserRolesEndpoint();

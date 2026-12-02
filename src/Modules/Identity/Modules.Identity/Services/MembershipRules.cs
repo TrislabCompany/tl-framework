@@ -36,6 +36,16 @@ internal static class MembershipRules
         }
     }
 
+    /// <summary>The tenants the account is an active, accepted member of, in every tenant.</summary>
+    public static Task<List<string>> ActiveTenantIdsAsync(IdentityDbContext db, string userId, CancellationToken ct) =>
+        db.TenantMemberships
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(m => m.UserId == userId && m.IsActive && m.AcceptedOnUtc != null)
+            .Select(m => m.TenantId)
+            .Distinct()
+            .ToListAsync(ct);
+
     /// <summary>True when joining <paramref name="tenantId"/> would mix root with another tenant.</summary>
     public static bool IsRootRuleBroken(string tenantId, IReadOnlyCollection<string> otherTenants)
     {

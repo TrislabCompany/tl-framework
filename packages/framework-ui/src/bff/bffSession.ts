@@ -99,15 +99,29 @@ export function acceptInvitationBySso(
   invitation: string,
   options: { returnUrl?: string; document?: Document } = {},
 ): void {
-  const doc = options.document ?? document;
+  postForm(options.document ?? document, `/bff/sso/${encodeURIComponent(provider)}/login`, {
+    invitation,
+    returnUrl: localPath(options.returnUrl),
+  });
+}
+
+/**
+ * Links a provider to the signed-in user's account: the provider's sign-in runs, and the browser comes back to
+ * `returnUrl`, with `?ssoError=<code>` when the API refused (such as `Identity.SsoLinkEmailMismatch`). A posted form,
+ * so the BFF sees the session cookie, which a post from another site never carries.
+ */
+export function linkSsoProvider(provider: string, options: { returnUrl?: string; document?: Document } = {}): void {
+  postForm(options.document ?? document, `/bff/sso/${encodeURIComponent(provider)}/link`, {
+    returnUrl: localPath(options.returnUrl),
+  });
+}
+
+function postForm(doc: Document, action: string, fields: Record<string, string>): void {
   const form = doc.createElement("form");
   form.method = "POST";
-  form.action = `/bff/sso/${encodeURIComponent(provider)}/login`;
+  form.action = action;
   form.hidden = true;
-  for (const [name, value] of [
-    ["invitation", invitation],
-    ["returnUrl", localPath(options.returnUrl)],
-  ] as const) {
+  for (const [name, value] of Object.entries(fields)) {
     const input = doc.createElement("input");
     input.type = "hidden";
     input.name = name;

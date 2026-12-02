@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -32,10 +33,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorBand,
   Input,
   Label,
   Skeleton,
   cn,
+  linkSsoProvider,
+  readSsoError,
   toast,
 } from "@trislabcompany/framework-ui";
 import {
@@ -48,6 +52,8 @@ import {
 import { apiFetch } from "../../api/http";
 import type { UserDto } from "../../api/types";
 import { getMySessions, revokeAllOtherSessions, revokeSession, type UserSessionDto } from "../../api/sessions";
+import { getMySsoLinks, removeSsoLink } from "../../api/ssoLinks";
+import { useSsoProviders } from "../../IdentityProvider";
 import { MIN_PASSWORD_LENGTH, describe, useFormat } from "../../lib/format";
 
 const ME_KEY = ["identity", "me", "security"] as const;
@@ -127,6 +133,7 @@ export function SecurityPage() {
     <div className="space-y-6 tl-enter">
       <PasswordCard />
       <TwoFactorCard enabled={twoFactorEnabled} loading={profileQuery.isLoading} />
+      <SsoLinksCard />
 
       {/* Active sessions — already wired to the backend. */}
       <Card>
@@ -787,6 +794,140 @@ function TwoFactorDisable() {
         </Button>
       </div>
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Single sign-on: the user's linked sign-ins
+// ─────────────────────────────────────────────────────────────────────────
+
+const SSO_LINKS_KEY = ["identity", "sso-links", "me"] as const;
+
+/** The texts of the codes the BFF sends back in `?ssoError=` after a link; any other code gets the general one. */
+const LINK_ERRORS: Record<string, string> = {
+  "Identity.SsoLinkEmailMismatch": "sso.errorEmailMismatch",
+  "Identity.SsoLinkedToAnotherAccount": "sso.errorLinkedToAnother",
+  "Bff.SsoExpired": "sso.errorExpired",
+};
+
+/**
+ * The single sign-on providers linked to the account. A provider the product offers (IdentityProvider's
+ * `ssoProviders`) and the API trusts can be linked here; a linked one can be removed, unless a tenant of the user
+ * requires it. Linking runs the provider's sign-in through the BFF and comes back to this page.
+ */
+function SsoLinksCard() {
+  const { t } = useTranslation("identitySecurity");
+  const queryClient = useQueryClient();
+  const location = useLocation();
+  const offered = useSsoProviders();
+  const [removing, setRemoving] = useState<string | null>(null);
+  const linkError = readSsoError(location.search);
+
+  const query = useQuery({ queryKey: SSO_LINKS_KEY, queryFn: getMySsoLinks });
+  const remove = useMutation({
+    mutationFn: (provider: string) => removeSsoLink(provider),
+    onSuccess: (_data, provider) => {
+      setRemoving(null);
+      toast.success(t("sso.removedToast", { provider: labelOf(provider) }));
+      void queryClient.invalidateQueries({ queryKey: SSO_LINKS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["identity", "sessions", "me"] });
+    },
+    onError: (err) => toast.error(t("sso.removeError"), { description: describe(err) }),
+  });
+
+  function labelOf(provider: string): string {
+    return offered.find((p) => p.name.toLowerCase() === provider)?.label ?? provider;
+  }
+
+  const links = query.data?.links ?? [];
+  const trusted = query.data?.providers ?? [];
+  const rows = [
+    ...links.map((l) => ({ provider: l.provider, linked: true, required: l.requiredByTenant })),
+    ...offered
+      .map((p) => p.name.toLowerCase())
+      .filter((name) => trusted.includes(name) && !links.some((l) => l.provider === name))
+      .map((name) => ({ provider: name, linked: false, required: false })),
+  ];
+
+  // Nothing until the list is in, so a product without providers never shows the card, not even loading.
+  if (query.isLoading || (!query.error && rows.length === 0)) return null;
+
+  return (
+    <Card id="sso">
+      <CardHeader>
+        <CardTitle>{t("sso.title")}</CardTitle>
+        <CardDescription>{t("sso.description")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 px-6 pb-5 pt-1">
+        {linkError && (
+          <ErrorBand message={t(LINK_ERRORS[linkError] ?? "sso.errorOther", { code: linkError })} />
+        )}
+        {query.error ? (
+          <ErrorBand message={describe(query.error) || t("sso.loadError")} />
+        ) : (
+          <ul className="divide-y divide-[var(--color-border)]">
+            {rows.map((row) => (
+              <li key={row.provider} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex items-center gap-2">
+                  <KeyRound aria-hidden className="h-4 w-4 text-[var(--color-muted-foreground)]" />
+                  <span className="font-medium">{labelOf(row.provider)}</span>
+                  {row.linked ? (
+                    <Badge variant="success">{t("sso.linked")}</Badge>
+                  ) : (
+                    <Badge variant="outline">{t("sso.notLinked")}</Badge>
+                  )}
+                </div>
+                {row.linked ? (
+                  row.required ? (
+                    <span className="text-sm text-[var(--color-muted-foreground)]">{t("sso.requiredByTenant")}</span>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("sso.removeLabel", { provider: labelOf(row.provider) })}
+                      onClick={() => setRemoving(row.provider)}
+                    >
+                      {t("sso.remove")}
+                    </Button>
+                  )
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => linkSsoProvider(row.provider, { returnUrl: `${location.pathname}#sso` })}
+                  >
+                    {t("sso.link", { provider: labelOf(row.provider) })}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+
+      <Dialog open={removing !== null} onOpenChange={(o) => (!o ? setRemoving(null) : undefined)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("sso.removeTitle", { provider: labelOf(removing ?? "") })}</DialogTitle>
+            <DialogDescription>{t("sso.removeBody", { provider: labelOf(removing ?? "") })}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRemoving(null)} disabled={remove.isPending}>
+              {t("sso.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => removing && remove.mutate(removing)}
+              disabled={remove.isPending}
+            >
+              {remove.isPending ? t("sso.removing") : t("sso.removeConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }
 

@@ -7,5 +7,6 @@ export * as identityApi from "./api/identity";
 export * as sessionsApi from "./api/sessions";
 export * as auditsApi from "./api/audits";
 export * as signInPolicyApi from "./api/signInPolicy";
+export * as ssoLinksApi from "./api/ssoLinks";
 export type * from "./api/types";
 export type { PagedResponse } from "./api/paged";
