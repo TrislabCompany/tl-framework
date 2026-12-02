@@ -167,9 +167,9 @@ export function EntityDetailAvatar({
           className="size-full object-cover"
         />
       ) : Icon ? (
-        <Icon className="size-5 text-[var(--color-primary)] sm:size-6" />
+        <Icon className="size-5 text-[var(--color-primary-text)] sm:size-6" />
       ) : (
-        <span className="font-display text-[16px] font-bold text-[var(--color-primary)] sm:text-[20px]">
+        <span className="font-display text-[16px] font-bold text-[var(--color-primary-text)] sm:text-[20px]">
           {initials}
         </span>
       )}
@@ -192,8 +192,8 @@ const STAT_TONES: Record<EntityDetailStatTone, { bg: string; icon: string; value
   },
   primary: {
     bg: "bg-primary/8",
-    icon: "text-[var(--color-primary)]",
-    value: "text-[var(--color-primary)]",
+    icon: "text-[var(--color-primary-text)]",
+    value: "text-[var(--color-primary-text)]",
   },
   success: {
     bg: "bg-success/8",

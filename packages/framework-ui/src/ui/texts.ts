@@ -14,6 +14,10 @@ export interface KitTexts {
   required: string;
   failure: string;
   close: string;
+  /** A filter with no value chosen. */
+  all: string;
+  /** A select's placeholder. */
+  choose: (label: string) => string;
 }
 
 export const KIT_TEXTS: Record<"en-US" | "sl-SI", KitTexts> = {
@@ -30,6 +34,8 @@ export const KIT_TEXTS: Record<"en-US" | "sl-SI", KitTexts> = {
     required: "required",
     failure: "Failure",
     close: "Close",
+    all: "All",
+    choose: (label) => `Select ${label.toLowerCase()}…`,
   },
   "sl-SI": {
     search: "Iskanje",
@@ -44,6 +50,8 @@ export const KIT_TEXTS: Record<"en-US" | "sl-SI", KitTexts> = {
     required: "obvezno",
     failure: "Napaka",
     close: "Zapri",
+    all: "Vse",
+    choose: (label) => `${label}: izberite …`,
   },
 };
 

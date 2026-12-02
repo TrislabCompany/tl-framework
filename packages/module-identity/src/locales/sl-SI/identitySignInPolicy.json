@@ -1,0 +1,15 @@
+{
+  "eyebrow": "Varnost",
+  "title": "Pravilnik prijave",
+  "subtitle": "Izberite, kako se lahko prijavijo člani te organizacije.",
+  "card.title": "Zahtevana prijava",
+  "card.description": "Če zahtevate enotno prijavo, se člani prijavijo samo prek tega ponudnika; dvostopenjsko preverjanje računa še vedno velja.",
+  "legend": "Člani se prijavijo z",
+  "any": "Geslom ali katero koli prijavo",
+  "only": "Samo {{provider}}",
+  "noProviders": "Enotna prijava za ta izdelek ni nastavljena, zato se člani prijavijo z geslom.",
+  "readOnly": "Pravilnik lahko vidite, ne pa spreminjati.",
+  "save": "Shrani pravilnik",
+  "saved": "Pravilnik prijave je shranjen.",
+  "needsSsoSession": "Najprej se prijavite s tem ponudnikom, nato ga zahtevajte."
+}

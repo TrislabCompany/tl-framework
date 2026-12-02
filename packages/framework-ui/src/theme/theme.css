@@ -11,7 +11,7 @@
 
    The contrast is checked by theme.test.ts: every *-foreground needs 4.5:1 on
    its colour (WCAG 2 AA small text), and --primary-text and --muted-foreground
-   need it on --background, --card and --muted. Keep it when you change a value. */
+   need it on --background, --card and --muted, as do --success-text and --warning-text. Keep it when you change a value. */
 
 :root {
   color-scheme: light;
@@ -61,6 +61,9 @@
   --success-foreground: #ffffff;
   --warning: #b45309;
   --warning-foreground: #ffffff;
+  /* Green and amber text, as on a badge's tint: darker than the fill, so small text keeps 4.5:1. */
+  --success-text: #166534;
+  --warning-text: #92400e;
   --info: #0369a1;
   --info-foreground: #ffffff;
 
@@ -133,6 +136,8 @@
   --success-foreground: var(--tl-slate-900);
   --warning: #f59e0b;
   --warning-foreground: var(--tl-slate-900);
+  --success-text: #4ade80;
+  --warning-text: #fbbf24;
   --info: #38bdf8;
   --info-foreground: var(--tl-slate-900);
 

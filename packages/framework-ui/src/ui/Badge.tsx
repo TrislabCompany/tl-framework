@@ -16,11 +16,11 @@ const badgeVariants = cva(
         default:
           "border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-foreground)]",
         brand:
-          "border-transparent bg-[var(--color-primary-soft)] text-[var(--color-primary)]",
+          "border-transparent bg-[var(--color-primary-soft)] text-[var(--color-primary-text)]",
         success:
-          "border-transparent bg-success/14 text-[var(--color-success)]",
+          "border-transparent bg-success/14 text-[var(--color-success-text)]",
         warning:
-          "border-transparent bg-warning/16 text-[var(--color-warning)]",
+          "border-transparent bg-warning/16 text-[var(--color-warning-text)]",
         info:
           "border-transparent bg-info/14 text-[var(--color-info)]",
         danger:

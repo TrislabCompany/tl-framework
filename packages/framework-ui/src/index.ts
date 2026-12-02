@@ -54,6 +54,7 @@ export * from "./ui/Input";
 export * from "./ui/Label";
 export * from "./ui/Skeleton";
 export * from "./ui/Switch";
+export { Toaster, toast, type ToasterProps } from "./ui/Toaster";
 export * from "./list/index";
 export {
   ApiError,

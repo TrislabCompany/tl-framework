@@ -20,7 +20,10 @@ The npm packages are in `packages/`, one folder each, published as `@trislabcomp
 
 | Folder | Package | What it is |
 | --- | --- | --- |
-| `packages/framework-ui` | `@trislabcompany/framework-ui` | The shared React UI: the Trislab theme and the raw-colour check, the UI kit, the BFF's client and the session with its permissions, i18n, the language switch, formatting by language, the Turnstile widget ([its README](../packages/framework-ui/README.md)) |
+| `packages/framework-ui` | `@trislabcompany/framework-ui` | The shared React UI: the Trislab theme and the raw-colour check, the UI kit and the toasts, the BFF's client and the session with its permissions, i18n, the language switch, formatting by language, the Turnstile widget ([its README](../packages/framework-ui/README.md)) |
+| `packages/module-identity` | `@trislabcompany/module-identity` | The Identity module's pages: users and invitations, roles, groups, sessions, the audit log, the account's security, the tenant's sign-in policy and the invitation link with single sign-on ([its README](../packages/module-identity/README.md)) |
+
+A module package (`packages/module-<name>`) builds on framework-ui: in the repository through a `file:` link to `../framework-ui`, published with framework-ui as a peer at its own release's version (`^0.13.0`, or the exact version of a prerelease; its `prepack` sets it). Both are released together, so a product installs them at the same version, and Renovate raises them in one pull request. `scripts/affected-tests.ps1` runs a module package's tests when framework-ui changes, and builds framework-ui before them.
 
 The React apps of the product admin console and the tenant app live in `tl-product-saas` for now; they become `framework-admin` and `framework-dashboard` later.
 

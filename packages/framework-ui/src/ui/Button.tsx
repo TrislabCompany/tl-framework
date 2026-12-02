@@ -34,8 +34,8 @@ const buttonVariants = cva(
           "bg-[var(--color-secondary)] text-[var(--color-secondary-foreground)] hover:opacity-90",
         ghost:
           "text-[var(--color-foreground)] hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-foreground)]",
-        link: "text-[var(--color-primary)] underline-offset-4 hover:underline",
-        soft: "bg-[var(--color-primary-soft)] text-[var(--color-primary)] hover:brightness-[1.06]",
+        link: "text-[var(--color-primary-text)] underline-offset-4 hover:underline",
+        soft: "bg-[var(--color-primary-soft)] text-[var(--color-primary-text)] hover:brightness-[1.06]",
         saffron:
           "bg-[var(--color-saffron)] text-[var(--color-saffron-foreground)] hover:brightness-[1.05] hover:shadow-[0_4px_18px_-6px_color-mix(in_oklab,var(--color-saffron)_45%,transparent)]",
       },

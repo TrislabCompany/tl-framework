@@ -395,7 +395,7 @@ export function EntityInitialsAvatar({
       )}
     >
       <span
-        className="font-display font-bold text-[var(--color-primary)]"
+        className="font-display font-bold text-[var(--color-primary-text)]"
         style={{ fontSize: size <= 32 ? 10 : size <= 40 ? 12 : 14 }}
       >
         {initials}
@@ -420,9 +420,9 @@ const STATUS_TONES: Record<EntityStatusTone, string> = {
   default:
     "bg-[var(--color-secondary)] text-[var(--color-secondary-foreground)] border-transparent",
   success:
-    "bg-success/10 text-[var(--color-success)] border-success/20",
+    "bg-success/10 text-[var(--color-success-text)] border-success/20",
   warning:
-    "bg-warning/10 text-[var(--color-warning)] border-warning/20",
+    "bg-warning/10 text-[var(--color-warning-text)] border-warning/20",
   danger:
     "bg-destructive/10 text-[var(--color-destructive)] border-destructive/20",
   info: "bg-info/10 text-[var(--color-info)] border-info/20",
