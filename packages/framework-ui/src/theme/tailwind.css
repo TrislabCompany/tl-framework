@@ -50,3 +50,46 @@
    Tailwind's own names, so rounded-lg and font-sans read theme.css directly: it is not in a layer, so it wins
    over Tailwind's defaults. Mapping them here would make each refer to itself. */
 
+
+/* The UI kit (Button, Dialog, the list and detail parts) is in this package's dist: Tailwind scans it, so the
+   classes it uses are generated in the app. */
+@source "..";
+
+/* The kit's type scale: text-display-page and its siblings. */
+@theme inline {
+  --text-display-page: 1.5rem;
+  --text-display-section: 1.25rem;
+  --text-display-card: 1.0625rem;
+  --text-display-stat: 1.75rem;
+  --ease-out-cubic: var(--ease-out-cubic);
+}
+
+/* Dialog and sheet: the overlay fades, a dialog rises into place, a sheet slides in from its edge. */
+@keyframes tl-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tl-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes tl-dialog-in { from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes tl-dialog-out { from { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -48%) scale(0.96); } }
+@keyframes tl-sheet-in-right { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes tl-sheet-out-right { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes tl-sheet-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes tl-sheet-out-left { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes tl-sheet-in-top { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes tl-sheet-out-top { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+@keyframes tl-sheet-in-bottom { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes tl-sheet-out-bottom { from { transform: translateY(0); } to { transform: translateY(100%); } }
+.animate-tl-overlay-in { animation: tl-overlay-in var(--duration-default) var(--ease-out-cubic) both; }
+.animate-tl-overlay-out { animation: tl-overlay-out var(--duration-fast) var(--ease-out-cubic) both; }
+.animate-tl-dialog-in { animation: tl-dialog-in var(--duration-slow) var(--ease-out-cubic) both; }
+.animate-tl-dialog-out { animation: tl-dialog-out var(--duration-fast) var(--ease-out-cubic) both; }
+.animate-tl-sheet-in-right { animation: tl-sheet-in-right var(--duration-slow) var(--ease-out-cubic) both; }
+.animate-tl-sheet-out-right { animation: tl-sheet-out-right var(--duration-fast) var(--ease-out-cubic) both; }
+.animate-tl-sheet-in-left { animation: tl-sheet-in-left var(--duration-slow) var(--ease-out-cubic) both; }
+.animate-tl-sheet-out-left { animation: tl-sheet-out-left var(--duration-fast) var(--ease-out-cubic) both; }
+.animate-tl-sheet-in-top { animation: tl-sheet-in-top var(--duration-slow) var(--ease-out-cubic) both; }
+.animate-tl-sheet-out-top { animation: tl-sheet-out-top var(--duration-fast) var(--ease-out-cubic) both; }
+.animate-tl-sheet-in-bottom { animation: tl-sheet-in-bottom var(--duration-slow) var(--ease-out-cubic) both; }
+.animate-tl-sheet-out-bottom { animation: tl-sheet-out-bottom var(--duration-fast) var(--ease-out-cubic) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-tl-"] { animation-duration: 1ms; }
+}

@@ -38,8 +38,9 @@ A module or building block is added here when three products need it, or when a 
 A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. None exists yet: the first, `module-identity`, comes with step 38b, and Chat and Tickets follow in step 39. Until then a module's pages live in the starters, and the same rules hold there.
 
 - **It exports only its index:** pages and sections, an API client whose types match the module's `.Contracts`, its translation namespace (JSON, `localization.md`), and its routes and sections as values a product mounts. Nothing else is imported from it; a deep import (`@trislabcompany/module-x/src/...`) is a boundary break, as a runtime reference is on the server.
-- **It calls `/api` relative to its own origin** (through the product's BFF from step 38b, `security.md`) and never reads, stores or sends a token itself.
-- **It hides what the user's permissions don't allow**, from `/identity/permissions`; the server still checks every call.
+- **It calls `/api` relative to its own origin** with framework-ui's `createApiClient` (through the product's BFF, `security.md`) and never reads, stores or sends a token itself.
+- **It hides what the user's permissions don't allow** with framework-ui's `Can` and `useCan` (from `/identity/permissions`); the server still checks every call.
+- **It builds its pages from framework-ui's UI kit** (`Button`, `Dialog`, the `Entity*` list and detail parts), so every module looks the same.
 - **It imports `@trislabcompany/framework-ui`**, and another module's index only when its own server side depends on that module's `.Contracts`.
 - **A product composes the packages** (its routes, and lists such as the webapp's staff sections); a product's own features never import each other either.
 

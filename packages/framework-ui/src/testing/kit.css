@@ -1,0 +1,4 @@
+/* The browser tests of the UI kit: Tailwind with the theme, as an app sets it up (README, Theme). */
+@import "tailwindcss";
+@import "../theme/theme.css";
+@import "../theme/tailwind.css";

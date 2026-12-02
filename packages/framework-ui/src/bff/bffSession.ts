@@ -1,0 +1,124 @@
+// The BFF's own routes (`/bff/...`, tl-framework `src/BuildingBlocks/Bff`): the session, sign-out and single
+// sign-on. A password sign-in goes through the API client (`/identity/token/issue`): the BFF keeps the answer's
+// tokens and sends the browser the rest.
+
+import { apiErrorFrom, asApiError, CSRF_HEADER } from "./apiClient";
+
+/** What `/bff/session` says about this browser. */
+export interface BffSession {
+  isSignedIn: boolean;
+  /** After an SSO sign-in, a user with several tenants and no default chooses one (`/identity/token/select`). */
+  tenantSelection: unknown;
+  /** After an SSO sign-in, an account with an authenticator app gives its code (`submitSsoTwoFactor`). */
+  twoFactorRequired: boolean;
+}
+
+export interface BffOptions {
+  fetch?: typeof fetch;
+}
+
+/** Reads the session; signed out when the BFF has none, or it expired. */
+export async function getBffSession(options: BffOptions = {}): Promise<BffSession> {
+  let response: Response;
+  try {
+    response = await (options.fetch ?? fetch)("/bff/session", {
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch (error) {
+    throw asApiError(error);
+  }
+  if (!response.ok) throw await apiErrorFrom("GET", "/bff/session", response);
+  const body = (await response.json()) as Partial<BffSession>;
+  return {
+    isSignedIn: body.isSignedIn === true,
+    tenantSelection: body.tenantSelection ?? null,
+    twoFactorRequired: body.twoFactorRequired === true,
+  };
+}
+
+/** Signs out: the BFF revokes the session at the API and clears its cookie. */
+export async function signOut(options: BffOptions = {}): Promise<void> {
+  let response: Response;
+  try {
+    response = await (options.fetch ?? fetch)("/bff/logout", {
+      method: "POST",
+      headers: { [CSRF_HEADER]: "1" },
+      credentials: "same-origin",
+    });
+  } catch (error) {
+    throw asApiError(error);
+  }
+  if (!response.ok) throw await apiErrorFrom("POST", "/bff/logout", response);
+}
+
+/** The answer of an SSO sign-in that waited for its authenticator code. */
+export interface SsoTwoFactorResult {
+  isSignedIn: boolean;
+  tenantSelection?: unknown;
+}
+
+/** Sends the authenticator code of an SSO sign-in that waits for it. */
+export async function submitSsoTwoFactor(code: string, options: BffOptions = {}): Promise<SsoTwoFactorResult> {
+  let response: Response;
+  try {
+    response = await (options.fetch ?? fetch)("/bff/sso/two-factor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", [CSRF_HEADER]: "1" },
+      credentials: "same-origin",
+      body: JSON.stringify({ code }),
+    });
+  } catch (error) {
+    throw asApiError(error);
+  }
+  if (!response.ok) throw await apiErrorFrom("POST", "/bff/sso/two-factor", response);
+  return (await response.json()) as SsoTwoFactorResult;
+}
+
+/** A path on this origin, or `/`: the BFF refuses any other return address too. */
+function localPath(returnUrl: string | undefined): string {
+  return returnUrl && returnUrl.startsWith("/") && !returnUrl.startsWith("//") && !returnUrl.startsWith("/\\")
+    ? returnUrl
+    : "/";
+}
+
+/** The address that starts a provider's sign-in; open it as a full page (`window.location.assign`). */
+export function ssoLoginUrl(provider: string, options: { returnUrl?: string; tenant?: string } = {}): string {
+  const query = new URLSearchParams({ returnUrl: localPath(options.returnUrl) });
+  if (options.tenant) query.set("tenant", options.tenant);
+  return `/bff/sso/${encodeURIComponent(provider)}/login?${query.toString()}`;
+}
+
+/**
+ * Accepts an invitation with a provider's sign-in. The token goes in a posted form, never in a URL (histories,
+ * logs, traces); the provider's sign-in must then be the invited account's.
+ */
+export function acceptInvitationBySso(
+  provider: string,
+  invitation: string,
+  options: { returnUrl?: string; document?: Document } = {},
+): void {
+  const doc = options.document ?? document;
+  const form = doc.createElement("form");
+  form.method = "POST";
+  form.action = `/bff/sso/${encodeURIComponent(provider)}/login`;
+  form.hidden = true;
+  for (const [name, value] of [
+    ["invitation", invitation],
+    ["returnUrl", localPath(options.returnUrl)],
+  ] as const) {
+    const input = doc.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  }
+  doc.body.appendChild(form);
+  form.submit();
+}
+
+/** The code of a failed SSO sign-in the BFF sent back in `?ssoError=`, such as `Identity.SsoRequired`. */
+export function readSsoError(search: string): string | undefined {
+  return new URLSearchParams(search).get("ssoError") ?? undefined;
+}
