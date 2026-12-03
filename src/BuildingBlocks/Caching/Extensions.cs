@@ -30,7 +30,8 @@ public static class Extensions
 
         services
             .AddOptions<CachingOptions>()
-            .BindConfiguration(nameof(CachingOptions));
+            .BindConfiguration(nameof(CachingOptions))
+            .ValidateDataAnnotations().ValidateOnStart();
 
         var cacheOptions = configuration.GetSection(nameof(CachingOptions)).Get<CachingOptions>() ?? new CachingOptions();
 

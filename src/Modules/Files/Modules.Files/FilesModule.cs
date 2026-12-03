@@ -82,7 +82,8 @@ public sealed class FilesModule : IModule
 
         PermissionConstants.Register(FilesPermissions.All);
 
-        builder.Services.Configure<FilesOptions>(builder.Configuration.GetSection("Files"));
+        builder.Services.AddOptions<FilesOptions>().Bind(builder.Configuration.GetSection("Files"))
+            .ValidateDataAnnotations().ValidateOnStart();
         builder.Services.AddTrislabDbContext<FilesDbContext>(FilesDbContext.Schema);
         builder.Services.AddScoped<IDbInitializer, FilesDbInitializer>();
 

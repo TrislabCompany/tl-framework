@@ -25,7 +25,8 @@ public static class Extensions
         services
             .AddOptions<QuotaOptions>()
             .BindConfiguration(nameof(QuotaOptions))
-            .PostConfigure(options => InheritCachingKeyPrefix(options, configuration));
+            .PostConfigure(options => InheritCachingKeyPrefix(options, configuration))
+            .ValidateDataAnnotations().ValidateOnStart();
 
         var quotaOptions = configuration.GetSection(nameof(QuotaOptions)).Get<QuotaOptions>() ?? new QuotaOptions();
         InheritCachingKeyPrefix(quotaOptions, configuration);

@@ -23,9 +23,10 @@ public sealed class FrontendOptions
     /// operator-driven flows whose link must land on the recipient's app rather than the caller's,
     /// and for background jobs that run without an HTTP request. Typically the tenant dashboard URL.
     /// <para>
-    /// <b>Required in practice.</b> Every deployment resolves through this at some point (operator
-    /// flows, non-browser callers, jobs). Left unset, the host still starts and logs a startup
-    /// <c>Error</c>, but those flows return 500: there is no safe origin to substitute. The API's
+    /// <b>Required.</b> Every deployment resolves through this at some point (operator
+    /// flows, non-browser callers, jobs), so it is validated at start in every environment: a host
+    /// that registers these options (<c>TrislabPlatformOptions.EnableFrontendOrigins</c>) stops, naming the
+    /// key, when it is unset or not an origin (see <see cref="FrontendOptionsValidator"/>). There is no safe origin to substitute. The API's
     /// own origin 404s, because these links address SPA routes (<c>/confirm-email</c>,
     /// <c>/reset-password</c>) rather than API routes; the request host is whatever the caller put
     /// in the <c>Host</c> header, which would mail a live reset token to a domain the attacker

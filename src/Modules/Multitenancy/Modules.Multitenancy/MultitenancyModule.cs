@@ -54,8 +54,9 @@ public sealed class MultitenancyModule : IModule
         Trislab.Framework.Shared.Constants.PermissionConstants.Register(
             Trislab.Modules.Multitenancy.Contracts.Authorization.MultitenancyPermissions.All);
 
-        builder.Services.Configure<TenantBillingOptions>(
-            builder.Configuration.GetSection(TenantBillingOptions.SectionName));
+        builder.Services.AddOptions<TenantBillingOptions>()
+            .Bind(builder.Configuration.GetSection(TenantBillingOptions.SectionName))
+            .ValidateDataAnnotations().ValidateOnStart();
 
         builder.Services.AddScoped<ITenantService, TenantService>();
         builder.Services.AddScoped<ITenantThemeService, TenantThemeService>();

@@ -11,6 +11,11 @@ public static class Extensions
     {
         services.AddOptions<MailOptions>()
             .BindConfiguration(nameof(MailOptions))
+            .Validate(o => o.UseSendGrid || !string.IsNullOrWhiteSpace(o.From), "MailOptions:From is required.")
+            .Validate(o => o.UseSendGrid || !string.IsNullOrWhiteSpace(o.Smtp?.Host), "MailOptions:Smtp:Host is required when MailOptions:UseSendGrid is false.")
+            .Validate(o => o.UseSendGrid || o.Smtp is { Port: > 0 and <= 65535 }, "MailOptions:Smtp:Port must be 1 to 65535 when MailOptions:UseSendGrid is false.")
+            .Validate(o => !o.UseSendGrid || !string.IsNullOrWhiteSpace(o.SendGrid?.ApiKey), "MailOptions:SendGrid:ApiKey is required when MailOptions:UseSendGrid is true.")
+            .Validate(o => !o.UseSendGrid || !string.IsNullOrWhiteSpace(o.SendGrid?.From ?? o.From), "MailOptions:SendGrid:From (or MailOptions:From) is required when MailOptions:UseSendGrid is true.")
             .ValidateOnStart();
 
         // One SendGrid client (and its HttpClient) shared process-wide — per-send construction leaks

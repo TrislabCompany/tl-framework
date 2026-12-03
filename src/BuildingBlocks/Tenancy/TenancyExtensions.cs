@@ -57,7 +57,8 @@ public static class TenancyExtensions
                 $"Invalid tenancy settings ({TenancyOptions.SectionName}, see docs/configuration.md): {string.Join(" ", errors)}");
         }
 
-        builder.Services.AddOptions<TenancyOptions>().BindConfiguration(TenancyOptions.SectionName);
+        builder.Services.AddOptions<TenancyOptions>().BindConfiguration(TenancyOptions.SectionName)
+            .ValidateDataAnnotations().ValidateOnStart();
 
         // Singleton: the buffer survives the request scope that calls Store(...), so a background seed scope can
         // still TryConsume(...). Identity's seeder reads it in both modes; only multi-tenant sign-up stores into it.
