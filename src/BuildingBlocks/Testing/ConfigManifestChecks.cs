@@ -66,9 +66,14 @@ public static partial class ConfigManifestChecks
     }
 
     /// <summary>
-    /// Finds the options classes that are registered but not validated at start (<c>ValidateOnStart()</c>), so a
-    /// missing or wrong value would only show on the first use. <c>FrontendOptions</c>-style opt-outs belong in
-    /// the host, which then does not register the options at all.
+    /// Finds the options classes that are not really validated at start: registered without
+    /// <c>ValidateOnStart()</c>, or with it but with no <c>IValidateOptions&lt;T&gt;</c> (<c>ValidateDataAnnotations()</c>,
+    /// <c>Validate(...)</c> or a validator class), so nothing checks the value. An options class a host does not use is
+    /// not registered by that host at all, never left unvalidated.
+    /// <para>
+    /// <c>ValidateOnStart()</c> keeps its list in an internal options class, read here by reflection; checked on
+    /// .NET 11.0.0. When a later .NET changes it, the check reports that it cannot read the list.
+    /// </para>
     /// </summary>
     /// <param name="services">The registrations of the app's host.</param>
     /// <param name="assemblyPrefixes">Only options classes of assemblies with these name prefixes are checked.</param>
@@ -84,11 +89,26 @@ public static partial class ConfigManifestChecks
             return ["Cannot read which options are validated at start: the options validator changed. Update Trislab.Framework.Testing."];
         }
 
-        return OptionsTypes(services, assemblyPrefixes)
-            .Where(type => !validated.Contains(type))
-            .Select(type => $"{type.FullName}: registered without ValidateOnStart().")
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        var validators = services
+            .Select(d => d.ServiceType)
+            .Where(t => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(IValidateOptions<>))
+            .Select(t => t.GetGenericArguments()[0])
+            .ToHashSet();
+
+        var problems = new List<string>();
+        foreach (var type in OptionsTypes(services, assemblyPrefixes))
+        {
+            if (!validated.Contains(type))
+            {
+                problems.Add($"{type.FullName}: registered without ValidateOnStart().");
+            }
+            else if (!validators.Contains(type))
+            {
+                problems.Add($"{type.FullName}: has ValidateOnStart() but nothing validates it; add ValidateDataAnnotations(), Validate(...) or an IValidateOptions<T>.");
+            }
+        }
+
+        return problems.Order(StringComparer.Ordinal).ToList();
     }
 
     /// <summary>
@@ -133,12 +153,20 @@ public static partial class ConfigManifestChecks
         ArgumentException.ThrowIfNullOrWhiteSpace(hostDirectory);
 
         var local = localEnvironments ?? ["Development"];
-        var problems = new List<string>();
+        var problems = new List<string>(manifest.Validate());
 
         foreach (var file in Directory.GetFiles(hostDirectory, "appsettings.*.json"))
         {
             var name = Path.GetFileName(file);
             var environment = name["appsettings.".Length..^".json".Length];
+
+            // Only an environment name counts: not appsettings.schema.json, nor a file with a further dot.
+            if (environment.Contains('.', StringComparison.Ordinal)
+                || string.Equals(environment, "schema", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             if (!local.Contains(environment, StringComparer.OrdinalIgnoreCase))
             {
                 problems.Add($"{name}: a deployed environment has no settings file; set the value through the stamp's variables, or put a safe default in appsettings.json.");
@@ -151,7 +179,12 @@ public static partial class ConfigManifestChecks
             return problems;
         }
 
-        var byKey = manifest.Settings.ToDictionary(s => s.Key, StringComparer.OrdinalIgnoreCase);
+        var byKey = new Dictionary<string, ConfigSetting>(StringComparer.OrdinalIgnoreCase);
+        foreach (var setting in manifest.Settings.Where(s => !string.IsNullOrWhiteSpace(s.Key)))
+        {
+            byKey.TryAdd(setting.Key, setting);
+        }
+
         using var document = JsonDocument.Parse(
             File.ReadAllText(baseFile),
             new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
@@ -178,7 +211,7 @@ public static partial class ConfigManifestChecks
                 problems.Add($"appsettings.json: {path} is required and has a value; a required setting has no default, so the value belongs in appsettings.Development.json.");
             }
             else if (setting.Default is not null
-                && !string.Equals(setting.Default, value, StringComparison.OrdinalIgnoreCase)
+                && !SameValue(setting.Default, value)
                 && !setting.Type.EndsWith("[]", StringComparison.Ordinal))
             {
                 problems.Add($"appsettings.json: {path} is \"{value}\", but the manifest default is \"{setting.Default}\"; a default is written once.");
@@ -197,6 +230,15 @@ public static partial class ConfigManifestChecks
         {
             throw new ConfigManifestException(problems);
         }
+    }
+
+    /// <summary>The options classes registered in <paramref name="services"/> (configured, post-configured or validated).</summary>
+    /// <param name="services">The registrations of a host.</param>
+    /// <param name="assemblyPrefixes">Only classes of assemblies with these name prefixes are returned.</param>
+    public static IReadOnlyList<Type> RegisteredOptionsTypes(IServiceCollection services, IReadOnlyList<string>? assemblyPrefixes = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return OptionsTypes(services, assemblyPrefixes).ToList();
     }
 
     private static IEnumerable<Type> OptionsTypes(IServiceCollection services, IReadOnlyList<string>? prefixes)
@@ -230,7 +272,14 @@ public static partial class ConfigManifestChecks
     {
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (property.GetMethod is null || property.SetMethod is null || property.GetIndexParameters().Length > 0)
+            if (property.GetMethod is null || property.GetIndexParameters().Length > 0)
+            {
+                continue;
+            }
+
+            // The binder sets public setters (init included) and fills a get-only collection that is already created.
+            var settable = property.SetMethod is { IsPublic: true };
+            if (!settable && !(IsCollection(property.PropertyType) && property.GetMethod.IsPublic))
             {
                 continue;
             }
@@ -251,6 +300,26 @@ public static partial class ConfigManifestChecks
             }
         }
     }
+
+    // Numbers and booleans by value ("25" and "25.0", "true" and "True"), anything else as text.
+    private static bool SameValue(string expected, string actual)
+    {
+        if (decimal.TryParse(expected, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a)
+            && decimal.TryParse(actual, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var b))
+        {
+            return a == b;
+        }
+
+        if (bool.TryParse(expected, out var x) && bool.TryParse(actual, out var y))
+        {
+            return x == y;
+        }
+
+        return string.Equals(expected, actual, StringComparison.Ordinal);
+    }
+
+    private static bool IsCollection(Type type)
+        => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 
     private static bool IsLeaf(Type type)
         => type.IsPrimitive

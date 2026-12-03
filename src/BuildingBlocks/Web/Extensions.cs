@@ -220,14 +220,19 @@ public static class Extensions
         // Front-end origin resolution for user-facing links in e-mails/notifications. There is no
         // fallback tier: the resolver throws when DefaultOrigin is unset, so the options are validated
         // at start in every environment. A host that never sends such a link (the migrator) sets
-        // EnableFrontendOrigins = false and registers neither the options nor the resolver.
+        // EnableFrontendOrigins = false: no options, and a resolver that fails only when a link is built, so
+        // the modules that take it (Identity) still compose.
         if (options.EnableFrontendOrigins)
         {
+            builder.Services.AddSingleton<IValidateOptions<FrontendOptions>, FrontendOptionsValidator>();
             builder.Services.AddOptions<FrontendOptions>()
                 .BindConfiguration(nameof(FrontendOptions))
-                .ValidateDataAnnotations()
                 .ValidateOnStart();
             builder.Services.AddScoped<IFrontendOriginResolver, FrontendOriginResolver>();
+        }
+        else
+        {
+            builder.Services.AddScoped<IFrontendOriginResolver, DisabledFrontendOriginResolver>();
         }
 
         return builder;
@@ -371,7 +376,8 @@ public sealed class TrislabPlatformOptions
     /// <summary>
     /// Front-end origin options and resolver for links in e-mails. On by default, and then
     /// <c>FrontendOptions:DefaultOrigin</c> is required at start. A host that never sends such a link,
-    /// such as a database migrator, turns it off and needs no value.
+    /// such as a database migrator, turns it off and needs no value: it has no <c>FrontendOptions</c>, and the
+    /// resolver that the modules take throws only when a link is actually built.
     /// </summary>
     public bool EnableFrontendOrigins { get; set; } = true;
 }

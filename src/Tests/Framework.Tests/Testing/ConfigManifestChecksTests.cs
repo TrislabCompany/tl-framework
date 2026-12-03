@@ -176,6 +176,103 @@ public sealed class ConfigManifestChecksTests : IDisposable
         Should.NotThrow(() => ConfigManifestChecks.Assert([]));
     }
 
+    [Fact]
+    public void OptionsNotValidatedOnStart_Should_Refuse_ValidateOnStartWithNothingToValidate()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddOptions<MailFixtureOptions>().BindConfiguration(nameof(MailFixtureOptions)).ValidateOnStart();
+
+        var problems = ConfigManifestChecks.OptionsNotValidatedOnStart(services, Prefixes);
+
+        problems.Count.ShouldBe(1);
+        problems[0].ShouldContain("nothing validates it");
+    }
+
+    [Fact]
+    public void OptionsMatchManifest_Should_CountPublicSettersAndGetOnlyCollections_AndSkipTheRest()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddOptions<ShapeFixtureOptions>().BindConfiguration(nameof(ShapeFixtureOptions)).ValidateDataAnnotations().ValidateOnStart();
+        var manifest = ConfigManifest.Parse("""
+            { "settings": [
+              { "key": "ShapeFixtureOptions:Open", "type": "string", "setBy": "product", "environments": ["local"] },
+              { "key": "ShapeFixtureOptions:Origins", "type": "string[]", "setBy": "product", "environments": ["local"] }
+            ] }
+            """);
+
+        ConfigManifestChecks.OptionsMatchManifest(manifest, services, assemblyPrefixes: Prefixes).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Parse_Should_ReadNumberAndBooleanDefaultsAsText()
+    {
+        var manifest = ConfigManifest.Parse("""
+            { "settings": [
+              { "key": "A:N", "type": "int", "default": 45, "setBy": "product", "environments": ["local"] },
+              { "key": "A:D", "type": "decimal", "default": 1.5, "setBy": "product", "environments": ["local"] },
+              { "key": "A:B", "type": "bool", "default": true, "setBy": "product", "environments": ["local"] },
+              { "key": "A:S", "type": "string", "default": "x", "setBy": "product", "environments": ["local"] }
+            ] }
+            """);
+
+        manifest.Settings.Select(s => s.Default).ShouldBe(["45", "1.5", "true", "x"]);
+    }
+
+    [Fact]
+    public void DevelopmentValuesStayInDevelopment_Should_CompareNumbersAndBooleansByValue()
+    {
+        File.WriteAllText(Path.Combine(_directory, "appsettings.json"), """
+            { "A": { "N": 45.0, "B": true } }
+            """);
+        var manifest = ConfigManifest.Parse("""
+            { "settings": [
+              { "key": "A:N", "type": "int", "default": "45", "setBy": "product", "environments": ["local"] },
+              { "key": "A:B", "type": "bool", "default": "True", "setBy": "product", "environments": ["local"] }
+            ] }
+            """);
+
+        ConfigManifestChecks.DevelopmentValuesStayInDevelopment(manifest, _directory).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DevelopmentValuesStayInDevelopment_Should_ReportDuplicateKeys_InsteadOfThrowing()
+    {
+        File.WriteAllText(Path.Combine(_directory, "appsettings.json"), "{}");
+        var manifest = ConfigManifest.Parse("""
+            { "settings": [
+              { "key": "A:N", "type": "int", "setBy": "product", "environments": ["local"] },
+              { "key": "a:n", "type": "int", "setBy": "product", "environments": ["local"] }
+            ] }
+            """);
+
+        var problems = ConfigManifestChecks.DevelopmentValuesStayInDevelopment(manifest, _directory);
+
+        problems.ShouldContain(p => p.Contains("listed more than once", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DevelopmentValuesStayInDevelopment_Should_OnlyCountEnvironmentNamesAsEnvironmentFiles()
+    {
+        File.WriteAllText(Path.Combine(_directory, "appsettings.json"), "{}");
+        File.WriteAllText(Path.Combine(_directory, "appsettings.schema.json"), "{}");
+        File.WriteAllText(Path.Combine(_directory, "appsettings.Production.local.json"), "{}");
+
+        ConfigManifestChecks.DevelopmentValuesStayInDevelopment(ConfigManifest.Parse(FullManifest), _directory).ShouldBeEmpty();
+    }
+
+    public sealed class ShapeFixtureOptions
+    {
+        public string Open { get; init; } = "";
+
+        public string Hidden { get; private set; } = "";
+
+        public string ReadOnly => Hidden;
+
+        public List<string> Origins { get; } = [];
+    }
+
     public sealed class MailFixtureOptions
     {
         public string Host { get; init; } = "";

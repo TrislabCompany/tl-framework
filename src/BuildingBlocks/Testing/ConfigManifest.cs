@@ -112,7 +112,8 @@ public sealed class ConfigSetting
     /// <summary>The type as written in the docs: <c>string</c>, <c>int</c>, <c>bool</c>, <c>url</c>, <c>string[]</c>...</summary>
     public string Type { get; init; } = "";
 
-    /// <summary>The default, as the text of the value. <c>null</c> when there is none.</summary>
+    /// <summary>The default, as the text of the value (a JSON string, number or boolean). <c>null</c> when there is none.</summary>
+    [JsonConverter(typeof(ScalarTextConverter))]
     public string? Default { get; init; }
 
     /// <summary>True when the app does not start without a value (no default).</summary>
@@ -133,6 +134,25 @@ public sealed class ConfigSetting
     /// <summary>One line for the generated docs.</summary>
     public string? Description { get; init; }
 }
+
+/// <summary>Reads a JSON string, number or boolean as its text.</summary>
+#pragma warning disable CA1812 // Created by System.Text.Json, through the attribute on ConfigSetting.Default.
+internal sealed class ScalarTextConverter : JsonConverter<string?>
+{
+    public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        => reader.TokenType switch
+        {
+            JsonTokenType.String => reader.GetString(),
+            JsonTokenType.Number => reader.GetDecimal().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            JsonTokenType.True => "true",
+            JsonTokenType.False => "false",
+            _ => throw new JsonException("A default must be a string, a number or a boolean."),
+        };
+
+    public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options)
+        => writer.WriteStringValue(value);
+}
+#pragma warning restore CA1812
 
 /// <summary>Raised by the manifest checks. The message lists every problem, one per line.</summary>
 #pragma warning disable CA1032 // Only the list of problems is meaningful.

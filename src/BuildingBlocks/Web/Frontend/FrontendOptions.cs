@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace Trislab.Framework.Web.Frontend;
 
 /// <summary>
@@ -10,7 +8,7 @@ namespace Trislab.Framework.Web.Frontend;
 /// coupling them breaks same-origin/reverse-proxy topologies where CORS needs no entries yet links
 /// still must resolve.
 /// </summary>
-public sealed class FrontendOptions : IValidatableObject
+public sealed class FrontendOptions
 {
     /// <summary>
     /// Origins trusted to appear in user-facing links. A request's <c>Origin</c> header is only
@@ -28,7 +26,7 @@ public sealed class FrontendOptions : IValidatableObject
     /// <b>Required.</b> Every deployment resolves through this at some point (operator
     /// flows, non-browser callers, jobs), so it is validated at start in every environment: a host
     /// that registers these options (<c>TrislabPlatformOptions.EnableFrontendOrigins</c>) stops, naming the
-    /// key, when it is unset or not an absolute http(s) URL. There is no safe origin to substitute. The API's
+    /// key, when it is unset or not an origin (see <see cref="FrontendOptionsValidator"/>). There is no safe origin to substitute. The API's
     /// own origin 404s, because these links address SPA routes (<c>/confirm-email</c>,
     /// <c>/reset-password</c>) rather than API routes; the request host is whatever the caller put
     /// in the <c>Host</c> header, which would mail a live reset token to a domain the attacker
@@ -43,29 +41,4 @@ public sealed class FrontendOptions : IValidatableObject
     /// </para>
     /// </summary>
     public string? DefaultOrigin { get; init; }
-
-    /// <inheritdoc />
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-    {
-        if (!IsAbsoluteHttp(DefaultOrigin))
-        {
-            yield return new ValidationResult(
-                "FrontendOptions:DefaultOrigin must be set to an absolute http(s) URL, for example \"https://app.example.com\".",
-                [nameof(DefaultOrigin)]);
-        }
-
-        for (var i = 0; i < AllowedOrigins.Length; i++)
-        {
-            if (!IsAbsoluteHttp(AllowedOrigins[i]))
-            {
-                yield return new ValidationResult(
-                    $"FrontendOptions:AllowedOrigins:{i} must be an absolute http(s) URL, for example \"https://app.example.com\".",
-                    [nameof(AllowedOrigins)]);
-            }
-        }
-    }
-
-    private static bool IsAbsoluteHttp(string? value)
-        => Uri.TryCreate(value, UriKind.Absolute, out var uri)
-            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }
