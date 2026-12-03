@@ -54,6 +54,7 @@
     "Mailing": ["Authentication", "Users"],
     "Quota": ["Billing"],
     "Storage": ["Files"],
+    "Testing": [],
     "Modules.Auditing.Contracts": ["Auditing", "Authorization", "Security", "Health"],
     "Modules.Auditing": ["Auditing", "Authorization", "Security", "Health"],
     "Modules.Files.Contracts": ["Files", "Security", "Health"],

@@ -110,7 +110,8 @@ public class IdentityModule : IModule
             Trislab.Modules.Identity.Contracts.Authorization.IdentityPermissions.All);
 
         var services = builder.Services;
-        services.Configure<PermissionSyncOptions>(builder.Configuration.GetSection(PermissionSyncOptions.SectionName));
+        services.AddOptions<PermissionSyncOptions>().Bind(builder.Configuration.GetSection(PermissionSyncOptions.SectionName))
+            .ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<RolePermissionSyncer>();
         services.AddHostedService<RolePermissionSyncHostedService>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -155,8 +156,10 @@ public class IdentityModule : IModule
         services.AddHttpClient(OidcSsoMetadataSource.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton<ISsoMetadataSource, OidcSsoMetadataSource>();
         services.AddScoped<SsoTokenValidator>();
-        services.Configure<InvitationOptions>(builder.Configuration.GetSection(InvitationOptions.SectionName));
-        services.Configure<SelfRegistrationOptions>(builder.Configuration.GetSection(SelfRegistrationOptions.SectionName));
+        services.AddOptions<InvitationOptions>().Bind(builder.Configuration.GetSection(InvitationOptions.SectionName))
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SelfRegistrationOptions>().Bind(builder.Configuration.GetSection(SelfRegistrationOptions.SectionName))
+            .ValidateDataAnnotations().ValidateOnStart();
         services.AddTrislabDbContext<IdentityDbContext>(IdentityModuleConstants.SchemaName);
         // Eventing itself is bootstrapped by the host (AddEventingCore) — the outbox is framework
         // infrastructure, not Identity's. Handler registration stays per module.
@@ -168,10 +171,12 @@ public class IdentityModule : IModule
         services.AddScoped<IDbInitializer, IdentityDbInitializer>();
 
         // Configure password policy options
-        services.Configure<PasswordPolicyOptions>(builder.Configuration.GetSection("PasswordPolicy"));
+        services.AddOptions<PasswordPolicyOptions>().Bind(builder.Configuration.GetSection("PasswordPolicy"))
+            .ValidateDataAnnotations().ValidateOnStart();
 
         // Tenant subscription grace period (shared "Billing" section) — used by the login expiry check.
-        services.Configure<TenantGraceOptions>(builder.Configuration.GetSection(TenantGraceOptions.SectionName));
+        services.AddOptions<TenantGraceOptions>().Bind(builder.Configuration.GetSection(TenantGraceOptions.SectionName))
+            .ValidateDataAnnotations().ValidateOnStart();
 
         services.AddOptions<TwoFactorOptions>()
             .BindConfiguration(nameof(TwoFactorOptions))

@@ -25,7 +25,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddOptions<EventingOptions>().BindConfiguration(nameof(EventingOptions));
+        services.AddOptions<EventingOptions>().BindConfiguration(nameof(EventingOptions))
+            .ValidateDataAnnotations().ValidateOnStart();
 
         services.AddSingleton<IEventSerializer, JsonEventSerializer>();
 
@@ -43,7 +44,8 @@ public static class ServiceCollectionExtensions
 
         if (string.Equals(options.Provider, "RabbitMQ", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddOptions<RabbitMqOptions>().BindConfiguration("EventingOptions:RabbitMQ");
+            services.AddOptions<RabbitMqOptions>().BindConfiguration("EventingOptions:RabbitMQ")
+                .ValidateDataAnnotations().ValidateOnStart();
             services.AddSingleton<IEventBus, RabbitMqEventBus>();
         }
         else

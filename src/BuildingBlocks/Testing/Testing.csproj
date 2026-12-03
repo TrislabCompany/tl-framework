@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>Trislab.Framework.Testing</RootNamespace>
+		<AssemblyName>Trislab.Framework.Testing</AssemblyName>
+		<!-- S3011: reads the internal list of validators that ValidateOnStart() fills (ConfigManifestChecks). -->
+		<NoWarn>$(NoWarn);S3011</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+</Project>

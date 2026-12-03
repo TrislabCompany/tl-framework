@@ -27,7 +27,8 @@ public static class Extensions
         var settings = configuration.GetSection(nameof(RateLimitingOptions)).Get<RateLimitingOptions>() ?? new RateLimitingOptions();
 
         services.AddOptions<RateLimitingOptions>()
-            .BindConfiguration(nameof(RateLimitingOptions));
+            .BindConfiguration(nameof(RateLimitingOptions))
+            .ValidateDataAnnotations().ValidateOnStart();
 
         services.AddRateLimiter(options =>
         {

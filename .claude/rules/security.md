@@ -67,7 +67,7 @@ Policy `TrislabCorsPolicy`. When `CorsOptions.AllowAll=true` it uses **`SetIsOri
 
 Picking the wrong method is a silent bug — both compile and both return a plausible origin. Match the method to **who receives the link**, not to who sent the request.
 
-No `ValidateOnStart` on `FrontendOptions`, on purpose: a deployment that never sends such a link must not be taken down by the setting. `UseTrislabPlatform` logs at startup instead — `Warning` for an empty or all-typo allow-list (counted after normalization, so a list of nothing but typos reports as the empty list it effectively is), `Error` for a missing `DefaultOrigin`, since without it those flows return 500 rather than degrading. `OriginOptions:OriginUrl` keeps its own job — the API's own public base for back-end-served assets (avatars), read through `IRequestContext.Origin`.
+`FrontendOptions` is validated at start in every environment (D-47): `DefaultOrigin` and every `AllowedOrigins` entry must be an absolute http(s) URL, or the host stops and names the key. A host that never sends such a link (the migrator) sets `TrislabPlatformOptions.EnableFrontendOrigins = false` and then registers neither the options nor the resolver, so it needs no value. `UseTrislabPlatform` logs a `Warning` for an empty allow-list (every link then uses the default). `OriginOptions:OriginUrl` keeps its own job — the API's own public base for back-end-served assets (avatars), read through `IRequestContext.Origin`.
 
 ## Security headers (`Web/Security/`)
 
