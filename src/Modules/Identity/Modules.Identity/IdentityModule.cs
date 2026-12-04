@@ -24,6 +24,7 @@ using Trislab.Modules.Identity.Features.v1.Groups.GetGroups;
 using Trislab.Modules.Identity.Features.v1.Groups.RemoveUserFromGroup;
 using Trislab.Modules.Identity.Features.v1.Groups.UpdateGroup;
 using Trislab.Modules.Identity.Features.v1.Impersonation.EndImpersonation;
+using Trislab.Modules.Identity.Features.v1.Impersonation.Handoff;
 using Trislab.Modules.Identity.Features.v1.Impersonation.AnswerImpersonationRequest;
 using Trislab.Modules.Identity.Features.v1.Impersonation.GetImpersonationRequests;
 using Trislab.Modules.Identity.Features.v1.Impersonation.RequestImpersonation;
@@ -354,6 +355,8 @@ public class IdentityModule : IModule
         // impersonation
         group.MapStartImpersonationEndpoint();
         group.MapEndImpersonationEndpoint();
+        group.MapIssueImpersonationHandoffEndpoint();
+        group.MapRedeemImpersonationHandoffEndpoint();
         group.MapGetImpersonationGrantsEndpoint();
         group.MapRevokeImpersonationGrantEndpoint();
         group.MapRequestImpersonationEndpoint();

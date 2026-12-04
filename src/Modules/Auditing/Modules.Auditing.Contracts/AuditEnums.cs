@@ -84,6 +84,8 @@ public enum SecurityAction
     SignInLinked = 48,
     SignInPolicyChanged = 49,
     SignInUnlinked = 50,
+    ImpersonationHandoffIssued = 51,
+    ImpersonationHandoffRedeemed = 52,
 }
 
 /// <summary>

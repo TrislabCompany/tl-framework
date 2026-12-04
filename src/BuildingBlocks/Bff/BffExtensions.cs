@@ -40,7 +40,7 @@ public static class BffDefaults
 /// then holds only a session cookie: the BFF signs in through the API, keeps the tokens, refreshes them, revokes the
 /// session at sign-out, and forwards <c>/api</c> with the session's bearer and the app's name.
 /// </summary>
-public static class BffExtensions
+public static partial class BffExtensions
 {
     public static IServiceCollection AddTrislabBff(this IServiceCollection services, IConfiguration configuration)
     {
@@ -80,6 +80,8 @@ public static class BffExtensions
         endpoints.MapPost("/bff/sso/{provider}/link", SsoLinkFormAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/sso/{provider}/callback", SsoCallbackAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/sso/two-factor", SsoTwoFactorAsync).ExcludeFromDescription();
+        endpoints.MapPost("/bff/impersonation/handoff", ImpersonationHandoffAsync).ExcludeFromDescription();
+        endpoints.MapPost("/bff/impersonation/redeem", ImpersonationRedeemAsync).ExcludeFromDescription();
         endpoints.Map("/api/{**rest}", ForwardAsync).ExcludeFromDescription();
         return endpoints;
     }
@@ -94,11 +96,13 @@ public static class BffExtensions
             context.Response.Cookies.Delete(options.Value.CookieName, BffDefaults.SessionCookie(null));
         }
 
+        var impersonating = session?.Impersonation is not null;
+
         // After SSO, an account with an authenticator app gives its code, and a user with several tenants and no
         // default chooses one, as after a password sign-in.
         var choice = session is null ? sso.ReadChoice(context) : null;
         var twoFactorRequired = session is null && await sso.ReadPendingAsync(context).ConfigureAwait(false) is not null;
-        return Results.Ok(new { isSignedIn = session is not null, tenantSelection = choice, twoFactorRequired });
+        return Results.Ok(new { isSignedIn = session is not null, impersonating, tenantSelection = choice, twoFactorRequired });
     }
 
     private static IResult SsoLogin(string provider, string? returnUrl, string? tenant, IOptions<BffOptions> options) =>
@@ -248,6 +252,9 @@ public static class BffExtensions
             var session = await tokens.GetFreshAsync(sessionId, context.RequestAborted).ConfigureAwait(false);
             if (session is not null)
             {
+                // A running impersonation ends in the API first (its grant ends and the end is audited); an
+                // impersonation-only session has no tokens of its own to revoke.
+                await tokens.EndImpersonationAsync(session, context.RequestAborted).ConfigureAwait(false);
                 await tokens.RevokeAsync(session, context.RequestAborted).ConfigureAwait(false);
             }
 
@@ -283,8 +290,8 @@ public static class BffExtensions
         }
 
         var path = request.Path.Value ?? string.Empty;
-        if (string.Equals(path, o.SsoRoute, StringComparison.OrdinalIgnoreCase)
-            || (HttpMethods.IsPost(request.Method) && string.Equals(path, o.SsoLinkRoute, StringComparison.OrdinalIgnoreCase)))
+        if (IsRoute(path, o.SsoRoute)
+            || (HttpMethods.IsPost(request.Method) && IsRoute(path, o.SsoLinkRoute)))
         {
             // Only the BFF itself sends an ID token to either, after the code flow: from anyone else a token without
             // the flow's state, nonce and PKCE would become a session or a link.
@@ -292,7 +299,15 @@ public static class BffExtensions
             return;
         }
 
-        if (!passThrough && string.Equals(path, o.RefreshRoute, StringComparison.OrdinalIgnoreCase))
+        if (IsRoute(path, o.Impersonation.RedeemRoute) || IsRoute(path, o.Impersonation.HandoffRoute))
+        {
+            // Only the BFF asks for a handoff code (for a target it knows) and redeems one: a redeem answers a token,
+            // which the browser never gets.
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        if (!passThrough && IsRoute(path, o.RefreshRoute))
         {
             // The BFF refreshes; a browser session has no refresh token to send.
             context.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -315,9 +330,27 @@ public static class BffExtensions
             }
         }
 
-        var isTokenRoute = !passThrough && HttpMethods.IsPost(request.Method)
-            && o.TokenRoutes.Any(r => string.Equals(r, path, StringComparison.OrdinalIgnoreCase));
-        var transformer = new BffTransformer(o, store, session?.AccessToken, passThrough, isTokenRoute, sessionId);
+        var kind = BffRouteKind.Plain;
+        if (!passThrough && HttpMethods.IsPost(request.Method))
+        {
+            if (IsRoute(path, o.Impersonation.EndRoute))
+            {
+                // The BFF ends the impersonation itself: the API's answer is the user's own tokens, which it never needs.
+                await EndImpersonationAsync(context, tokens, store, o, sessionId, session).ConfigureAwait(false);
+                return;
+            }
+
+            if (IsRoute(path, o.Impersonation.StartRoute))
+            {
+                kind = BffRouteKind.ImpersonationStart;
+            }
+            else if (o.TokenRoutes.Any(r => IsRoute(path, r)))
+            {
+                kind = BffRouteKind.Token;
+            }
+        }
+
+        var transformer = new BffTransformer(o, store, session, passThrough, kind, sessionId);
 
         var error = await forwarder.SendAsync(context, channel.ApiBaseAddress.ToString(), channel.Invoker,
             ForwarderRequestConfig.Empty, transformer, context.RequestAborted).ConfigureAwait(false);
@@ -327,6 +360,148 @@ public static class BffExtensions
         }
     }
 
+    /// <summary>
+    /// Whether a request path is a configured route. A trailing slash and the case do not matter: the API's routing
+    /// ignores both, so a route the BFF recognises must too, or a variant would slip by.
+    /// </summary>
+    private static bool IsRoute(string path, string route) =>
+        string.Equals(Canonical(path), Canonical(route), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Without a trailing slash, and with the API version segment (<c>v1</c>, <c>v1.0</c>, <c>V1</c>) as <c>v</c>.</summary>
+    private static string Canonical(string path) => VersionSegment().Replace(path.TrimEnd('/'), "/api/v");
+
+    [System.Text.RegularExpressions.GeneratedRegex("^/api/v[0-9]+(\\.[0-9]+)?(?=/)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex VersionSegment();
+
+    private static async Task EndImpersonationAsync(
+        HttpContext context, BffTokenService tokens, BffSessionStore store, BffOptions o, string? sessionId, BffSession? session)
+    {
+        if (sessionId is null || session?.Impersonation is null)
+        {
+            await Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "There is no impersonation to end.")
+                .ExecuteAsync(context).ConfigureAwait(false);
+            return;
+        }
+
+        if (!await tokens.EndImpersonationAsync(session, context.RequestAborted).ConfigureAwait(false))
+        {
+            // The API could not end it: it stays, so the user can try again (signing out ends it too).
+            await Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The impersonation could not be ended. Try again.")
+                .ExecuteAsync(context).ConfigureAwait(false);
+            return;
+        }
+
+        // A new id, like at the start: the id of an impersonation is worth nothing after it.
+        await store.RemoveAsync(sessionId, context.RequestAborted).ConfigureAwait(false);
+        var restored = !session.IsImpersonationOnly;
+        if (restored)
+        {
+            var id = BffSessionStore.NewId();
+            await store.SetAsync(id, session with { Impersonation = null }, context.RequestAborted).ConfigureAwait(false);
+            context.Response.Cookies.Append(o.CookieName, id,
+                BffDefaults.SessionCookie(new DateTimeOffset(session.RefreshTokenExpiresAtUtc, TimeSpan.Zero)));
+        }
+        else
+        {
+            context.Response.Cookies.Delete(o.CookieName, BffDefaults.SessionCookie(null));
+        }
+
+        await Results.Ok(new { restored }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Hands the session's impersonation to another app of the product: answers a one-time code and the address of
+    /// that app's redeem page, for the page to post to. The code is not a token, and the browser names a target, never
+    /// an address.
+    /// </summary>
+    private static async Task<IResult> ImpersonationHandoffAsync(
+        HttpContext context, BffTokenService tokens, IOptions<BffOptions> options, ImpersonationHandoffRequest? body)
+    {
+        if (!HasCsrfHeader(context))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "The X-CSRF header is missing.");
+        }
+
+        var o = options.Value;
+        var sessionId = context.Request.Cookies[o.CookieName];
+        var session = sessionId is null ? null : await tokens.GetFreshAsync(sessionId, context.RequestAborted).ConfigureAwait(false);
+        if (session?.Impersonation is null)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "There is no impersonation to hand over.");
+        }
+
+        if (string.IsNullOrWhiteSpace(body?.Target) || !o.Impersonation.Targets.TryGetValue(body.Target, out var target) || target.RedeemUrl is null)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Unknown target.");
+        }
+
+        var app = BffImpersonationOptions.NormalizeApp(target.App ?? body.Target)!;
+        var handoff = await tokens.IssueHandoffAsync(session, app, context.RequestAborted).ConfigureAwait(false);
+        return handoff is null
+            ? Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The impersonation could not be handed over.")
+            : Results.Ok(new { url = target.RedeemUrl.ToString(), code = handoff.Code, expiresAt = handoff.ExpiresAtUtc });
+    }
+
+    /// <summary>
+    /// The page the admin console posts a handoff code to (a form, so the browser navigates here): the BFF redeems the
+    /// code with the API, keeps the impersonation in a new session of its own, sets its cookie and redirects. The
+    /// request must come from an allowed origin; any other redeems nothing.
+    /// </summary>
+    private static async Task<IResult> ImpersonationRedeemAsync(
+        HttpContext context, BffTokenService tokens, BffSessionStore store, IOptions<BffOptions> options)
+    {
+        var o = options.Value;
+        if (o.Impersonation.AllowedOrigins.Count == 0)
+        {
+            return Results.NotFound();
+        }
+
+        // A browser names the page's origin on every cross-site post; one that names none, or another, is not the
+        // admin console handing over, whatever the form carries.
+        var origin = context.Request.Headers.Origin.ToString();
+        if (!o.Impersonation.AllowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "The handoff did not come from an allowed origin.");
+        }
+
+        if (!context.Request.HasFormContentType)
+        {
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+        }
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
+        string? code = form["code"];
+        var session = !string.IsNullOrEmpty(code) && IsHandoffCode(code)
+            ? await tokens.RedeemHandoffAsync(code, context, context.RequestAborted).ConfigureAwait(false)
+            : null;
+        if (session is null)
+        {
+            return Results.Redirect(BffSso.LocalOrRoot(o.Impersonation.ErrorPath) + "?impersonation=refused");
+        }
+
+        // Whatever the browser was signed in as is replaced: its old session ends in the API, and the new id is new.
+        if (context.Request.Cookies[o.CookieName] is { } previousId)
+        {
+            if (await store.GetAsync(previousId, context.RequestAborted).ConfigureAwait(false) is { } previous)
+            {
+                await tokens.EndImpersonationAsync(previous, context.RequestAborted).ConfigureAwait(false);
+                await tokens.RevokeAsync(previous, context.RequestAborted).ConfigureAwait(false);
+            }
+
+            await store.RemoveAsync(previousId, context.RequestAborted).ConfigureAwait(false);
+        }
+
+        var sessionId = BffSessionStore.NewId();
+        await store.SetAsync(sessionId, session, context.RequestAborted).ConfigureAwait(false);
+        context.Response.Cookies.Append(o.CookieName, sessionId,
+            BffDefaults.SessionCookie(new DateTimeOffset(session.RefreshTokenExpiresAtUtc, TimeSpan.Zero)));
+        return Results.Redirect(BffSso.LocalOrRoot(o.Impersonation.LandingPath));
+    }
+
+    /// <summary>A handoff code is 43 URL-safe characters; anything else is not worth a call to the API.</summary>
+    private static bool IsHandoffCode(string code) =>
+        code.Length == 43 && code.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
     private static bool HasCsrfHeader(HttpContext context) =>
         context.Request.Headers.TryGetValue(BffDefaults.CsrfHeader, out var value) && !string.IsNullOrWhiteSpace(value);
 }
@@ -334,3 +509,6 @@ public static class BffExtensions
 /// <summary>The body of <c>POST /bff/sso/two-factor</c>.</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Instantiated by minimal-API body binding")]
 internal sealed record SsoTwoFactorRequest(string? Code);
+
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Performance", "CA1812:AvoidUninstantiatedInternalClasses", Justification = "Instantiated by minimal-API body binding")]
+internal sealed record ImpersonationHandoffRequest(string? Target);

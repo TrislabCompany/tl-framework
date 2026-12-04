@@ -27,6 +27,7 @@ public sealed class IdentityGlobalEntitiesTests
         "PasswordHistory",
         "ImpersonationGrant",
         "ImpersonationRequest",
+        "ImpersonationHandoff",
         "SignInSelection",
         "UsedSsoToken",
         "SsoLinkBlock",

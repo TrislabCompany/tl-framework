@@ -7,14 +7,14 @@ namespace Trislab.Modules.Identity.Authorization;
 
 /// <summary>
 /// The rule that impersonation only reads (D-44): a request carrying an impersonation token (<c>act_sub</c>) may use
-/// the safe methods, end the impersonation, get an SSE stream token and connect to the realtime hub (whose calls
+/// the safe methods, end the impersonation, hand it to another app (a code, no data change), get an SSE stream token and connect to the realtime hub (whose calls
 /// <see cref="ImpersonationHubFilter"/> checks); every other write is refused. Routing runs
 /// before module middleware, so the matched endpoint is known here.
 /// </summary>
 internal static class ImpersonationReadOnly
 {
     /// <summary>Endpoint names an impersonation token may still POST to; none of them changes tenant data.</summary>
-    private static readonly HashSet<string> AllowedWrites = new(StringComparer.Ordinal) { "EndImpersonation", "SseToken" };
+    private static readonly HashSet<string> AllowedWrites = new(StringComparer.Ordinal) { "EndImpersonation", "IssueImpersonationHandoff", "SseToken" };
 
     public static bool IsRefused(HttpContext ctx)
     {

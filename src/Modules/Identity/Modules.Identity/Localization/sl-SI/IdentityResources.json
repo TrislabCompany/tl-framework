@@ -16,6 +16,7 @@
   "Identity.SystemRolePermissionsManaged": "Dovoljenja sistemskih vlog upravlja ogrodje in jih ni mogoče spreminjati.",
   "Identity.OperationFailed": "Operacija ni uspela.",
   "Identity.NotAnImpersonationSession": "Trenutna seja ni seja prevzema identitete.",
+  "Identity.ImpersonationHandoffInvalid": "Koda za prenos ni veljavna, je že uporabljena ali je potekla.",
   "Identity.OriginalActorNotFound": "Izvirni izvajalec ni najden.",
   "Identity.ImpersonationGrantNotFound": "Odobritev prevzema identitete ni najdena.",
   "Identity.CrossTenantImpersonationRestricted": "Prevzem identitete med najemniki je omejen na operaterje platforme.",

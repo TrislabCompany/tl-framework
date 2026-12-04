@@ -55,12 +55,14 @@ import {
   listSentImpersonationRequests,
   requestImpersonation,
   resendUserConfirmationEmail,
+  startImpersonation,
   toggleUserStatus,
   type AdminUserSessionDto,
   type UserDto,
   type UserRoleDto,
 } from "../../api/identity";
-import { useIdentityPath } from "../../IdentityProvider";
+import { handOffImpersonation } from "@trislabcompany/framework-ui";
+import { useIdentityPath, useImpersonationTarget } from "../../IdentityProvider";
 import { describe, useFormat } from "../../lib/format";
 
 type DialogState =
@@ -87,6 +89,7 @@ export function UserDetailPage() {
   const queryClient = useQueryClient();
   const { me, status, can } = useSession();
   const identityPath = useIdentityPath();
+  const impersonationTarget = useImpersonationTarget();
   const [dialog, setDialog] = useState<DialogState>({ mode: "closed" });
   const [impersonationReason, setImpersonationReason] = useState("");
   const [pending, setPending] = useState<Map<string, boolean>>(new Map());
@@ -267,6 +270,23 @@ export function UserDetailPage() {
     },
   });
 
+  // The approved request starts, once. The BFF keeps the token; with a target app (the admin console's dashboard) it
+  // is handed over with a one-time code and the browser leaves for it, otherwise this app reloads as the user.
+  const startAccess = useMutation({
+    mutationFn: async (requestId: string) => {
+      await startImpersonation(requestId);
+      if (impersonationTarget) {
+        await handOffImpersonation(impersonationTarget);
+      } else {
+        window.location.assign("/");
+      }
+    },
+    onError: (err) => {
+      void queryClient.invalidateQueries({ queryKey: ["impersonation-requests", "sent"] });
+      toast.error(t("impersonate.startFailed"), { description: describe(err) });
+    },
+  });
+
   if (userQuery.isLoading) {
     return (
       <div className="space-y-6">
@@ -340,8 +360,15 @@ export function UserDetailPage() {
           <>
             {canImpersonate && user.id !== me?.id && (
               openRequest?.status === "Approved" ? (
-                <Button variant="outline" size="sm" disabled className="gap-1.5">
-                  <UserCog className="h-3.5 w-3.5" /> {t("actions.impersonateApproved")}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => startAccess.mutate(openRequest.id)}
+                  disabled={startAccess.isPending}
+                  className="gap-1.5"
+                >
+                  <UserCog className="h-3.5 w-3.5" />{" "}
+                  {startAccess.isPending ? t("actions.impersonateStarting") : t("actions.impersonateApproved")}
                 </Button>
               ) : openRequest?.status === "Pending" ? (
                 <Button variant="outline" size="sm" disabled className="gap-1.5">

@@ -98,6 +98,8 @@ public class IdentityDbContext : IdentityDbContext<TrislabUser,
 
     public DbSet<ImpersonationRequest> ImpersonationRequests => Set<ImpersonationRequest>();
 
+    public DbSet<ImpersonationHandoff> ImpersonationHandoffs => Set<ImpersonationHandoff>();
+
     /// <summary>The active members of the current tenant.</summary>
     // People only: a service account is never notified or listed as a member.
     public IQueryable<TrislabUser> ActiveMembers =>
