@@ -394,6 +394,33 @@ export async function getMyImpersonationRequests(): Promise<ImpersonationRequest
   return apiFetch<ImpersonationRequestDto[]>(`${IMPERSONATION}/requests/mine`);
 }
 
+/**
+ * Starts the impersonation of an approved request, once. The BFF keeps the read-only token in its session: the
+ * answer names who is impersonated and never carries a token, and the page's cookie now belongs to the impersonation.
+ */
+export async function startImpersonation(requestId: string, durationMinutes?: number): Promise<ImpersonationStarted> {
+  return apiFetch<ImpersonationStarted>(`${IMPERSONATION}/start`, {
+    method: "POST",
+    body: { requestId, durationMinutes },
+  });
+}
+
+/** Who is impersonated; there is no token (the BFF has it). */
+export type ImpersonationStarted = {
+  actorUserId: string;
+  actorTenantId: string;
+  impersonatedUserId: string;
+  impersonatedTenantId: string;
+};
+
+/**
+ * Ends the running impersonation: it ends in the API (audited), and the BFF restores the user's own session, or,
+ * in an app that only holds the impersonation (the dashboard after a handoff), ends the session.
+ */
+export async function endImpersonation(): Promise<{ restored: boolean }> {
+  return apiFetch<{ restored: boolean }>(`${IMPERSONATION}/end`, { method: "POST" });
+}
+
 export async function approveImpersonationRequest(id: string): Promise<ImpersonationRequestDto> {
   return apiFetch<ImpersonationRequestDto>(`${IMPERSONATION}/requests/${encodeURIComponent(id)}/approve`, {
     method: "POST",

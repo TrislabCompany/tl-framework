@@ -89,6 +89,25 @@ describe("UserDetailPage", () => {
       .toEqual({ targetUserId: ID, targetTenantId: "acme", reason: "Investigating a bug" });
   });
 
+  it("starts an approved request through the BFF, once", async () => {
+    const approved = { id: "req-1", targetUserId: ID, status: "Approved" } as ImpersonationRequestDto;
+    const { screen, api } = await renderPage(<UserDetailPage />, {
+      ...options,
+      permissions: ALL,
+      // Refused, so the test page does not navigate away; the call is what counts.
+      routes: {
+        ...routes,
+        "GET /identity/impersonation/requests": { body: [approved] },
+        "POST /identity/impersonation/start": { status: 403, body: { title: "Forbidden", status: 403 } },
+      },
+    });
+    await screen.getByRole("button", { name: "Approved: start looking in" }).click();
+    await expect
+      .poll(() => api.calls.find((c) => c.route === "POST /identity/impersonation/start")?.body)
+      .toEqual({ requestId: "req-1" });
+    await expect.element(screen.getByText("Could not start looking in")).toBeVisible();
+  });
+
   it("hides what the permissions do not allow", async () => {
     const { screen } = await renderPage(<UserDetailPage />, { ...options, permissions: ["Permissions.Users.View"] });
     await expect.element(screen.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();

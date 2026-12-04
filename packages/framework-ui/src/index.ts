@@ -71,6 +71,7 @@ export {
 export {
   acceptInvitationBySso,
   getBffSession,
+  handOffImpersonation,
   linkSsoProvider,
   readSsoError,
   signOut,

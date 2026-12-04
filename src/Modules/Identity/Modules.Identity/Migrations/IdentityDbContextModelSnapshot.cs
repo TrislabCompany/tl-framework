@@ -16,7 +16,7 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202135819_AddSsoLinkBlocks";
+    public override string LastMigrationId => "20261203164302_AddImpersonationHandoffs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -358,6 +358,38 @@ partial class IdentityDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_ImpersonationGrants_ImpersonatedTenantId_StartedAtUtc");
 
                 b.ToTable("ImpersonationGrants", "identity");
+            });
+
+        modelBuilder.Entity("Trislab.Modules.Identity.Domain.ImpersonationHandoff", b =>
+            {
+                b.Property<string>("Id")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("App")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<DateTime>("ExpiresAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("GrantJti")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTime>("IssuedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("UsedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ExpiresAtUtc");
+
+                b.ToTable("ImpersonationHandoffs", "identity");
             });
 
         modelBuilder.Entity("Trislab.Modules.Identity.Domain.ImpersonationRequest", b =>

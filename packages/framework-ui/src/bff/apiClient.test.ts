@@ -115,7 +115,7 @@ describe("createApiClient", () => {
 describe("the BFF's routes", () => {
   it("reads the session", async () => {
     const { fetch, calls } = fakeFetch(() => json({ isSignedIn: false, tenantSelection: null, twoFactorRequired: true }));
-    expect(await getBffSession({ fetch })).toEqual({ isSignedIn: false, tenantSelection: null, twoFactorRequired: true });
+    expect(await getBffSession({ fetch })).toEqual({ isSignedIn: false, impersonating: false, tenantSelection: null, twoFactorRequired: true });
     expect(calls[0].url).toBe("/bff/session");
     expect(calls[0].init.credentials).toBe("same-origin");
   });

@@ -20,6 +20,12 @@ export interface IdentityProviderProps {
   ssoProviders?: readonly SsoProvider[];
   /** The product's sign-in page, which its BFF serves; the invitation page links to it. Default `/login`. */
   signInPath?: string;
+  /**
+   * The app an impersonation started on the user page goes to, as the product's BFF names it in
+   * `Bff:Impersonation:Targets` (the admin console says `dashboard`): the BFF hands it over with a one-time code, and
+   * the browser lands there. Without it, the impersonation stays in this app and the page reloads.
+   */
+  impersonationTarget?: string;
   children: ReactNode;
 }
 
@@ -42,18 +48,21 @@ const BasePathContext = createContext("/identity");
 const NO_PROVIDERS: readonly SsoProvider[] = [];
 const SsoProvidersContext = createContext<readonly SsoProvider[]>(NO_PROVIDERS);
 const SignInPathContext = createContext("/login");
+const ImpersonationTargetContext = createContext<string | undefined>(undefined);
 
 /**
  * Wraps the routes of the module's pages, once, inside the product's `SessionProvider` (framework-ui):
  * the pages read the user and the permissions from it, and call the API through `client`.
  */
-export function IdentityProvider({ client, queryClient, basePath = "/identity", ssoProviders = NO_PROVIDERS, signInPath = "/login", children }: IdentityProviderProps) {
+export function IdentityProvider({ client, queryClient, basePath = "/identity", ssoProviders = NO_PROVIDERS, signInPath = "/login", impersonationTarget, children }: IdentityProviderProps) {
   setIdentityApiClient(client);
   return (
     <BasePathContext.Provider value={basePath.replace(/\/+$/, "")}>
       <SsoProvidersContext.Provider value={ssoProviders}>
         <SignInPathContext.Provider value={signInPath}>
-          <QueryClientProvider client={queryClient ?? moduleQueryClient()}>{children}</QueryClientProvider>
+          <ImpersonationTargetContext.Provider value={impersonationTarget}>
+            <QueryClientProvider client={queryClient ?? moduleQueryClient()}>{children}</QueryClientProvider>
+          </ImpersonationTargetContext.Provider>
         </SignInPathContext.Provider>
       </SsoProvidersContext.Provider>
     </BasePathContext.Provider>
@@ -75,4 +84,9 @@ export function useSsoProviders(): readonly SsoProvider[] {
 export function useSignInHref(): (query?: Record<string, string>) => string {
   const path = useContext(SignInPathContext);
   return (query) => (query && Object.keys(query).length > 0 ? `${path}?${new URLSearchParams(query)}` : path);
+}
+
+/** The app an impersonation is handed to (`IdentityProvider`'s `impersonationTarget`), or none. */
+export function useImpersonationTarget(): string | undefined {
+  return useContext(ImpersonationTargetContext);
 }

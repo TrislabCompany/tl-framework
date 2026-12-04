@@ -16,6 +16,7 @@
   "Identity.SystemRolePermissionsManaged": "System role permissions are managed by the framework and cannot be modified.",
   "Identity.OperationFailed": "Operation failed.",
   "Identity.NotAnImpersonationSession": "Current session is not an impersonation session.",
+  "Identity.ImpersonationHandoffInvalid": "The handoff code is invalid, used or expired.",
   "Identity.OriginalActorNotFound": "Original actor not found.",
   "Identity.ImpersonationGrantNotFound": "Impersonation grant not found.",
   "Identity.CrossTenantImpersonationRestricted": "Cross-tenant impersonation is restricted to platform operators.",

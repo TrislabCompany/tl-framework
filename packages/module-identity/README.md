@@ -5,7 +5,7 @@ The pages of the framework's Identity module, for every product that runs it: th
 | Page (`IDENTITY_ROUTES`) | Path | Needs | What it does |
 | --- | --- | --- | --- |
 | `users` | `users` | `Permissions.Users.View` | The members: search, filter by status and role, invite by e-mail, the open invitations |
-| `user` | `users/:userId` | `Permissions.Users.View` | One member: roles, activate or deactivate, sessions, a product admin's request to look in (D-44) |
+| `user` | `users/:userId` | `Permissions.Users.View` | One member: roles, activate or deactivate, sessions, a product admin's request to look in (D-44) and, once the user approved it, its start |
 | `roles`, `role` | `roles`, `roles/:roleId` | `Permissions.Roles.Update` | The tenant's roles and the permissions of each, grouped as the server's catalog lists them |
 | `groups`, `group` | `groups`, `groups/:groupId` | `Permissions.Groups.Update` | Groups with their roles and members |
 | `sessions` | `sessions` | `Permissions.Sessions.ViewAll` | Every signed-in session of the tenant; end one or all of a user's |
@@ -64,6 +64,7 @@ Both at the same framework release: this package's peer range is its own release
    - `basePath`: where the product mounts the pages; the links between them start there.
    - `ssoProviders`: the providers the product's BFF offers (its `Bff:Sso` settings), for the invitation page's "Sign in with ..." buttons and the security page's "Link ..." buttons. None by default.
    - `signInPath`: the product's sign-in page, which its BFF serves; the invitation page links to it. Default `/login`.
+   - `impersonationTarget`: the app an impersonation started on the user page goes to, as the BFF names it in `Bff:Impersonation:Targets` (the admin console says `dashboard`). The BFF hands it over with a one-time code, and the browser lands there as the user, read only. Without it, the impersonation stays in this app and the page reloads (a tenant Admin looking in as a member of their own tenant).
    - `queryClient`: the product's own TanStack Query cache, when it has one.
 
 4. **The routes:** `IDENTITY_ROUTES` are values; the product mounts the ones it offers, in its own router and layout, behind its own gate. The invitation link (`public: true`) goes outside the signed-in layout.
@@ -85,6 +86,8 @@ Both at the same framework release: this package's peer range is its own release
      IDENTITY_ROUTES.map((r) => [r.id, lazy(() => Promise.all([r.load(), loadNamespaces(r.namespaces)]).then(([page]) => page))]),
    );
    ```
+
+**Impersonation (D-44, D-46).** The user page asks a user for read-only access (a reason, recorded in the audit log); the user approves or denies it on their own page; the approved request shows "Approved: start looking in", which starts it once. No token reaches the page: the product's BFF keeps it (`.claude/rules/security.md` in tl-framework). Put `<ImpersonationBanner />` at the top of every layout, inside `IdentityProvider`: while someone looks in it says who looks in as whom and ends it (`identityApi.endImpersonation`), after which the page reloads. The BFF side is the product's `Bff:Impersonation` settings: the admin console lists `Targets:dashboard:RedeemUrl` (the dashboard's `/bff/impersonation/redeem`), and the dashboard lists the admin console's origin in `AllowedOrigins`.
 
 The API's calls are also exported (`identityApi`, `sessionsApi`, `auditsApi`, `signInPolicyApi`, `ssoLinksApi`) with the DTO types, for a product's own pages that need a user list or the roles.
 

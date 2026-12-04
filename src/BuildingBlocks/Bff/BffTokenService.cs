@@ -8,6 +8,9 @@ using Microsoft.Extensions.Options;
 
 namespace Trislab.Framework.Bff;
 
+/// <summary>A one-time code that hands an impersonation to another app, and when it stops working.</summary>
+public sealed record BffHandoff(string Code, DateTime ExpiresAtUtc);
+
 /// <summary>
 /// The BFF's own calls to the API: it refreshes a session's tokens before they expire and revokes the session at
 /// sign-out. Refreshes of one session run one at a time: the API rotates the refresh token and treats a reused one
@@ -29,7 +32,13 @@ public sealed partial class BffTokenService(
     public async Task<BffSession?> GetFreshAsync(string sessionId, CancellationToken ct)
     {
         var session = await store.GetAsync(sessionId, ct).ConfigureAwait(false);
-        if (session is null || !IsDue(session))
+        if (session is not null)
+        {
+            session = await DropOverImpersonationAsync(sessionId, session, ct).ConfigureAwait(false);
+        }
+
+        // A session that holds only an impersonation has nothing to refresh: it ends with the impersonation.
+        if (session is null || session.IsImpersonationOnly || !IsDue(session))
         {
             return session;
         }
@@ -40,7 +49,7 @@ public sealed partial class BffTokenService(
         {
             // Another request may have refreshed it while this one waited.
             session = await store.GetAsync(sessionId, ct).ConfigureAwait(false);
-            if (session is null || !IsDue(session))
+            if (session is null || session.IsImpersonationOnly || !IsDue(session))
             {
                 return session;
             }
@@ -58,6 +67,8 @@ public sealed partial class BffTokenService(
                 return session;
             }
 
+            // The user's own tokens rotate; a running impersonation goes on with its own token.
+            refreshed = refreshed with { Impersonation = session.Impersonation };
             await store.SetAsync(sessionId, refreshed, ct).ConfigureAwait(false);
             return refreshed;
         }
@@ -99,6 +110,164 @@ public sealed partial class BffTokenService(
     /// Sends a provider's ID token to the API's link route with the session's own access token, and the browser's
     /// address and user agent for the API's audit. Null when linked, else the API's error code.
     /// </summary>
+    /// <summary>
+    /// Ends a running impersonation in the API (the grant ends and the end is audited), so its token is worth
+    /// nothing. True when it is over: ended now, or already ended, expired or revoked. False when the API could not be
+    /// reached or failed, so the caller keeps the impersonation and can try again.
+    /// </summary>
+    public async Task<bool> EndImpersonationAsync(BffSession session, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (session.Impersonation is not { } impersonation)
+        {
+            return true;
+        }
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, options.Value.Impersonation.EndRoute);
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", impersonation.AccessToken);
+            AddApp(request);
+            using var response = await channel.Client.SendAsync(request, ct).ConfigureAwait(false);
+            // Only an answer that says it is over (not signed in, forbidden, not found, conflict) ends it here; a
+            // server error, a timeout or a rate limit keeps it, so the end is neither lost nor left unaudited.
+            if ((int)response.StatusCode >= 500 || response.StatusCode is System.Net.HttpStatusCode.RequestTimeout or System.Net.HttpStatusCode.TooManyRequests)
+            {
+                LogEndFailedStatus(logger, (int)response.StatusCode);
+                return false;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                // The impersonation is over already (ended, expired or revoked): nothing is left to end.
+                LogEndRefused(logger, (int)response.StatusCode);
+                return true;
+            }
+
+            // The API answers the user's own tokens, with a new session. The BFF still has the original, so the new
+            // one is revoked at once rather than left alive for nobody.
+            using var answer = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct)
+                .ConfigureAwait(false);
+            if (FromTokenAnswer(answer.RootElement) is { } issued)
+            {
+                await RevokeAsync(issued, ct).ConfigureAwait(false);
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            LogEndFailed(logger, ex);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Asks the API for a one-time code that hands the session's impersonation to <paramref name="app"/>; null when
+    /// the API refused or could not be reached.
+    /// </summary>
+    public async Task<BffHandoff?> IssueHandoffAsync(BffSession session, string app, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (session.Impersonation is not { } impersonation)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, options.Value.Impersonation.HandoffRoute)
+            {
+                Content = JsonContent.Create(new { app }),
+            };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", impersonation.AccessToken);
+            AddApp(request);
+            using var response = await channel.Client.SendAsync(request, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                LogHandoffRefused(logger, (int)response.StatusCode);
+                return null;
+            }
+
+            using var answer = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct)
+                .ConfigureAwait(false);
+            var root = answer.RootElement;
+            return root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String
+                && root.TryGetProperty("expiresAt", out var expires) && expires.TryGetDateTime(out var expiresAt)
+                    ? new BffHandoff(code.GetString()!, ToUtc(expiresAt))
+                    : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            LogHandoffFailed(logger, ex);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Exchanges a handoff code for a session that holds the impersonation, server to server: the token comes back to
+    /// the BFF and never to the browser. Null for any refusal (used, expired, another app, ended) or failure.
+    /// </summary>
+    public async Task<BffSession?> RedeemHandoffAsync(string code, HttpContext browser, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(browser);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, options.Value.Impersonation.RedeemRoute)
+            {
+                Content = JsonContent.Create(new { code }),
+            };
+            AddApp(request);
+            if (browser.Connection.RemoteIpAddress is { } ip)
+            {
+                request.Headers.TryAddWithoutValidation("X-Forwarded-For", ip.ToString());
+            }
+
+            request.Headers.TryAddWithoutValidation("User-Agent", browser.Request.Headers.UserAgent.ToString());
+            using var response = await channel.Client.SendAsync(request, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                LogRedeemRefused(logger, (int)response.StatusCode);
+                return null;
+            }
+
+            using var answer = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct)
+                .ConfigureAwait(false);
+            var root = answer.RootElement;
+            return root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("accessToken", out var token) && token.ValueKind == JsonValueKind.String
+                && root.TryGetProperty("accessTokenExpiresAt", out var expires) && expires.TryGetDateTime(out var expiresAt)
+                    ? BffSession.OfImpersonation(new BffImpersonation(token.GetString()!, ToUtc(expiresAt)))
+                    : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            LogRedeemFailed(logger, ex);
+            return null;
+        }
+    }
+
+    /// <summary>An impersonation that ran out: the user's own session is back, or, for a session that held only it, gone.</summary>
+    private async Task<BffSession?> DropOverImpersonationAsync(string sessionId, BffSession session, CancellationToken ct)
+    {
+        if (session.Impersonation is not { } impersonation
+            || impersonation.ExpiresAtUtc > timeProvider.GetUtcNow().UtcDateTime)
+        {
+            return session;
+        }
+
+        if (session.IsImpersonationOnly)
+        {
+            await store.RemoveAsync(sessionId, ct).ConfigureAwait(false);
+            return null;
+        }
+
+        var restored = session with { Impersonation = null };
+        await store.SetAsync(sessionId, restored, ct).ConfigureAwait(false);
+        return restored;
+    }
+
     public async Task<string?> LinkSsoAsync(BffSession session, string provider, string idToken, HttpContext browser, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -109,7 +278,7 @@ public sealed partial class BffTokenService(
             {
                 Content = JsonContent.Create(new { provider, idToken }),
             };
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", session.AccessToken);
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", session.Bearer);
             AddApp(request);
             if (browser.Connection.RemoteIpAddress is { } ip)
             {
@@ -325,6 +494,27 @@ public sealed partial class BffTokenService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The API refused to revoke a BFF session at sign-out ({StatusCode})")]
     private static partial void LogRevokeRefused(ILogger logger, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ending an impersonation failed in the API ({StatusCode}); it stays")]
+    private static partial void LogEndFailedStatus(ILogger logger, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The API refused to end an impersonation ({StatusCode}); it is over already")]
+    private static partial void LogEndRefused(ILogger logger, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ending an impersonation failed; it stays")]
+    private static partial void LogEndFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The API refused an impersonation handoff ({StatusCode})")]
+    private static partial void LogHandoffRefused(ILogger logger, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An impersonation handoff could not reach the API")]
+    private static partial void LogHandoffFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The API refused an impersonation handoff code ({StatusCode})")]
+    private static partial void LogRedeemRefused(ILogger logger, int statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Redeeming an impersonation handoff code could not reach the API")]
+    private static partial void LogRedeemFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The API refused an SSO sign-in ({StatusCode}, {Code})")]
     private static partial void LogSsoRefused(ILogger logger, int statusCode, string code);

@@ -10,12 +10,25 @@ namespace Trislab.Framework.Bff;
 /// Shapes one forwarded request: the session's access token as the bearer, the BFF's own app, no browser cookie;
 /// and on a token route, keeps the answer's tokens in a new session and sends the browser the rest.
 /// </summary>
+/// <summary>What the BFF does with the answer of a route it forwards.</summary>
+internal enum BffRouteKind
+{
+    /// <summary>Nothing: the answer goes to the browser as it is.</summary>
+    Plain,
+
+    /// <summary>A sign-in, tenant choice or switch: the tokens of the answer become a new session.</summary>
+    Token,
+
+    /// <summary>An impersonation start: the access token of the answer joins the session, as its impersonation.</summary>
+    ImpersonationStart,
+}
+
 internal sealed class BffTransformer(
     BffOptions options,
     BffSessionStore store,
-    string? accessToken,
+    BffSession? session,
     bool passThrough,
-    bool isTokenRoute,
+    BffRouteKind kind,
     string? previousSessionId) : HttpTransformer
 {
     private static readonly string[] TokenFields = ["accessToken", "refreshToken", "accessTokenExpiresAt", "refreshTokenExpiresAt"];
@@ -37,9 +50,9 @@ internal sealed class BffTransformer(
         // A caller with its own bearer (a script, a machine) keeps it; a browser gets its session's.
         if (!passThrough)
         {
-            proxyRequest.Headers.Authorization = accessToken is null
+            proxyRequest.Headers.Authorization = session is null
                 ? null
-                : new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+                : new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", session.Bearer);
         }
     }
 
@@ -48,7 +61,10 @@ internal sealed class BffTransformer(
     {
         await base.TransformResponseAsync(httpContext, proxyResponse, cancellationToken).ConfigureAwait(false);
 
-        if (!isTokenRoute || proxyResponse is null || !proxyResponse.IsSuccessStatusCode
+        // Defence in depth: a route the BFF does not recognise (another spelling of it) still never lets a token of a
+        // POST answer through to the browser; the tokens are stripped, and nothing becomes a session.
+        var strip = kind == BffRouteKind.Plain && !passThrough && HttpMethods.IsPost(httpContext.Request.Method);
+        if ((kind == BffRouteKind.Plain && !strip) || proxyResponse is null || !proxyResponse.IsSuccessStatusCode
             || proxyResponse.Content.Headers.ContentType?.MediaType is not { } mediaType
             || !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
         {
@@ -66,30 +82,43 @@ internal sealed class BffTransformer(
             answer = null;
         }
 
-        if (answer is JsonObject tokens
-            && BffTokenService.FromTokenAnswer(JsonSerializer.SerializeToElement(tokens)) is { } session)
+        if (answer is JsonObject tokens)
         {
-            // A new id for every sign-in, switch or impersonation: a session id known before is worth nothing after.
-            var sessionId = BffSessionStore.NewId();
-            await store.SetAsync(sessionId, session, cancellationToken).ConfigureAwait(false);
-            if (previousSessionId is not null)
+            var element = JsonSerializer.SerializeToElement(tokens);
+            BffSession? next = kind switch
             {
-                await store.RemoveAsync(previousSessionId, cancellationToken).ConfigureAwait(false);
+                BffRouteKind.ImpersonationStart => WithImpersonation(element),
+                BffRouteKind.Token => BffTokenService.FromTokenAnswer(element),
+                _ => null,
+            };
+            if (next is not null)
+            {
+                // A new id for every sign-in, switch or impersonation: a session id known before is worth nothing after.
+                var sessionId = BffSessionStore.NewId();
+                await store.SetAsync(sessionId, next, cancellationToken).ConfigureAwait(false);
+                if (previousSessionId is not null)
+                {
+                    await store.RemoveAsync(previousSessionId, cancellationToken).ConfigureAwait(false);
+                }
+
+                httpContext.Response.Cookies.Append(options.CookieName, sessionId,
+                    BffDefaults.SessionCookie(new DateTimeOffset(next.RefreshTokenExpiresAtUtc, TimeSpan.Zero)));
+                if (httpContext.Request.Cookies.ContainsKey(BffSso.ChoiceCookieName(options)))
+                {
+                    httpContext.Response.Cookies.Delete(BffSso.ChoiceCookieName(options), BffDefaults.SessionCookie(null));
+                }
             }
 
-            httpContext.Response.Cookies.Append(options.CookieName, sessionId,
-                BffDefaults.SessionCookie(new DateTimeOffset(session.RefreshTokenExpiresAtUtc, TimeSpan.Zero)));
-            if (httpContext.Request.Cookies.ContainsKey(BffSso.ChoiceCookieName(options)))
+            // A start never lets a token through, even one the BFF could not keep: the browser holds the cookie only.
+            if (next is not null || kind == BffRouteKind.ImpersonationStart || (strip && TokenFields.Any(tokens.ContainsKey)))
             {
-                httpContext.Response.Cookies.Delete(BffSso.ChoiceCookieName(options), BffDefaults.SessionCookie(null));
-            }
+                foreach (var field in TokenFields)
+                {
+                    tokens.Remove(field);
+                }
 
-            foreach (var field in TokenFields)
-            {
-                tokens.Remove(field);
+                body = JsonSerializer.SerializeToUtf8Bytes(tokens);
             }
-
-            body = JsonSerializer.SerializeToUtf8Bytes(tokens);
         }
 
         httpContext.Response.Headers.Remove("Transfer-Encoding");
@@ -97,5 +126,23 @@ internal sealed class BffTransformer(
         httpContext.Response.ContentType ??= MediaTypeNames.Application.Json;
         await httpContext.Response.Body.WriteAsync(body, cancellationToken).ConfigureAwait(false);
         return false;
+    }
+
+    /// <summary>
+    /// The user's session with the impersonation of a start's answer (an access token and no refresh token) added,
+    /// or null when there is no session to add it to, or the user is already impersonating.
+    /// </summary>
+    private BffSession? WithImpersonation(JsonElement answer)
+    {
+        if (session is null || session.Impersonation is not null || session.IsImpersonationOnly
+            || answer.ValueKind != JsonValueKind.Object
+            || !answer.TryGetProperty("accessToken", out var access) || access.ValueKind != JsonValueKind.String
+            || !answer.TryGetProperty("accessTokenExpiresAt", out var expires) || !expires.TryGetDateTime(out var expiresAt))
+        {
+            return null;
+        }
+
+        var utc = expiresAt.Kind == DateTimeKind.Local ? expiresAt.ToUniversalTime() : DateTime.SpecifyKind(expiresAt, DateTimeKind.Utc);
+        return session with { Impersonation = new BffImpersonation(access.GetString()!, utc) };
     }
 }

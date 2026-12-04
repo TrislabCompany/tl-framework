@@ -7,6 +7,8 @@ import { apiErrorFrom, asApiError, CSRF_HEADER } from "./apiClient";
 /** What `/bff/session` says about this browser. */
 export interface BffSession {
   isSignedIn: boolean;
+  /** A product admin is looking in as a user (read only, D-44); the BFF holds the impersonation's token. */
+  impersonating: boolean;
   /** After an SSO sign-in, a user with several tenants and no default chooses one (`/identity/token/select`). */
   tenantSelection: unknown;
   /** After an SSO sign-in, an account with an authenticator app gives its code (`submitSsoTwoFactor`). */
@@ -33,6 +35,7 @@ export async function getBffSession(options: BffOptions = {}): Promise<BffSessio
   const body = (await response.json()) as Partial<BffSession>;
   return {
     isSignedIn: body.isSignedIn === true,
+    impersonating: body.impersonating === true,
     tenantSelection: body.tenantSelection ?? null,
     twoFactorRequired: body.twoFactorRequired === true,
   };
@@ -114,6 +117,32 @@ export function linkSsoProvider(provider: string, options: { returnUrl?: string;
   postForm(options.document ?? document, `/bff/sso/${encodeURIComponent(provider)}/link`, {
     returnUrl: localPath(options.returnUrl),
   });
+}
+
+/**
+ * Hands the running impersonation to another app of the product (the admin console's to the dashboard), without a
+ * token in the browser: the BFF asks the API for a one-time code, and the browser posts it, in a form, to the other
+ * app's BFF, which redeems it with the API and starts its own session there. `target` names an app the BFF is
+ * configured to hand over to (`Bff:Impersonation:Targets`); the page never names an address.
+ */
+export async function handOffImpersonation(
+  target: string,
+  options: BffOptions & { document?: Document } = {},
+): Promise<void> {
+  let response: Response;
+  try {
+    response = await (options.fetch ?? fetch)("/bff/impersonation/handoff", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", [CSRF_HEADER]: "1" },
+      credentials: "same-origin",
+      body: JSON.stringify({ target }),
+    });
+  } catch (error) {
+    throw asApiError(error);
+  }
+  if (!response.ok) throw await apiErrorFrom("POST", "/bff/impersonation/handoff", response);
+  const { url, code } = (await response.json()) as { url: string; code: string };
+  postForm(options.document ?? document, url, { code });
 }
 
 function postForm(doc: Document, action: string, fields: Record<string, string>): void {

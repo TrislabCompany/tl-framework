@@ -39,9 +39,13 @@ public sealed class BffOptions : IValidatableObject
         "/api/v1/identity/token/issue",
         "/api/v1/identity/token/select",
         "/api/v1/identity/token/switch",
-        "/api/v1/identity/impersonation/start",
-        "/api/v1/identity/impersonation/end",
     ];
+
+    /// <summary>
+    /// Impersonation (D-44, D-46): the BFF keeps an impersonation's token in the session and hands it to another
+    /// app with a one-time code. The routes of the start and the end are recognised, not just forwarded.
+    /// </summary>
+    public BffImpersonationOptions Impersonation { get; } = new();
 
     /// <summary>The API's refresh route: the BFF refreshes, so a browser session never calls it.</summary>
     [Required]
@@ -78,6 +82,33 @@ public sealed class BffOptions : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        foreach (var (name, target) in Impersonation.Targets)
+        {
+            if (target.RedeemUrl is not { IsAbsoluteUri: true } redeem
+                || (!string.Equals(redeem.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && !redeem.IsLoopback))
+            {
+                yield return new ValidationResult(
+                    $"Bff:Impersonation:Targets:{name}:RedeemUrl must be an absolute https address (http only on localhost).", [nameof(Impersonation)]);
+            }
+
+            if (BffImpersonationOptions.NormalizeApp(target.App ?? name) is null)
+            {
+                yield return new ValidationResult($"Bff:Impersonation:Targets:{name} must name the app admin or dashboard.", [nameof(Impersonation)]);
+            }
+        }
+
+        foreach (var origin in Impersonation.AllowedOrigins)
+        {
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback)
+                || uri.PathAndQuery != "/"
+                || origin[^1] == '/')
+            {
+                yield return new ValidationResult(
+                    $"Bff:Impersonation:AllowedOrigins: '{origin}' must be an origin (https://host[:port], no path).", [nameof(Impersonation)]);
+            }
+        }
+
         foreach (var (name, provider) in Sso)
         {
             if (provider.Authority is not { IsAbsoluteUri: true } authority
@@ -119,4 +150,65 @@ public sealed class BffSsoProvider
     /// e-mail address <c>email</c>.
     /// </summary>
     public IList<string> Scopes { get; } = [];
+}
+
+/// <summary>Impersonation settings of a BFF (<c>Bff:Impersonation</c>).</summary>
+public sealed class BffImpersonationOptions
+{
+    /// <summary>The API's start route. The BFF keeps the token it answers and never gives it to the browser.</summary>
+    [Required]
+    public string StartRoute { get; set; } = "/api/v1/identity/impersonation/start";
+
+    /// <summary>The API's end route. The BFF answers it itself, and ends the impersonation in the API.</summary>
+    [Required]
+    public string EndRoute { get; set; } = "/api/v1/identity/impersonation/end";
+
+    /// <summary>The API's handoff route. Closed to the browser (404): only the BFF asks, for a target it knows.</summary>
+    [Required]
+    public string HandoffRoute { get; set; } = "/api/v1/identity/impersonation/handoff";
+
+    /// <summary>The API's redeem route. Closed to the browser (404): only the BFF redeems.</summary>
+    [Required]
+    public string RedeemRoute { get; set; } = "/api/v1/identity/impersonation/handoff/redeem";
+
+    /// <summary>
+    /// The apps this BFF can hand an impersonation to, by name (the admin console lists <c>dashboard</c>). A browser
+    /// names a target; it never gives an address.
+    /// </summary>
+    public Dictionary<string, BffImpersonationTarget> Targets { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The origins whose pages may post a handoff code to this BFF (the admin console's, for the dashboard). Empty
+    /// closes <c>/bff/impersonation/redeem</c> (404), which is the default: only a BFF that expects a handoff opens it.
+    /// </summary>
+    public IList<string> AllowedOrigins { get; } = [];
+
+    /// <summary>Where the browser lands after a handoff (a local path).</summary>
+    [Required]
+    public string LandingPath { get; set; } = "/";
+
+    /// <summary>Where it lands when the code was refused; <c>?impersonation=refused</c> is added (a local path).</summary>
+    [Required]
+    public string ErrorPath { get; set; } = "/";
+
+    /// <summary>The name of an app (<c>admin</c> or <c>dashboard</c>), or null.</summary>
+    internal static string? NormalizeApp(string? app)
+    {
+        if (string.Equals(app, "admin", StringComparison.OrdinalIgnoreCase))
+        {
+            return "admin";
+        }
+
+        return string.Equals(app, "dashboard", StringComparison.OrdinalIgnoreCase) ? "dashboard" : null;
+    }
+}
+
+/// <summary>An app an impersonation can be handed to.</summary>
+public sealed class BffImpersonationTarget
+{
+    /// <summary>The target BFF's redeem page, <c>https://dashboard.example.com/bff/impersonation/redeem</c>.</summary>
+    public Uri? RedeemUrl { get; set; }
+
+    /// <summary>The app the code is for (<c>admin</c> or <c>dashboard</c>); the target's name by default.</summary>
+    public string? App { get; set; }
 }

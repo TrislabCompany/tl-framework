@@ -62,6 +62,8 @@ export const ME: Me = {
 export interface RenderPageOptions {
   /** The API's answers besides the session's. */
   routes?: FakeRoutes;
+  /** The signed-in user (`ME` by default). */
+  me?: Me;
   /** The permissions of the signed-in user; every one the page needs by default. */
   permissions?: string[];
   /** Signed out: the BFF answers 401 for /identity/me. */
@@ -80,7 +82,7 @@ let run = 0;
 export async function renderPage(ui: ReactNode, options: RenderPageOptions = {}) {
   const permissions = options.permissions ?? [];
   const api = fakeApi({
-    "GET /identity/me": options.signedOut ? { status: 401, body: { title: "Unauthorized" } } : { body: ME },
+    "GET /identity/me": options.signedOut ? { status: 401, body: { title: "Unauthorized" } } : { body: options.me ?? ME },
     "GET /identity/permissions": options.signedOut ? { status: 401, body: { title: "Unauthorized" } } : { body: permissions },
     ...options.routes,
   });
