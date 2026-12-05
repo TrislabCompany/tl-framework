@@ -136,6 +136,44 @@ internal sealed class RedactionEnricher : ILogEventEnricher
 }
 
 /// <summary>
+/// Wraps a sink (the OTLP log export) and replaces an exception whose text holds an e-mail address, a token or another
+/// secret with one that carries the redacted text; the properties are redacted by <see cref="RedactionEnricher"/>.
+/// </summary>
+internal sealed class ExceptionRedactingSink(global::Serilog.Core.Logger inner) : ILogEventSink, IDisposable
+{
+    public void Emit(LogEvent logEvent)
+    {
+        ArgumentNullException.ThrowIfNull(logEvent);
+
+        var exception = logEvent.Exception;
+        if (exception is not null)
+        {
+            var text = exception.ToString();
+            var redacted = PersonalDataRedactor.RedactText(text);
+            if (!string.Equals(text, redacted, StringComparison.Ordinal))
+            {
+                var wrapped = new RedactedException(exception.GetType().FullName ?? "Exception", PersonalDataRedactor.RedactText(exception.Message) ?? string.Empty, redacted!);
+                logEvent = logEvent.TraceId is { } traceId && logEvent.SpanId is { } spanId
+                    ? new LogEvent(logEvent.Timestamp, logEvent.Level, wrapped, logEvent.MessageTemplate, logEvent.Properties.Select(p => new LogEventProperty(p.Key, p.Value)), traceId, spanId)
+                    : new LogEvent(logEvent.Timestamp, logEvent.Level, wrapped, logEvent.MessageTemplate, logEvent.Properties.Select(p => new LogEventProperty(p.Key, p.Value)));
+            }
+        }
+
+        inner.Write(logEvent);
+    }
+
+    public void Dispose() => inner.Dispose();
+}
+
+#pragma warning disable CA1032, CA1064, S3871 // Never thrown: only handed to a log sink in place of the original.
+/// <summary>An exception as the redaction left it: the original's type and redacted message and text.</summary>
+internal sealed class RedactedException(string typeName, string message, string text) : Exception($"{typeName}: {message}")
+{
+    public override string ToString() => text;
+}
+#pragma warning restore CA1032, CA1064, S3871
+
+/// <summary>
 /// Wraps the console's formatter and replaces an e-mail address in the whole line, which also covers an exception's
 /// message and stack trace that a property check cannot reach. This is what the platform collects.
 /// </summary>

@@ -67,7 +67,10 @@ public static class Extensions
             // wins, otherwise the configured exporter endpoint is used when Exporter.Otlp.Enabled is true.
             if (otlp is not null)
             {
-                logger.WriteTo.OpenTelemetry(sink =>
+                // The OTLP sink sits behind a wrapper that redacts an exception's text (the properties are redacted
+                // by the enricher), so a remote collector never gets an address or a token either.
+                var export = new LoggerConfiguration().MinimumLevel.Verbose();
+                export.WriteTo.OpenTelemetry(sink =>
                 {
                     sink.Endpoint = otlp.Endpoint;
                     sink.Protocol = otlp.Protocol;
@@ -87,6 +90,7 @@ public static class Extensions
                         sink.Headers = otlp.Headers;
                     }
                 });
+                logger.WriteTo.Sink(new ExceptionRedactingSink(export.CreateLogger()));
             }
         });
         return builder;

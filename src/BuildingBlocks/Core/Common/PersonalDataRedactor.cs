@@ -69,6 +69,43 @@ public static partial class PersonalDataRedactor
         return text;
     }
 
+    /// <summary>A query string (with or without its <c>?</c>) with every value replaced and the names kept: <c>a=[redacted]&amp;b=[redacted]</c>.</summary>
+    public static string RedactQueryString(string? query)
+    {
+        if (string.IsNullOrEmpty(query))
+        {
+            return string.Empty;
+        }
+
+        var hasMark = query[0] == '?';
+        var pairs = (hasMark ? query[1..] : query).Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(pair =>
+            {
+                var eq = pair.IndexOf('=', StringComparison.Ordinal);
+                var name = eq >= 0 ? pair[..eq] : pair;
+                return RedactText(name) + "=" + Redacted;
+            });
+        return (hasMark ? "?" : string.Empty) + string.Join('&', pairs);
+    }
+
+    /// <summary>An address with its query string redacted by <see cref="RedactQueryString"/>, its fragment cut, and any e-mail in the rest replaced.</summary>
+    public static string? RedactAddress(string? url)
+    {
+        if (string.IsNullOrEmpty(url))
+        {
+            return url;
+        }
+
+        var hash = url.IndexOf('#', StringComparison.Ordinal);
+        if (hash >= 0)
+        {
+            url = url[..hash];
+        }
+
+        var mark = url.IndexOf('?', StringComparison.Ordinal);
+        return mark < 0 ? RedactText(url) : RedactText(url[..mark]) + RedactQueryString(url[mark..]);
+    }
+
     [GeneratedRegex(
         @"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*|[Bb]earer\s+[A-Za-z0-9._~+/=-]+|(?<=[?&;\s])(?<key>token|access_token|refresh_token|id_token|code|key|apikey|secret|password)=[^&\s]+",
         RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]

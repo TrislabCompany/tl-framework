@@ -157,6 +157,9 @@ public static class Extensions
                     .AddSource("Trislab.Hangfire")
                     .AddSource(CachingTelemetry.ActivitySourceName);
 
+                // Before the exporter, so it only ever sees redacted spans.
+                tracing.AddProcessor(new PersonalDataTraceProcessor());
+
                 if (exportOtlp)
                 {
                     tracing.AddOtlpExporter(otlp =>
