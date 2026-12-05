@@ -52,7 +52,7 @@ public sealed class ConfigManifest
     /// <summary>
     /// Renders the settings as a Markdown table, in the order of the manifest, with the lines separated by <c>\n</c>.
     /// Columns: key, variable, type, default, set by, environments, description. A secret shows as "(secret)" after
-    /// its type; a required setting shows "required" in place of a default.
+    /// its type; a required setting always shows "required" in place of a default. A "-" means none; an empty default shows as <c>""</c>.
     /// </summary>
     public string ToMarkdownTable()
     {
@@ -62,26 +62,40 @@ public sealed class ConfigManifest
         foreach (var s in Settings)
         {
             var type = s.Secret ? $"{s.Type} (secret)" : s.Type;
-            var value = s.Required ? "required" : "-";
+            var value = "-";
             if (s.Default is not null)
             {
-                value = Code(s.Default);
+                value = s.Default.Length == 0 ? "`\"\"`" : Code(s.Default);
+            }
+
+            if (s.Required)
+            {
+                value = "required";
             }
 
             var variable = string.IsNullOrWhiteSpace(s.Env) ? "-" : Code(s.Env);
             var environments = s.Environments.Count == 0 ? "-" : Cell(string.Join(", ", s.Environments));
             var description = string.IsNullOrWhiteSpace(s.Description) ? "-" : Cell(s.Description);
-            table.Append("\n| ").Append(string.Join(" | ", Code(s.Key), variable, Cell(type), value, Cell(s.SetBy), environments, description)).Append(" |");
+            table.Append("\n| ").Append(string.Join(" | ", Code(s.Key), variable, Cell(type), value, string.IsNullOrWhiteSpace(s.SetBy) ? "-" : Cell(s.SetBy), environments, description)).Append(" |");
         }
 
         return table.ToString();
     }
 
     private static string Cell(string text)
-        => text.Replace("|", "\\|",StringComparison.Ordinal).Replace("\r", "", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal).Trim();
+        => text.Replace("|", "\\|", StringComparison.Ordinal).Replace("\r", "", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal).Trim();
 
+    // A code span; a backtick inside makes it a double-backtick span.
     private static string Code(string text)
-        => text.Length == 0 ? "-" : "`" + Cell(text).Replace("`", "'", StringComparison.Ordinal) + "`";
+    {
+        var cell = Cell(text);
+        if (cell.Length == 0)
+        {
+            return "-";
+        }
+
+        return cell.Contains('`', StringComparison.Ordinal) ? $"`` {cell} ``" : $"`{cell}`";
+    }
 
     /// <summary>
     /// Checks the manifest on its own: a key once, a known <c>setBy</c>, at least one environment, no default
