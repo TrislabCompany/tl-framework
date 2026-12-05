@@ -56,6 +56,7 @@ Every deployed environment writes JSON lines to the console, which the platform 
 | `Tenant`, `UserId` | the signed-in user's token (`HttpRequestContextEnricher`), never the e-mail |
 | `TraceId` | the current `Activity`, also in a job or an outbox handler |
 
+- **`AddTrislabLogging` is the only registration a host needs:** it adds the HTTP context accessor its enricher reads (`LogContractTests` build a host with nothing else and log inside a request).
 - **A host does not configure the console.** It lists no `Console` sink under `Serilog:WriteTo` (every line would be written twice); its `Serilog` section only sets levels, enrichers and other sinks.
 - The whole console line goes through the redaction policy, so an e-mail in an exception message is replaced too. The OTLP log export sits behind `ExceptionRedactingSink`, which replaces an exception whose text holds an e-mail or a secret with one that carries the redacted text, keeping the original type in its message ("System.InvalidOperationException: ...") and in the property `exception.original_type`; its properties are redacted by the same enricher.
 

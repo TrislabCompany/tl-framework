@@ -98,6 +98,37 @@ public sealed class LogContractTests
         line.ShouldContain("acme");
     }
 
+    [Fact]
+    public void AddTrislabLogging_Should_NeedNoOtherRegistration_AndLogInsideARequest()
+    {
+        var original = Console.Out;
+        using var captured = new StringWriter();
+        Console.SetOut(captured);
+        try
+        {
+            // Only AddTrislabLogging: no AddHttpContextAccessor, no other framework registration.
+            var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["PLATFORM_ENVIRONMENT"] = "sandbox" });
+            builder.AddTrislabLogging();
+
+            using var host = builder.Build();
+            var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            context.Request.Method = "GET";
+            context.Request.Path = "/invoices/42";
+            host.Services.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext = context;
+
+            host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Tests").LogInformation("Inside a request");
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+
+        var line = captured.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Single(l => l.Contains("Inside a request", StringComparison.Ordinal));
+        using var json = JsonDocument.Parse(line);
+        json.RootElement.GetProperty("RequestPath").GetString().ShouldBe("/invoices/42");
+    }
+
     private static List<string> Log(Dictionary<string, string?> settings, Action<ILogger> write, bool withActivity = false)
     {
         var original = Console.Out;
@@ -107,7 +138,6 @@ public sealed class LogContractTests
         {
             var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
             builder.Configuration.AddInMemoryCollection(settings);
-            builder.Services.AddHttpContextAccessor();
             builder.AddTrislabLogging();
 
             using (var host = builder.Build())

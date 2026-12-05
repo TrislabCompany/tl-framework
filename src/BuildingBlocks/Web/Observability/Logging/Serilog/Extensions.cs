@@ -15,6 +15,9 @@ public static class Extensions
     public static IHostApplicationBuilder AddTrislabLogging(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        // What the enrichers need: the HTTP enricher reads the current request through the accessor. The other
+        // enrichers (trace id, redaction) and the console sink need nothing from the container.
+        builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<HttpRequestContextEnricher>();
 
         // Resolve OTLP log export once (env-var/config), so the sink is only added when an endpoint is available.
