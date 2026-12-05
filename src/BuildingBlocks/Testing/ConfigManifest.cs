@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -47,6 +48,40 @@ public sealed class ConfigManifest
             throw new ConfigManifestException([$"The manifest is not valid: {ex.Message}"]);
         }
     }
+
+    /// <summary>
+    /// Renders the settings as a Markdown table, in the order of the manifest, with the lines separated by <c>\n</c>.
+    /// Columns: key, variable, type, default, set by, environments, description. A secret shows as "(secret)" after
+    /// its type; a required setting shows "required" in place of a default.
+    /// </summary>
+    public string ToMarkdownTable()
+    {
+        var table = new StringBuilder();
+        table.Append("| Key | Variable | Type | Default | Set by | Environments | Description |\n");
+        table.Append("| --- | --- | --- | --- | --- | --- | --- |");
+        foreach (var s in Settings)
+        {
+            var type = s.Secret ? $"{s.Type} (secret)" : s.Type;
+            var value = s.Required ? "required" : "-";
+            if (s.Default is not null)
+            {
+                value = Code(s.Default);
+            }
+
+            var variable = string.IsNullOrWhiteSpace(s.Env) ? "-" : Code(s.Env);
+            var environments = s.Environments.Count == 0 ? "-" : Cell(string.Join(", ", s.Environments));
+            var description = string.IsNullOrWhiteSpace(s.Description) ? "-" : Cell(s.Description);
+            table.Append("\n| ").Append(string.Join(" | ", Code(s.Key), variable, Cell(type), value, Cell(s.SetBy), environments, description)).Append(" |");
+        }
+
+        return table.ToString();
+    }
+
+    private static string Cell(string text)
+        => text.Replace("|", "\\|",StringComparison.Ordinal).Replace("\r", "", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal).Trim();
+
+    private static string Code(string text)
+        => text.Length == 0 ? "-" : "`" + Cell(text).Replace("`", "'", StringComparison.Ordinal) + "`";
 
     /// <summary>
     /// Checks the manifest on its own: a key once, a known <c>setBy</c>, at least one environment, no default
