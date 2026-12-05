@@ -61,12 +61,13 @@ public static partial class BffExtensions
             sp.GetRequiredService<IOptions<BffOptions>>().Value.ApiBaseAddress!));
         services.TryAddSingleton<BffSessionStore>();
         services.TryAddSingleton<BffTokenService>();
+        services.TryAddSingleton<BffClientErrors>();
         BffSso.AddSso(services, configuration);
         return services;
     }
 
     /// <summary>
-    /// Maps <c>/bff/session</c>, <c>/bff/logout</c>, single sign-on (<c>/bff/sso/{provider}/login</c> and its
+    /// Maps <c>/bff/session</c>, <c>/bff/logout</c>, <c>/bff/client-errors</c> (the front end's errors, D-48), single sign-on (<c>/bff/sso/{provider}/login</c> and its
     /// callback) and the forwarding of <c>/api</c>.
     /// </summary>
     public static IEndpointRouteBuilder MapTrislabBff(this IEndpointRouteBuilder endpoints)
@@ -82,6 +83,8 @@ public static partial class BffExtensions
         endpoints.MapPost("/bff/sso/two-factor", SsoTwoFactorAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/impersonation/handoff", ImpersonationHandoffAsync).ExcludeFromDescription();
         endpoints.MapPost("/bff/impersonation/redeem", ImpersonationRedeemAsync).ExcludeFromDescription();
+        endpoints.MapPost(BffClientErrors.Route, (HttpContext context, BffClientErrors errors) => errors.HandleAsync(context))
+            .ExcludeFromDescription();
         endpoints.Map("/api/{**rest}", ForwardAsync).ExcludeFromDescription();
         return endpoints;
     }
@@ -502,7 +505,7 @@ public static partial class BffExtensions
     private static bool IsHandoffCode(string code) =>
         code.Length == 43 && code.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
-    private static bool HasCsrfHeader(HttpContext context) =>
+    internal static bool HasCsrfHeader(HttpContext context) =>
         context.Request.Headers.TryGetValue(BffDefaults.CsrfHeader, out var value) && !string.IsNullOrWhiteSpace(value);
 }
 

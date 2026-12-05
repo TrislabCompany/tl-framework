@@ -18,9 +18,10 @@ public sealed class IdentityMetrics : IDisposable
             description: "Number of tokens generated");
     }
 
-    public void TokenGenerated(string emailId)
+    /// <summary>Counts a token issued. No tag: a metric never carries a user, an e-mail or an address (D-48).</summary>
+    public void TokenGenerated()
     {
-        _tokensGenerated.Add(1, new KeyValuePair<string, object?>("user.email", emailId));
+        _tokensGenerated.Add(1);
     }
 
     public void Dispose()

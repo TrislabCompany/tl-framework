@@ -47,6 +47,9 @@ public sealed class BffOptions : IValidatableObject
     /// </summary>
     public BffImpersonationOptions Impersonation { get; } = new();
 
+    /// <summary>The endpoint that takes the front end's errors (<c>POST /bff/client-errors</c>), D-48.</summary>
+    public BffClientErrorOptions ClientErrors { get; } = new();
+
     /// <summary>The API's refresh route: the BFF refreshes, so a browser session never calls it.</summary>
     [Required]
     public string RefreshRoute { get; set; } = "/api/v1/identity/token/refresh";
@@ -109,6 +112,17 @@ public sealed class BffOptions : IValidatableObject
             }
         }
 
+        if (ClientErrors.MaxBodyBytes is < 256 or > 65_536)
+        {
+            yield return new ValidationResult("Bff:ClientErrors:MaxBodyBytes must be between 256 and 65536.", [nameof(ClientErrors)]);
+        }
+
+        if (ClientErrors.PerClientPerMinute < 1 || ClientErrors.TotalPerMinute < 1)
+        {
+            yield return new ValidationResult(
+                "Bff:ClientErrors:PerClientPerMinute and TotalPerMinute must be at least 1.", [nameof(ClientErrors)]);
+        }
+
         foreach (var (name, provider) in Sso)
         {
             if (provider.Authority is not { IsAbsoluteUri: true } authority
@@ -128,6 +142,23 @@ public sealed class BffOptions : IValidatableObject
             }
         }
     }
+}
+
+/// <summary>
+/// The front end's error reports (D-48): the browser posts an error to the BFF, which logs it with the app's name. The
+/// endpoint is anonymous (a page that fails before sign-in is worth knowing about), so it needs the CSRF header, takes a
+/// small body only, and is rate limited per client and in total.
+/// </summary>
+public sealed class BffClientErrorOptions
+{
+    /// <summary>The largest body the endpoint reads, in bytes; a larger one is a 413. Default 8192.</summary>
+    public int MaxBodyBytes { get; set; } = 8192;
+
+    /// <summary>The reports one client (by its address, kept in memory only) may send per minute. Default 10.</summary>
+    public int PerClientPerMinute { get; set; } = 10;
+
+    /// <summary>The reports all clients together may send per minute; more are a 429. Default 300.</summary>
+    public int TotalPerMinute { get; set; } = 300;
 }
 
 /// <summary>One identity provider of the BFF's single sign-on: a confidential client with the code flow and PKCE.</summary>
