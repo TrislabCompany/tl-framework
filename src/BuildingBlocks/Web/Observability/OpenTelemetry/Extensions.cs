@@ -1,4 +1,5 @@
 using Trislab.Framework.Caching.Telemetry;
+using Trislab.Framework.Web.Modules;
 using Mediator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -102,9 +103,6 @@ public static class Extensions
                 // Caching building block metrics (hits, misses, factory duration, invalidations).
                 metrics.AddMeter(CachingTelemetry.MeterName);
 
-                // Auditing pipeline metrics (published, dropped, flush, dead-letter).
-                metrics.AddMeter("Trislab.Modules.Auditing");
-
                 // Eventing outbox metrics (dead-letter, redrive) — string literal matches
                 // EventingTelemetry.MeterName; Web does not reference the Eventing project.
                 metrics.AddMeter("Trislab.Eventing");
@@ -159,6 +157,9 @@ public static class Extensions
                     .AddSource("Trislab.Hangfire")
                     .AddSource(CachingTelemetry.ActivitySourceName);
 
+                // Before the exporter, so it only ever sees redacted spans.
+                tracing.AddProcessor(new PersonalDataTraceProcessor());
+
                 if (exportOtlp)
                 {
                     tracing.AddOtlpExporter(otlp =>
@@ -167,6 +168,30 @@ public static class Extensions
                     });
                 }
             });
+
+        // Every module's meter and trace source (Trislab.Modules.<Name>, D-48): the module loader registers the
+        // names, so a module is never listed by hand and none is missed.
+        if (options.Metrics.Enabled)
+        {
+            builder.Services.ConfigureOpenTelemetryMeterProvider((sp, metrics) =>
+            {
+                foreach (var name in sp.GetService<ModuleTelemetryRegistry>()?.Names ?? [])
+                {
+                    metrics.AddMeter(name);
+                }
+            });
+        }
+
+        if (options.Tracing.Enabled)
+        {
+            builder.Services.ConfigureOpenTelemetryTracerProvider((sp, tracing) =>
+            {
+                foreach (var name in sp.GetService<ModuleTelemetryRegistry>()?.Names ?? [])
+                {
+                    tracing.AddSource(name);
+                }
+            });
+        }
 
         // Mediator spans (optional): add behavior in DI for pipeline spans.
         if (options.Mediator.Enabled)

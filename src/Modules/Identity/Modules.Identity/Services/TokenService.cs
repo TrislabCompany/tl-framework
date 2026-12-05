@@ -83,7 +83,7 @@ public sealed class TokenService : ITokenService
         {
             _logger.LogInformation("Issued JWT for subject {Subject}", subject);
         }
-        _metrics.TokenGenerated(subject);
+        _metrics.TokenGenerated();
 
         return (accessToken, accessTokenExpiry);
     }

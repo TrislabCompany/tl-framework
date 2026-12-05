@@ -2,7 +2,9 @@ using FluentValidation;
 using Trislab.Framework.Shared.Multitenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using System.Diagnostics.Metrics;
 using System.Reflection;
 
 namespace Trislab.Framework.Web.Modules;
@@ -11,6 +13,7 @@ public static class ModuleLoader
 {
     private static readonly List<IModule> _modules = new();
     private static readonly object _lock = new();
+    private static readonly List<string> _telemetryNames = new();
     private static bool _modulesLoaded;
 
     public static IHostApplicationBuilder AddModules(this IHostApplicationBuilder builder, params Assembly[] assemblies)
@@ -21,6 +24,9 @@ public static class ModuleLoader
         {
             if (_modulesLoaded)
             {
+                // A second host in one process (a test factory) gets no module services, as before, but its
+                // telemetry registry is registered all the same, so OpenTelemetry never silently listens to nothing.
+                builder.Services.AddSingleton(sp => new ModuleTelemetryRegistry(_telemetryNames.Distinct().ToArray(), sp.GetRequiredService<IMeterFactory>()));
                 return builder;
             }
 
@@ -32,6 +38,7 @@ public static class ModuleLoader
 
             var mode = TenancyOptions.ReadMode(builder.Configuration);
 
+            _telemetryNames.Clear();
             foreach (var moduleType in DiscoverModuleTypes(source))
             {
                 if (Activator.CreateInstance(moduleType) is not IModule module)
@@ -43,7 +50,12 @@ public static class ModuleLoader
 
                 module.ConfigureServices(builder);
                 _modules.Add(module);
+                _telemetryNames.Add(TelemetryNameOf(moduleType));
             }
+
+            // A meter and a trace source per module, named Trislab.Modules.<Name> (D-48). The loader makes them, and
+            // AddTrislabOpenTelemetry listens to exactly these names: a module registers nothing by hand.
+            builder.Services.AddSingleton(sp => new ModuleTelemetryRegistry(_telemetryNames.Distinct().ToArray(), sp.GetRequiredService<IMeterFactory>()));
 
             _modulesLoaded = true;
         }
@@ -65,6 +77,21 @@ public static class ModuleLoader
             .Where(a => DiscoverModuleTypes([a])
                 .All(t => (Activator.CreateInstance(t) as IModule)?.SupportedTenancyModes.Supports(mode) ?? false))
             .ToArray();
+    }
+
+    /// <summary>
+    /// The name a module's meter and trace source are named after (<c>Trislab.Modules.&lt;Name&gt;</c>): the type's name
+    /// without a trailing <c>Module</c>, so <c>IdentityModule</c> is <c>Identity</c>.
+    /// </summary>
+    public static string TelemetryNameOf(Type moduleType)
+    {
+        ArgumentNullException.ThrowIfNull(moduleType);
+
+        const string suffix = "Module";
+        var name = moduleType.Name;
+        return name.Length > suffix.Length && name.EndsWith(suffix, StringComparison.Ordinal)
+            ? name[..^suffix.Length]
+            : name;
     }
 
     /// <summary>Throws when <paramref name="module"/> does not support <paramref name="mode"/>.</summary>

@@ -24,12 +24,11 @@ public sealed class TokenGeneratedLogHandler
 
         if (_logger.IsEnabled(LogLevel.Information))
         {
-            // PII minimization: log the pseudonymous UserId only, not the email address.
+            // No personal data in a log (D-48): the pseudonymous UserId, never the e-mail address or the IP address.
             _logger.LogInformation(
-                "Token generated for user {UserId} with client {ClientId}, IP {IpAddress}, UserAgent {UserAgent}, expires at {ExpiresAtUtc} (fingerprint: {Fingerprint})",
+                "Token generated for user {UserId} with client {ClientId}, UserAgent {UserAgent}, expires at {ExpiresAtUtc} (fingerprint: {Fingerprint})",
                 @event.UserId,
                 @event.ClientId,
-                @event.IpAddress,
                 @event.UserAgent,
                 @event.AccessTokenExpiresAtUtc,
                 @event.TokenFingerprint);

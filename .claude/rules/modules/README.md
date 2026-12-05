@@ -14,7 +14,7 @@ Every module is built the same way, on the server and in the browser (D-45, tl-p
 - [ ] `SupportedTenancyModes` declared; single-tenant support unless it needs the tenant catalog (`architecture.md`).
 - [ ] Permissions in `.Contracts/Authorization/<Name>Permissions.cs`, registered in the module class; every endpoint `.RequirePermission(...)` or `.AllowAnonymous()` with the reason in a comment (`security.md`, `api-conventions.md`).
 - [ ] Settings as an options class, validated at start (`configuration.md`).
-- [ ] A meter and an activity source named `Trislab.Modules.<Name>` (`logging.md`, "Metrics and traces per module").
+- [ ] A meter and an activity source named `Trislab.Modules.<Name>`: the module loader makes them (`ModuleTelemetryRegistry`), the module only uses them (`logging.md`, "Metrics and traces per module"). The module type is `<Name>Module` in the assembly `Trislab.Modules.<Name>`.
 - [ ] Changes customers need to see are audited; security events always (`logging.md`, "Audit or log").
 - [ ] Translations: one JSON file per language and feature (`localization.md`).
 - [ ] People or organizations come from the party module through `PartyId`; the module's own data about them is a profile (`architecture.md`, "Shared cores").

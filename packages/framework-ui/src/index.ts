@@ -91,3 +91,15 @@ export {
   type SessionState,
   type SessionStatus,
 } from "./session/SessionProvider";
+export {
+  CLIENT_ERRORS_PATH,
+  MAX_REPORTS_PER_PAGE,
+  createClientErrorReporter,
+  installClientErrorReporting,
+  pathOnly,
+  type ClientErrorReporter,
+  type ClientErrorReporterOptions,
+  type ClientErrorSource,
+  type InstallClientErrorReportingOptions,
+} from "./bff/clientErrors";
+export { ClientErrorBoundary, reportRenderError, type ClientErrorBoundaryProps } from "./bff/ClientErrorBoundary";

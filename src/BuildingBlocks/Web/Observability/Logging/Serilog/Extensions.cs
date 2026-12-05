@@ -4,6 +4,8 @@ using Microsoft.Extensions.Hosting;
 using Serilog;
 using Serilog.Events;
 using Serilog.Filters;
+using Serilog.Formatting.Compact;
+using Serilog.Formatting.Display;
 using Serilog.Sinks.OpenTelemetry;
 
 namespace Trislab.Framework.Web.Observability.Logging.Serilog;
@@ -13,16 +15,46 @@ public static class Extensions
     public static IHostApplicationBuilder AddTrislabLogging(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        // What the enrichers need: the HTTP enricher reads the current request through the accessor. The other
+        // enrichers (trace id, redaction) and the console sink need nothing from the container.
+        builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton<HttpRequestContextEnricher>();
 
         // Resolve OTLP log export once (env-var/config), so the sink is only added when an endpoint is available.
         var otlp = ResolveOtlpLogExport(builder);
+
+        // The platform's contract (D-48): PLATFORM_ENVIRONMENT and PLATFORM_STAMP name where the app runs, and the
+        // platform runs it only with the first set. Without it the run is local and readable.
+        var platformEnvironment = builder.Configuration[LogContract.EnvironmentVariable];
+        var json = !string.IsNullOrWhiteSpace(platformEnvironment);
+        var environment = json ? platformEnvironment!.Trim() : LogContract.LocalEnvironment;
+        var stamp = string.IsNullOrWhiteSpace(builder.Configuration[LogContract.StampVariable])
+            ? null
+            : builder.Configuration[LogContract.StampVariable]!.Trim();
 
         builder.Services.AddSerilog((context, logger) =>
         {
             var httpEnricher = context.GetRequiredService<HttpRequestContextEnricher>();
             logger.ReadFrom.Configuration(builder.Configuration);
             logger.Enrich.With(httpEnricher);
+            logger.Enrich.With<TraceIdEnricher>();
+            logger.Enrich.WithProperty(LogContract.Environment, environment);
+            if (stamp is not null)
+            {
+                logger.Enrich.WithProperty(LogContract.Stamp, stamp);
+            }
+
+            // The console is the framework's, not the host's configuration: JSON lines where the platform runs the
+            // app, text on a developer's machine. A host that still lists a Console sink under Serilog:WriteTo
+            // writes every line twice; remove it.
+            logger.WriteTo.Console(
+                formatter: json
+                    ? new RedactingFormatter(new RenderedCompactJsonFormatter())
+                    : new RedactingFormatter(new MessageTemplateTextFormatter(
+                        "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")),
+                restrictedToMinimumLevel: LogEventLevel.Information);
+            // Last: the redaction sees every property the other enrichers and the LogContext added.
+            logger.Enrich.With<RedactionEnricher>();
             logger
                 .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
                 .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
@@ -38,7 +70,10 @@ public static class Extensions
             // wins, otherwise the configured exporter endpoint is used when Exporter.Otlp.Enabled is true.
             if (otlp is not null)
             {
-                logger.WriteTo.OpenTelemetry(sink =>
+                // The OTLP sink sits behind a wrapper that redacts an exception's text (the properties are redacted
+                // by the enricher), so a remote collector never gets an address or a token either.
+                var export = new LoggerConfiguration().MinimumLevel.Verbose();
+                export.WriteTo.OpenTelemetry(sink =>
                 {
                     sink.Endpoint = otlp.Endpoint;
                     sink.Protocol = otlp.Protocol;
@@ -58,6 +93,7 @@ public static class Extensions
                         sink.Headers = otlp.Headers;
                     }
                 });
+                logger.WriteTo.Sink(new ExceptionRedactingSink(export.CreateLogger()));
             }
         });
         return builder;
