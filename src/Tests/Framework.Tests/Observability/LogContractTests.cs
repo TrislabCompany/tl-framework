@@ -82,6 +82,7 @@ public sealed class LogContractTests
         string.Join("\n", lines).ShouldNotContain("jan.skof", Case.Insensitive);
         string.Join("\n", lines).ShouldNotContain("example.com", Case.Insensitive);
         string.Join("\n", lines).ShouldNotContain("203.0.113.7");
+        string.Join("\n", lines).ShouldNotContain("pw-9z");
         string.Join("\n", lines).ShouldContain("u1");
     }
 

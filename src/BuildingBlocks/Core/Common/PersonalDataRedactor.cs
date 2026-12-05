@@ -56,6 +56,12 @@ public static partial class PersonalDataRedactor
 
         if (text.Contains('@', StringComparison.Ordinal))
         {
+            // The user and password of an address (https://user:pw@host) first, so the host stays readable.
+            if (text.Contains("://", StringComparison.Ordinal))
+            {
+                text = UserInfoPattern().Replace(text, Redacted + "@");
+            }
+
             text = EmailPattern().Replace(text, RedactedEmail);
         }
 
@@ -105,6 +111,9 @@ public static partial class PersonalDataRedactor
         var mark = url.IndexOf('?', StringComparison.Ordinal);
         return mark < 0 ? RedactText(url) : RedactText(url[..mark]) + RedactQueryString(url[mark..]);
     }
+
+    [GeneratedRegex(@"(?<=://)[^\s/@?#]+@", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
+    private static partial Regex UserInfoPattern();
 
     [GeneratedRegex(
         @"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*|[Bb]earer\s+[A-Za-z0-9._~+/=-]+|(?<=[?&;\s])(?<key>token|access_token|refresh_token|id_token|code|key|apikey|secret|password)=[^&\s]+",

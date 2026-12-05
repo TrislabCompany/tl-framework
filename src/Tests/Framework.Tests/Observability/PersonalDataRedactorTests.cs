@@ -59,6 +59,18 @@ public sealed class PersonalDataRedactorTests
     public void Text_Should_LoseItsSecrets(string text, string secret) =>
         PersonalDataRedactor.RedactText(text)!.ShouldNotContain(secret);
 
+    [Theory]
+    [InlineData("GET https://user:pw@api.test/x failed", "pw")]
+    [InlineData("postgres://admin:s3cret@db.internal:5432/app", "s3cret")]
+    [InlineData("https://token@host.test/", "token")]
+    public void Text_Should_LoseTheUserInfoOfAnAddress(string text, string secret)
+    {
+        var redacted = PersonalDataRedactor.RedactText(text);
+
+        redacted!.ShouldNotContain(secret);
+        redacted!.ShouldContain("[redacted]@");
+    }
+
     [Fact]
     public void Text_Should_StayWhole_WithoutAnEmailAddress()
     {

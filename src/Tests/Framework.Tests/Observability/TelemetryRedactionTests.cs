@@ -19,6 +19,7 @@ public sealed class TelemetryRedactionTests
         activity.SetTag("url.query", "?email=jan.skof@example.com&token=abc123&page=2");
         activity.SetTag("url.full", "https://api.test/users/jan.skof@example.com?token=abc123#frag");
         activity.SetTag("http.target", "/users/jan.skof@example.com");
+        activity.SetTag("http.url", "https://user:pw@api.test/x?a=1");
         activity.SetTag("user.email", "jan.skof@example.com");
         activity.SetTag("note", "sent to jan.skof@example.com with Bearer abc.def.ghi");
         activity.SetTag("http.status_code", 200);
@@ -33,6 +34,7 @@ public sealed class TelemetryRedactionTests
         tags["url.query"].ShouldBe("?email=[redacted]&token=[redacted]&page=[redacted]");
         tags["url.full"].ShouldBe("https://api.test/users/[email]?token=[redacted]");
         tags["http.target"].ShouldBe("/users/[email]");
+        tags["http.url"].ShouldBe("https://[redacted]@api.test/x?a=[redacted]");
         tags["note"]!.ToString()!.ShouldNotContain("jan.skof");
         tags["note"]!.ToString()!.ShouldNotContain("abc.def.ghi");
         tags["http.status_code"].ShouldBe(200);
@@ -76,6 +78,8 @@ public sealed class TelemetryRedactionTests
         captured[0].Exception!.ToString().ShouldNotContain("jan.skof");
         captured[0].Exception!.Message.ShouldNotContain("jan.skof");
         captured[0].Exception!.ToString().ShouldContain("[email]");
+        captured[0].Exception!.Message.ShouldStartWith("System.InvalidOperationException: ");
+        captured[0].Properties["exception.original_type"].ToString().ShouldContain("System.InvalidOperationException");
         captured[1].Exception!.Message.ShouldBe("clean");
     }
 

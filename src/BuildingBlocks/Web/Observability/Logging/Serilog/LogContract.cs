@@ -152,10 +152,13 @@ internal sealed class ExceptionRedactingSink(global::Serilog.Core.Logger inner) 
             var redacted = PersonalDataRedactor.RedactText(text);
             if (!string.Equals(text, redacted, StringComparison.Ordinal))
             {
+                // The original type stays: in the message's prefix and in this property, so errors still group by type.
+                var properties = logEvent.Properties.Select(p => new LogEventProperty(p.Key, p.Value))
+                    .Append(new LogEventProperty("exception.original_type", new ScalarValue(exception.GetType().FullName)));
                 var wrapped = new RedactedException(exception.GetType().FullName ?? "Exception", PersonalDataRedactor.RedactText(exception.Message) ?? string.Empty, redacted!);
                 logEvent = logEvent.TraceId is { } traceId && logEvent.SpanId is { } spanId
-                    ? new LogEvent(logEvent.Timestamp, logEvent.Level, wrapped, logEvent.MessageTemplate, logEvent.Properties.Select(p => new LogEventProperty(p.Key, p.Value)), traceId, spanId)
-                    : new LogEvent(logEvent.Timestamp, logEvent.Level, wrapped, logEvent.MessageTemplate, logEvent.Properties.Select(p => new LogEventProperty(p.Key, p.Value)));
+                    ? new LogEvent(logEvent.Timestamp, logEvent.Level, wrapped, logEvent.MessageTemplate, properties, traceId, spanId)
+                    : new LogEvent(logEvent.Timestamp, logEvent.Level, wrapped, logEvent.MessageTemplate, properties);
             }
         }
 

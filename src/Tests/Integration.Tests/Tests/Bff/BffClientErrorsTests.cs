@@ -54,6 +54,7 @@ public sealed class BffClientErrorsTests : IAsyncLifetime
             stack = "Error: boom\n    at Page (page.js:1:1) for jan.skof@example.com",
             source = "error-boundary",
             route = "/invoices/42?token=secret123#frag",
+            componentStack = "at https://dev:pw-9z@cdn.test/app.js:1:1",
             appVersion = "1.2.3",
         });
 
@@ -68,6 +69,7 @@ public sealed class BffClientErrorsTests : IAsyncLifetime
         line.ShouldNotContain("jan.skof", Case.Insensitive);
         line.ShouldNotContain("example.com", Case.Insensitive);
         line.ShouldNotContain("secret123");
+        line.ShouldNotContain("pw-9z");
         line.ShouldNotContain("frag");
     }
 
