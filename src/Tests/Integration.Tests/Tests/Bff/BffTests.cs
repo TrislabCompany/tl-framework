@@ -382,7 +382,7 @@ public sealed class BffTests : IAsyncLifetime
     public async Task PlainPost_Should_StreamAnAnswerOverTheCap_Unchanged(string contentType)
     {
         var big = new byte[(2 * 1024 * 1024) + 5];
-        new Random(7).NextBytes(big);
+        System.Security.Cryptography.RandomNumberGenerator.Fill(big);
         Encoding.ASCII.GetBytes("accessToken").CopyTo(big, 100);
         var api = new StubHandler(_ => Answer(HttpStatusCode.OK, contentType, big));
         await using var bff = await StartBffAsync("admin", api);
