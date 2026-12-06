@@ -25,18 +25,18 @@ public sealed class SqlAuditSink : IAuditSink
         if (batch.Count == 0) return;
 
         // Process per-tenant so MultiTenantDbContext has an ambient tenant context.
-        foreach (var group in batch.GroupBy(e => e.TenantId))
+        // An event with no tenant (a failed sign-in, a lockout, anything before a tenant is resolved) arrives with a
+        // null or an empty TenantId: both go to the root tenant, so such events are never dropped.
+        foreach (var group in batch.GroupBy(e => string.IsNullOrEmpty(e.TenantId) ? MultitenancyConstants.Root.Id : e.TenantId))
         {
             using var scope = _scopeFactory.CreateScope();
             var store = scope.ServiceProvider.GetRequiredService<IMultiTenantStore<AppTenantInfo, string>>();
 
-            var tenantInfo = group.Key is null
-                ? await store.GetAsync(MultitenancyConstants.Root.Id, ct).ConfigureAwait(false)
-                : await store.GetAsync(group.Key, ct).ConfigureAwait(false);
+            var tenantInfo = await store.GetAsync(group.Key, ct).ConfigureAwait(false);
 
             if (tenantInfo is null)
             {
-                _log.LogWarning("Skipping audit write for tenant {TenantId} because tenant was not found.", group.Key ?? "<null>");
+                _log.LogWarning("Skipping audit write for tenant {TenantId} because tenant was not found.", group.Key);
                 continue;
             }
 
@@ -51,7 +51,7 @@ public sealed class SqlAuditSink : IAuditSink
                 ReceivedAtUtc = e.ReceivedAtUtc,
                 EventType = (int)e.EventType,
                 Severity = (byte)e.Severity,
-                TenantId = e.TenantId,
+                TenantId = string.IsNullOrEmpty(e.TenantId) ? null : e.TenantId,
                 UserId = e.UserId,
                 UserName = e.UserName,
                 TraceId = e.TraceId,

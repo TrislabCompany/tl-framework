@@ -6,7 +6,7 @@ Runs the test host (src/Tests/TestHost) as a container with its seed data, for t
 Builds the host's image, starts it with Postgres and the S3-compatible storage from
 src/Tests/TestHost/compose.yaml (`--profile container`), waits until /readyz answers, and can print an
 access token of the seeded administrator. The host migrates and seeds itself at startup
-(TestHost__Provision): the root tenant, its administrator `admin@root.com` and the roles.
+(TestHost__Provision): the root tenant, its administrator `saas@trislab.com` and the roles.
 
   up     Build the image, start the three containers, wait for /readyz. Idempotent.
   token  Print an access token of the seeded administrator on stdout (nothing else).
@@ -75,7 +75,7 @@ switch ($Action) {
         # The development password of the seeded administrator is Seed:DefaultAdminPassword in
         # src/Tests/TestHost/appsettings.Development.json.
         $dev = Get-Content (Join-Path $repo 'src/Tests/TestHost/appsettings.Development.json') -Raw | ConvertFrom-Json
-        $body = @{ email = 'admin@root.com'; password = $dev.Seed.DefaultAdminPassword } | ConvertTo-Json
+        $body = @{ email = 'saas@trislab.com'; password = $dev.Seed.DefaultAdminPassword } | ConvertTo-Json
         $r = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/v1/identity/token/issue" -Headers @{ tenant = 'root'; 'X-Trislab-App' = 'admin' } `
             -ContentType 'application/json' -Body $body
         $r.accessToken
