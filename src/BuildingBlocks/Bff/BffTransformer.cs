@@ -1,4 +1,5 @@
 using System.Net.Mime;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
@@ -84,34 +85,43 @@ internal sealed partial class BffTransformer(
             && mediaType.Contains("json", StringComparison.OrdinalIgnoreCase);
 
         // Fail closed: an answer the BFF cannot read may hold tokens, so the browser gets an error, never the raw body.
-        // An encoded answer is unreadable, on any status and any type. A token route's success answer must be JSON.
-        if (encoded || (success && !isJson && kind != BffRouteKind.Plain && await HasBodyAsync(proxyResponse, cancellationToken).ConfigureAwait(false)))
+        // An encoded answer is unreadable, on any status and any type.
+        if (encoded)
         {
-            return await RefuseAsync(httpContext, proxyResponse, encoded, cancellationToken).ConfigureAwait(false);
+            return await RefuseAsync(httpContext, true, proxyResponse, cancellationToken).ConfigureAwait(false);
         }
 
-        // Any other answer that is not JSON (a stripped POST's file, text or empty answer) goes on as it is.
-        if (!isJson)
+        var body = await proxyResponse.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        if (body.Length == 0)
         {
             return true;
         }
 
-        var body = await proxyResponse.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
         JsonNode? answer = null;
-        var unreadable = false;
-        try
+        if (isJson)
         {
-            // A UTF-8 byte order mark is legal in an answer and the parser does not skip it.
-            answer = JsonNode.Parse(SkipBom(body));
-        }
-        catch (JsonException)
-        {
-            unreadable = body.Length > 0;
+            try
+            {
+                // A UTF-8 byte order mark is legal in an answer and the parser does not skip it.
+                answer = JsonNode.Parse(SkipBom(body));
+            }
+            catch (JsonException)
+            {
+                // Handled below: unreadable.
+            }
         }
 
-        if (unreadable && success && kind != BffRouteKind.Plain)
+        if (answer is not JsonObject)
         {
-            return await RefuseAsync(httpContext, proxyResponse, encoded, cancellationToken).ConfigureAwait(false);
+            // Not a JSON object: a token route or an impersonation start never answers anything else, and any other
+            // answer goes on only when no token field name is in it, in whatever shape or encoding the bytes are.
+            var named = ContainsTokenName(body) || (answer is not null && ContainsTokenName(Encoding.UTF8.GetBytes(answer.ToJsonString())));
+            if (kind != BffRouteKind.Plain || named)
+            {
+                return await RefuseAsync(httpContext, false, proxyResponse, cancellationToken).ConfigureAwait(false);
+            }
+
+            return true;
         }
 
         if (answer is JsonObject tokens)
@@ -151,6 +161,12 @@ internal sealed partial class BffTransformer(
 
                 body = JsonSerializer.SerializeToUtf8Bytes(tokens);
             }
+
+            // A token field nested in the answer (an object or array inside) is not the BFF's to keep or strip: refuse.
+            if (ContainsTokenName(body))
+            {
+                return await RefuseAsync(httpContext, false, proxyResponse, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         httpContext.Response.Headers.Remove("Transfer-Encoding");
@@ -163,15 +179,25 @@ internal sealed partial class BffTransformer(
     private static ReadOnlySpan<byte> SkipBom(byte[] body) =>
         body.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }) ? body.AsSpan(3) : body;
 
-    private static async Task<bool> HasBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
-        (await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false)).Length > 0;
+    private static bool ContainsTokenName(byte[] body)
+    {
+        foreach (var encoding in new[] { Encoding.UTF8, Encoding.Unicode, Encoding.BigEndianUnicode })
+        {
+            var text = encoding.GetString(body);
+            if (TokenFields.Any(f => text.Contains(f, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Answers 502 in place of an answer the BFF cannot read: no cookie, no body of the API's, nothing logged of it.</summary>
     private async Task<bool> RefuseAsync(
-        HttpContext httpContext, HttpResponseMessage proxyResponse, bool encoded, CancellationToken cancellationToken)
+        HttpContext httpContext, bool encoded, HttpResponseMessage proxyResponse, CancellationToken cancellationToken)
     {
-        LogRefused(logger, kind.ToString(), httpContext.Request.Path.Value ?? string.Empty,
-            encoded ? string.Join(',', proxyResponse.Content.Headers.ContentEncoding) : "none");
+        LogRefused(logger, kind.ToString(), encoded ? string.Join(',', proxyResponse.Content.Headers.ContentEncoding) : "none");
         httpContext.Response.Clear();
         httpContext.Response.StatusCode = StatusCodes.Status502BadGateway;
         httpContext.Response.ContentType = "application/problem+json";
@@ -181,8 +207,8 @@ internal sealed partial class BffTransformer(
     }
 
     [LoggerMessage(Level = LogLevel.Warning,
-        Message = "The BFF refused an API answer it cannot read (route kind {RouteKind}, path {Path}, content-encoding {ContentEncoding}); the browser gets 502")]
-    private static partial void LogRefused(ILogger logger, string routeKind, string path, string contentEncoding);
+        Message = "The BFF refused an API answer it cannot read or that holds tokens (route kind {RouteKind}, content-encoding {ContentEncoding}); the browser gets 502")]
+    private static partial void LogRefused(ILogger logger, string routeKind, string contentEncoding);
 
     /// <summary>True when the BFF reads the answer of this request: a token route, or a POST of a browser session.</summary>
     private bool ReadsAnswer(string method) =>

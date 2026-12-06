@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Trislab.Framework.Bff;
 
 namespace Integration.Tests.Tests.Bff;
@@ -248,10 +249,32 @@ public sealed class BffTests : IAsyncLifetime
     [InlineData("/api/v1/identity/impersonation/start", "text/plain", null, "tokens")]
     [InlineData("/api/v1/other/post", "application/json", "gzip", "gzip")]
     [InlineData("/api/v1/other/post", "text/plain", "gzip", "gzip")]
+    [InlineData("/api/v1/identity/token/select", "application/json", "gzip", "gzip")]
+    [InlineData("/api/v1/identity/token/select", "application/json", "br", "junk")]
+    [InlineData("/api/v1/identity/token/switch", "application/json", "gzip", "gzip")]
+    [InlineData("/api/v1/identity/token/switch", "application/json", "br", "junk")]
+    [InlineData("/api/v1/other/post", "text/plain", null, "tokens")]
+    [InlineData("/api/v1/other/post", null, null, "tokens")]
+    [InlineData("/api/v1/other/post", "application/json", null, "broken-tokens")]
+    [InlineData("/api/v1/other/post", "application/json", null, "array")]
+    [InlineData("/api/v1/other/post", "application/json", null, "nested")]
+    [InlineData("/api/v1/other/post", "application/json", null, "escaped")]
+    [InlineData("/api/v1/other/post", "text/plain", null, "utf16")]
+    [InlineData("/api/v1/identity/token/issue", "application/json", null, "nested")]
     public async Task UnreadableSuccessAnswer_Should_NeverReachTheBrowser(string path, string? contentType, string? encoding, string body)
     {
         var raw = Encoding.UTF8.GetBytes(TokenAnswer);
-        var payload = body switch { "gzip" => Gzip(raw), "junk" => [1, 2, 3, 4], _ => raw };
+        var payload = body switch
+        {
+            "gzip" => Gzip(raw),
+            "junk" => [1, 2, 3, 4],
+            "broken-tokens" => "{\"accessToken\":\"secret-access\",".Select(c => (byte)c).ToArray(),
+            "array" => Encoding.UTF8.GetBytes("[{\"accessToken\":\"secret-access\"}]"),
+            "nested" => Encoding.UTF8.GetBytes("{\"data\":{\"accessToken\":\"secret-access\"}}"),
+            "escaped" => Encoding.UTF8.GetBytes("[{\"\\u0061ccessToken\":\"secret-access\"}]"),
+            "utf16" => Encoding.Unicode.GetBytes(TokenAnswer),
+            _ => raw,
+        };
         var seen = new List<bool>();
         var api = new StubHandler(request =>
         {
@@ -286,19 +309,102 @@ public sealed class BffTests : IAsyncLifetime
         (await response.Content.ReadAsStringAsync()).ShouldContain(json.TrimStart('\uFEFF'));
     }
 
-    [Fact]
-    public async Task FailedAnswer_Should_GoOn_WithoutTokenFields()
+    [Theory]
+    [InlineData("/api/v1/identity/token/issue", HttpStatusCode.InternalServerError)]
+    [InlineData("/api/v1/identity/token/issue", HttpStatusCode.BadRequest)]
+    [InlineData("/api/v1/identity/impersonation/start", HttpStatusCode.Forbidden)]
+    [InlineData("/api/v1/other/post", HttpStatusCode.BadRequest)]
+    public async Task FailedAnswer_Should_GoOn_WithoutTokenFields(string path, HttpStatusCode status)
     {
-        var api = new StubHandler(_ => Answer(HttpStatusCode.BadRequest, "application/json", Encoding.UTF8.GetBytes("{\"title\":\"no\",\"accessToken\":\"secret\"}")));
+        var api = new StubHandler(_ => Answer(status, "application/json", Encoding.UTF8.GetBytes("{\"title\":\"nope\",\"accessToken\":\"secret\",\"refreshToken\":\"secret\"}")));
         await using var bff = await StartBffAsync("admin", api);
+        using var browser = bff.GetTestClient();
+
+        using var response = await PostAsync(browser, path, null);
+
+        response.StatusCode.ShouldBe(status);
+        response.Headers.Contains("Set-Cookie").ShouldBeFalse();
+        (await response.Content.ReadAsStringAsync()).ShouldBe("{\"title\":\"nope\"}");
+    }
+
+    [Theory]
+    [InlineData("/api/v1/identity/token/issue", HttpStatusCode.BadRequest, "text/plain")]
+    [InlineData("/api/v1/identity/token/issue", HttpStatusCode.InternalServerError, null)]
+    [InlineData("/api/v1/identity/impersonation/start", HttpStatusCode.Forbidden, "text/plain")]
+    public async Task FailedAnswerThatIsNotJson_OnATokenRoute_Should_NeverReachTheBrowser(string path, HttpStatusCode status, string? contentType)
+    {
+        var api = new StubHandler(_ => Answer(status, contentType, Encoding.UTF8.GetBytes(TokenAnswer)));
+        await using var bff = await StartBffAsync("admin", api);
+        using var browser = bff.GetTestClient();
+
+        using var response = await PostAsync(browser, path, null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
+        (await response.Content.ReadAsStringAsync()).ShouldNotContain("secret");
+    }
+
+    [Theory]
+    [InlineData("text/plain", "plain words")]
+    [InlineData(null, "plain words")]
+    [InlineData("application/json", "{\"ok\":")]
+    [InlineData("application/octet-stream", "plain words")]
+    public async Task PlainPost_Should_AnswerAsBefore_WhenItsBodyHasNoTokenFieldNames(string? contentType, string text)
+    {
+        var api = new StubHandler(_ => Answer(HttpStatusCode.OK, contentType, Encoding.UTF8.GetBytes(text)));
+        await using var bff = await StartBffAsync("admin", api);
+        using var browser = bff.GetTestClient();
+
+        using var response = await PostAsync(browser, "/api/v1/other/post", "gzip");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(text);
+    }
+
+    [Fact]
+    public async Task Refusal_Should_LogAWarning_WithTheRouteKindAndEncoding_AndNoBody()
+    {
+        var logs = new CapturingLoggerProvider();
+        var api = new StubHandler(_ => Answer(HttpStatusCode.OK, "application/json", Gzip(Encoding.UTF8.GetBytes(TokenAnswer)), "gzip"));
+        await using var bff = await StartBffAsync("admin", api, logs);
         using var browser = bff.GetTestClient();
 
         using var response = await PostAsync(browser, "/api/v1/identity/token/issue", null);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        var body = await response.Content.ReadAsStringAsync();
-        body.ShouldContain("no");
-        body.ShouldNotContain("secret");
+        response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
+        var line = logs.Lines.Single(l => l.Category.EndsWith("BffTransformer", StringComparison.Ordinal));
+        line.Level.ShouldBe(LogLevel.Warning);
+        line.Message.ShouldContain("Token");
+        line.Message.ShouldContain("gzip");
+        line.Message.ShouldNotContain("secret");
+        line.Message.ShouldNotContain("accessToken");
+    }
+
+    private sealed record LogLine(string Category, LogLevel Level, string Message);
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        public List<LogLine> Lines { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => new Capture(this, categoryName);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Capture(CapturingLoggerProvider owner, string category) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                lock (owner.Lines)
+                {
+                    owner.Lines.Add(new LogLine(category, logLevel, formatter(state, exception)));
+                }
+            }
+        }
     }
 
     [Fact]
@@ -352,13 +458,18 @@ public sealed class BffTests : IAsyncLifetime
             Task.FromResult(answer(request));
     }
 
-    private async Task<WebApplication> StartBffAsync(string app, HttpMessageHandler? api = null)
+    private async Task<WebApplication> StartBffAsync(string app, HttpMessageHandler? api = null, ILoggerProvider? logs = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Configuration["Bff:ApiBaseAddress"] = "http://localhost/";
         builder.Configuration["Bff:App"] = app;
         builder.Services.AddSingleton(new BffApiChannel(api ?? _factory.Server.CreateHandler(), new Uri("http://localhost/")));
+        if (logs is not null)
+        {
+            builder.Logging.AddProvider(logs);
+        }
+
         builder.Services.AddTrislabBff(builder.Configuration);
 
         var bff = builder.Build();
