@@ -202,10 +202,10 @@ internal sealed partial class BffTransformer(
     internal const int MaxAnswerBytes = 1024 * 1024;
 
     /// <summary>
-    /// The answer's bytes up to <see cref="MaxAnswerBytes"/>; <c>rest</c> is the unread remainder of a longer answer,
+    /// The answer's bytes up to <see cref="MaxAnswerBytes"/>; <c>Remainder</c> is the unread remainder of a longer answer,
     /// else null.
     /// </summary>
-    private static async Task<(byte[] Body, Stream? Rest)> ReadCappedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<(byte[] Body, Stream? Remainder)> ReadCappedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var collected = new MemoryStream();
@@ -219,7 +219,7 @@ internal sealed partial class BffTransformer(
                 return (collected.ToArray(), null);
             }
 
-            collected.Write(chunk, 0, n);
+            await collected.WriteAsync(chunk.AsMemory(0, n), cancellationToken).ConfigureAwait(false);
         }
 
         return (collected.ToArray(), stream);
@@ -292,20 +292,24 @@ internal sealed partial class BffTransformer(
         var bytes = body.AsSpan();
         foreach (var field in TokenFields)
         {
-            var name = Encoding.ASCII.GetBytes(field.ToLowerInvariant());
-            for (var i = 0; i + name.Length <= bytes.Length; i++)
+            var name = Encoding.ASCII.GetBytes(field);
+            var first = name[0];
+            var start = 0;
+            while (start + name.Length <= bytes.Length)
             {
-                var at = bytes[i..].IndexOfAny((byte)char.ToLowerInvariant((char)name[0]), (byte)char.ToUpperInvariant((char)name[0]));
-                if (at < 0 || i + at + name.Length > bytes.Length)
+                var at = bytes[start..].IndexOfAny((byte)(first | 0x20), (byte)(first & ~0x20));
+                if (at < 0)
                 {
                     break;
                 }
 
-                i += at;
-                if (System.Text.Ascii.EqualsIgnoreCase(bytes.Slice(i, name.Length), name))
+                start += at;
+                if (start + name.Length <= bytes.Length && System.Text.Ascii.EqualsIgnoreCase(bytes.Slice(start, name.Length), name))
                 {
                     return true;
                 }
+
+                start++;
             }
         }
 
