@@ -171,13 +171,70 @@ public sealed class BffTests : IAsyncLifetime
         (await client.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    private async Task<WebApplication> StartBffAsync(string app)
+    [Theory]
+    [InlineData("br")]
+    [InlineData("gzip")]
+    [InlineData("gzip, deflate, br")]
+    public async Task SignIn_Should_SetTheCookie_AndKeepTheTokens_WhenTheBrowserAcceptsCompression(string acceptEncoding)
+    {
+        using var browser = _admin.GetTestClient();
+
+        using var response = await SignInAsync(browser, acceptEncoding: acceptEncoding);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        response.Headers.GetValues("Set-Cookie").ShouldContain(c => c.StartsWith(CookieName + "=", StringComparison.Ordinal));
+        response.Content.Headers.ContentEncoding.ShouldBeEmpty();
+        var body = await response.Content.ReadAsStringAsync();
+        body.ShouldNotContain("accessToken", Case.Insensitive);
+        body.ShouldNotContain("refreshToken", Case.Insensitive);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/identity/token/issue")]
+    [InlineData("/api/v1/other/post")]
+    public async Task UnreadableTokenAnswer_Should_NeverReachTheBrowser(string path)
+    {
+        var tokens = "{\"accessToken\":\"secret-access\",\"refreshToken\":\"secret-refresh\"}"u8.ToArray();
+        using var encoded = new MemoryStream();
+        await using (var gzip = new System.IO.Compression.GZipStream(encoded, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+        {
+            await gzip.WriteAsync(tokens);
+        }
+
+        var api = new StubHandler(() =>
+        {
+            var answer = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(encoded.ToArray()) };
+            answer.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+            answer.Content.Headers.ContentEncoding.Add("gzip");
+            return answer;
+        });
+        await using var bff = await StartBffAsync("admin", api);
+        using var browser = bff.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { }) };
+        request.Headers.Add(BffDefaults.CsrfHeader, "1");
+
+        using var response = await browser.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
+        response.Headers.Contains("Set-Cookie").ShouldBeFalse();
+        var raw = await response.Content.ReadAsByteArrayAsync();
+        System.Text.Encoding.UTF8.GetString(raw).ShouldNotContain("secret", Case.Insensitive);
+        response.Content.Headers.ContentEncoding.ShouldBeEmpty();
+    }
+
+    private sealed class StubHandler(Func<HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(answer());
+    }
+
+    private async Task<WebApplication> StartBffAsync(string app, HttpMessageHandler? api = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Configuration["Bff:ApiBaseAddress"] = "http://localhost/";
         builder.Configuration["Bff:App"] = app;
-        builder.Services.AddSingleton(new BffApiChannel(_factory.Server.CreateHandler(), new Uri("http://localhost/")));
+        builder.Services.AddSingleton(new BffApiChannel(api ?? _factory.Server.CreateHandler(), new Uri("http://localhost/")));
         builder.Services.AddTrislabBff(builder.Configuration);
 
         var bff = builder.Build();
@@ -186,7 +243,7 @@ public sealed class BffTests : IAsyncLifetime
         return bff;
     }
 
-    private async Task<HttpResponseMessage> SignInAsync(HttpClient browser, string? browserApp = null)
+    private async Task<HttpResponseMessage> SignInAsync(HttpClient browser, string? browserApp = null, string? acceptEncoding = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{Identity}/token/issue")
         {
@@ -197,6 +254,11 @@ public sealed class BffTests : IAsyncLifetime
         if (browserApp is not null)
         {
             request.Headers.Add(BffDefaults.AppHeader, browserApp);
+        }
+
+        if (acceptEncoding is not null)
+        {
+            request.Headers.Add("Accept-Encoding", acceptEncoding);
         }
 
         return await browser.SendAsync(request);

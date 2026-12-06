@@ -47,6 +47,13 @@ internal sealed class BffTransformer(
             proxyRequest.Headers.TryAddWithoutValidation(BffDefaults.AppHeader, options.App);
         }
 
+        // The BFF reads these answers (to keep their tokens, or to strip them), so it needs plain JSON: the API would
+        // compress what the browser accepts, and a compressed body cannot be parsed. Other answers stay compressed.
+        if (ReadsAnswer(httpContext.Request.Method))
+        {
+            proxyRequest.Headers.Remove("Accept-Encoding");
+        }
+
         // A caller with its own bearer (a script, a machine) keeps it; a browser gets its session's.
         if (!passThrough)
         {
@@ -63,7 +70,7 @@ internal sealed class BffTransformer(
 
         // Defence in depth: a route the BFF does not recognise (another spelling of it) still never lets a token of a
         // POST answer through to the browser; the tokens are stripped, and nothing becomes a session.
-        var strip = kind == BffRouteKind.Plain && !passThrough && HttpMethods.IsPost(httpContext.Request.Method);
+        var strip = kind == BffRouteKind.Plain && ReadsAnswer(httpContext.Request.Method);
         if ((kind == BffRouteKind.Plain && !strip) || proxyResponse is null || !proxyResponse.IsSuccessStatusCode
             || proxyResponse.Content.Headers.ContentType?.MediaType is not { } mediaType
             || !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
@@ -80,6 +87,18 @@ internal sealed class BffTransformer(
         catch (JsonException)
         {
             answer = null;
+        }
+
+        if (answer is null && body.Length > 0)
+        {
+            // Fail closed: an answer the BFF cannot read (still encoded, or not JSON) may hold tokens; the browser gets
+            // an error, never the raw body.
+            httpContext.Response.Clear();
+            httpContext.Response.StatusCode = StatusCodes.Status502BadGateway;
+            httpContext.Response.ContentType = "application/problem+json";
+            await httpContext.Response.WriteAsync(
+                "{\"title\":\"The answer could not be read.\",\"status\":502}", cancellationToken).ConfigureAwait(false);
+            return false;
         }
 
         if (answer is JsonObject tokens)
@@ -127,6 +146,10 @@ internal sealed class BffTransformer(
         await httpContext.Response.Body.WriteAsync(body, cancellationToken).ConfigureAwait(false);
         return false;
     }
+
+    /// <summary>True when the BFF reads the answer of this request: a token route, or a POST of a browser session.</summary>
+    private bool ReadsAnswer(string method) =>
+        kind != BffRouteKind.Plain || (!passThrough && HttpMethods.IsPost(method));
 
     /// <summary>
     /// The user's session with the impersonation of a start's answer (an access token and no refresh token) added,
