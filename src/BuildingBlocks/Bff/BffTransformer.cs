@@ -2,6 +2,7 @@ using System.Net.Mime;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Yarp.ReverseProxy.Forwarder;
 
 namespace Trislab.Framework.Bff;
@@ -23,7 +24,8 @@ internal enum BffRouteKind
     ImpersonationStart,
 }
 
-internal sealed class BffTransformer(
+internal sealed partial class BffTransformer(
+    ILogger logger,
     BffOptions options,
     BffSessionStore store,
     BffSession? session,
@@ -71,40 +73,51 @@ internal sealed class BffTransformer(
         // Defence in depth: a route the BFF does not recognise (another spelling of it) still never lets a token of a
         // POST answer through to the browser; the tokens are stripped, and nothing becomes a session.
         var strip = kind == BffRouteKind.Plain && ReadsAnswer(httpContext.Request.Method);
-        if ((kind == BffRouteKind.Plain && !strip) || proxyResponse is null || !proxyResponse.IsSuccessStatusCode
-            || proxyResponse.Content.Headers.ContentType?.MediaType is not { } mediaType
-            || !mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
+        if ((kind == BffRouteKind.Plain && !strip) || proxyResponse is null)
+        {
+            return true;
+        }
+
+        var success = proxyResponse.IsSuccessStatusCode;
+        var encoded = proxyResponse.Content.Headers.ContentEncoding.Any(e => !string.Equals(e, "identity", StringComparison.OrdinalIgnoreCase));
+        var isJson = proxyResponse.Content.Headers.ContentType?.MediaType is { } mediaType
+            && mediaType.Contains("json", StringComparison.OrdinalIgnoreCase);
+
+        // Fail closed: an answer the BFF cannot read may hold tokens, so the browser gets an error, never the raw body.
+        // An encoded answer is unreadable, on any status and any type. A token route's success answer must be JSON.
+        if (encoded || (success && !isJson && kind != BffRouteKind.Plain && await HasBodyAsync(proxyResponse, cancellationToken).ConfigureAwait(false)))
+        {
+            return await RefuseAsync(httpContext, proxyResponse, encoded, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Any other answer that is not JSON (a stripped POST's file, text or empty answer) goes on as it is.
+        if (!isJson)
         {
             return true;
         }
 
         var body = await proxyResponse.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-        JsonNode? answer;
+        JsonNode? answer = null;
+        var unreadable = false;
         try
         {
-            answer = JsonNode.Parse(body);
+            // A UTF-8 byte order mark is legal in an answer and the parser does not skip it.
+            answer = JsonNode.Parse(SkipBom(body));
         }
         catch (JsonException)
         {
-            answer = null;
+            unreadable = body.Length > 0;
         }
 
-        if (answer is null && body.Length > 0)
+        if (unreadable && success && kind != BffRouteKind.Plain)
         {
-            // Fail closed: an answer the BFF cannot read (still encoded, or not JSON) may hold tokens; the browser gets
-            // an error, never the raw body.
-            httpContext.Response.Clear();
-            httpContext.Response.StatusCode = StatusCodes.Status502BadGateway;
-            httpContext.Response.ContentType = "application/problem+json";
-            await httpContext.Response.WriteAsync(
-                "{\"title\":\"The answer could not be read.\",\"status\":502}", cancellationToken).ConfigureAwait(false);
-            return false;
+            return await RefuseAsync(httpContext, proxyResponse, encoded, cancellationToken).ConfigureAwait(false);
         }
 
         if (answer is JsonObject tokens)
         {
             var element = JsonSerializer.SerializeToElement(tokens);
-            BffSession? next = kind switch
+            BffSession? next = !success ? null : kind switch
             {
                 BffRouteKind.ImpersonationStart => WithImpersonation(element),
                 BffRouteKind.Token => BffTokenService.FromTokenAnswer(element),
@@ -129,7 +142,7 @@ internal sealed class BffTransformer(
             }
 
             // A start never lets a token through, even one the BFF could not keep: the browser holds the cookie only.
-            if (next is not null || kind == BffRouteKind.ImpersonationStart || (strip && TokenFields.Any(tokens.ContainsKey)))
+            if (next is not null || kind == BffRouteKind.ImpersonationStart || !success || TokenFields.Any(tokens.ContainsKey))
             {
                 foreach (var field in TokenFields)
                 {
@@ -146,6 +159,30 @@ internal sealed class BffTransformer(
         await httpContext.Response.Body.WriteAsync(body, cancellationToken).ConfigureAwait(false);
         return false;
     }
+
+    private static ReadOnlySpan<byte> SkipBom(byte[] body) =>
+        body.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }) ? body.AsSpan(3) : body;
+
+    private static async Task<bool> HasBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
+        (await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false)).Length > 0;
+
+    /// <summary>Answers 502 in place of an answer the BFF cannot read: no cookie, no body of the API's, nothing logged of it.</summary>
+    private async Task<bool> RefuseAsync(
+        HttpContext httpContext, HttpResponseMessage proxyResponse, bool encoded, CancellationToken cancellationToken)
+    {
+        LogRefused(logger, kind.ToString(), httpContext.Request.Path.Value ?? string.Empty,
+            encoded ? string.Join(',', proxyResponse.Content.Headers.ContentEncoding) : "none");
+        httpContext.Response.Clear();
+        httpContext.Response.StatusCode = StatusCodes.Status502BadGateway;
+        httpContext.Response.ContentType = "application/problem+json";
+        await httpContext.Response.WriteAsync(
+            "{\"title\":\"The answer could not be read.\",\"status\":502}", cancellationToken).ConfigureAwait(false);
+        return false;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "The BFF refused an API answer it cannot read (route kind {RouteKind}, path {Path}, content-encoding {ContentEncoding}); the browser gets 502")]
+    private static partial void LogRefused(ILogger logger, string routeKind, string path, string contentEncoding);
 
     /// <summary>True when the BFF reads the answer of this request: a token route, or a POST of a browser session.</summary>
     private bool ReadsAnswer(string method) =>

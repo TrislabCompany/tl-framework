@@ -132,6 +132,23 @@ public sealed class BffImpersonationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Start_Should_KeepTheTokenFromTheBrowser_WhenTheBrowserAcceptsCompression()
+    {
+        using var browser = _admin.GetTestClient();
+        var signedIn = await SignInAsync(browser);
+        var requestId = await ApprovedRequestAsync();
+        using var request = Post($"{Imp}/start", signedIn, new { requestId });
+        request.Headers.Add("Accept-Encoding", "gzip, deflate, br");
+
+        using var response = await browser.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        response.Headers.GetValues("Set-Cookie").ShouldContain(c => c.StartsWith(CookieName + "=", StringComparison.Ordinal));
+        response.Content.Headers.ContentEncoding.ShouldBeEmpty();
+        (await response.Content.ReadAsStringAsync()).ShouldNotContain("accessToken", Case.Insensitive);
+    }
+
+    [Fact]
     public async Task Start_ThroughAVariantOfTheRoute_Should_NeverPutATokenInTheBrowser()
     {
         using var browser = _admin.GetTestClient();

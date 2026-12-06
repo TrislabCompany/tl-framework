@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Forwarder;
 
@@ -353,7 +354,8 @@ public static partial class BffExtensions
             }
         }
 
-        var transformer = new BffTransformer(o, store, session, passThrough, kind, sessionId);
+        var transformer = new BffTransformer(
+            context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger<BffTransformer>(), o, store, session, passThrough, kind, sessionId);
 
         var error = await forwarder.SendAsync(context, channel.ApiBaseAddress.ToString(), channel.Invoker,
             ForwarderRequestConfig.Empty, transformer, context.RequestAborted).ConfigureAwait(false);
