@@ -297,6 +297,7 @@ public sealed class BffTests : IAsyncLifetime
     [InlineData("null")]
     [InlineData("\uFEFF{\"ok\":true}")]
     [InlineData("[1,2]")]
+    [InlineData("{\"message\":\"your accessToken expired\",\"list\":[\"refreshToken\"]}")]
     public async Task PlainPost_Should_AnswerAsBefore_WhenItsJsonHoldsNoTokens(string json)
     {
         var api = new StubHandler(_ => Answer(HttpStatusCode.OK, "application/json", Encoding.UTF8.GetBytes(json)));
@@ -358,6 +359,55 @@ public sealed class BffTests : IAsyncLifetime
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync()).ShouldBe(text);
+    }
+
+    [Fact]
+    public async Task FailedTokenRouteAnswer_Should_StayReadable_WithTheTokenNamedErrorKeyRemoved()
+    {
+        var json = "{\"title\":\"x\",\"errors\":{\"refreshToken\":[\"required\"],\"password\":[\"bad\"]}}";
+        var api = new StubHandler(_ => Answer(HttpStatusCode.BadRequest, "application/problem+json", Encoding.UTF8.GetBytes(json)));
+        await using var bff = await StartBffAsync("admin", api);
+        using var browser = bff.GetTestClient();
+
+        using var response = await PostAsync(browser, "/api/v1/identity/token/issue", null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldBe("{\"title\":\"x\",\"errors\":{\"password\":[\"bad\"]}}");
+    }
+
+    [Theory]
+    [InlineData("application/octet-stream")]
+    [InlineData("application/pdf")]
+    [InlineData("application/json")]
+    public async Task PlainPost_Should_StreamAnAnswerOverTheCap_Unchanged(string contentType)
+    {
+        var big = new byte[(2 * 1024 * 1024) + 5];
+        new Random(7).NextBytes(big);
+        Encoding.ASCII.GetBytes("accessToken").CopyTo(big, 100);
+        var api = new StubHandler(_ => Answer(HttpStatusCode.OK, contentType, big));
+        await using var bff = await StartBffAsync("admin", api);
+        using var browser = bff.GetTestClient();
+
+        using var response = await PostAsync(browser, "/api/v1/other/export", "gzip");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsByteArrayAsync()).SequenceEqual(big).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("/api/v1/identity/token/issue")]
+    [InlineData("/api/v1/identity/impersonation/start")]
+    public async Task TokenRouteAnswerOverTheCap_Should_NeverReachTheBrowser(string path)
+    {
+        var big = Encoding.UTF8.GetBytes("{\"padding\":\"" + new string('a', 2 * 1024 * 1024) + "\"}");
+        var api = new StubHandler(_ => Answer(HttpStatusCode.OK, "application/json", big));
+        await using var bff = await StartBffAsync("admin", api);
+        using var browser = bff.GetTestClient();
+
+        using var response = await PostAsync(browser, path, null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
+        response.Headers.Contains("Set-Cookie").ShouldBeFalse();
     }
 
     [Fact]
