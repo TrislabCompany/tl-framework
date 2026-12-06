@@ -85,7 +85,7 @@ public sealed class TenantHeaderOverrideTests : IAsyncLifetime
         page.ShouldNotBeNull();
         // Tenant A's admin should be visible.
         page.Items.ShouldContain(u => u.Email == _tenantAAdminEmail);
-        // Root-tenant users (admin@root.com) must NOT leak through.
+        // Root-tenant users (saas@trislab.com) must NOT leak through.
         page.Items.ShouldNotContain(u => u.Email == TestConstants.RootAdminEmail);
         // Tenant B's users must NOT leak through.
         page.Items.ShouldNotContain(u => u.Email == _tenantBAdminEmail);

@@ -243,7 +243,7 @@ public class GlobalExceptionHandler(
 
         // Log the raw (English) exception message and type, never the localized ProblemDetails body,
         // so log entries stay culture-independent regardless of the request's negotiated culture.
-        // PushProperty returns an IDisposable that pops the property on dispose; scope it to the LogError
+        // PushProperty returns an IDisposable that pops the property on dispose; scope it to the log
         // call so it does not leak onto every subsequent log entry of the request (AsyncLocal contamination).
         var logPath = httpContext.Request.Path.Value?.Replace(Environment.NewLine, string.Empty);
         using (LogContext.PushProperty("exception_type", exception.GetType().Name))
@@ -251,7 +251,17 @@ public class GlobalExceptionHandler(
         using (LogContext.PushProperty("exception_statusCode", statusCode))
         using (LogContext.PushProperty("exception_stackTrace", exception.StackTrace))
         {
-            logger.LogError("Exception at {Path} - {StatusCode} {Type}", logPath, statusCode, exception.GetType().Name);
+            // A client error (4xx: a wrong password, a validation failure, a missing permission) is the caller's
+            // mistake, not a fault of the server: a warning. Only a server error (5xx) is logged as an error, so an
+            // error in the logs always means something to fix.
+            if (statusCode >= StatusCodes.Status500InternalServerError)
+            {
+                logger.LogError("Exception at {Path} - {StatusCode} {Type}", logPath, statusCode, exception.GetType().Name);
+            }
+            else
+            {
+                logger.LogWarning("Exception at {Path} - {StatusCode} {Type}", logPath, statusCode, exception.GetType().Name);
+            }
         }
 
         await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken).ConfigureAwait(false);

@@ -42,8 +42,8 @@ dotnet run --project src/Tests/TestHost --launch-profile http
 ```
 
 The `http` profile sets `TestHost__Provision=true`, so the host creates the bucket, migrates the databases and
-seeds the root tenant, then serves on http://localhost:5040 (`/healthz`, `/readyz`, `/scalar`). The seeded
-administrator is `admin@root.com`; the password is `Seed:DefaultAdminPassword` in `appsettings.Development.json`.
+seeds the root tenant, then serves on <http://localhost:5040> (`/healthz`, `/readyz`, `/scalar`). The seeded
+administrator is `saas@trislab.com`; the password is `Seed:DefaultAdminPassword` in `appsettings.Development.json`.
 For single-tenant mode, pass `--TenancyOptions:Mode=SingleTenant` and the settings under
 `TenancyOptions:SingleTenant` (`Id`, `Name`, `Country`, `AdminEmail`).
 
@@ -55,7 +55,7 @@ port 8080, base images pinned by digest. `Dockerfile.dockerignore` is its ignore
 
 ```bash
 pwsh scripts/test-host.ps1 up      # build, start, wait for /readyz; the host is on http://localhost:5040
-pwsh scripts/test-host.ps1 token   # an access token of admin@root.com
+pwsh scripts/test-host.ps1 token   # an access token of saas@trislab.com
 pwsh scripts/test-host.ps1 down
 ```
 

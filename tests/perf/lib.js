@@ -4,7 +4,7 @@ import { check, fail } from 'k6';
 
 export const BASE_URL = __ENV.BASE_URL || 'http://localhost:5040';
 export const TENANT = __ENV.TENANT || 'root';
-const ADMIN_EMAIL = __ENV.ADMIN_EMAIL || 'admin@root.com';
+const ADMIN_EMAIL = __ENV.ADMIN_EMAIL || 'saas@trislab.com';
 // The development password of the seeded administrator (src/Tests/TestHost/appsettings.Development.json).
 const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD || '123Pa$$word!';
 const SEED_NOTIFICATIONS = parseInt(__ENV.SEED_NOTIFICATIONS || '60', 10);

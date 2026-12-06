@@ -3,7 +3,7 @@ namespace Integration.Tests.Infrastructure;
 public static class TestConstants
 {
     public const string RootTenantId = "root";
-    public const string RootAdminEmail = "admin@root.com";
+    public const string RootAdminEmail = "saas@trislab.com";
     // The fixed tenant of the single-tenant host (TenancyOptions:SingleTenant).
     public const string SingleTenantId = "main";
     public const string SingleTenantName = "Main Organisation";

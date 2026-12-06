@@ -2,6 +2,7 @@ using Trislab.Framework.Core.Exceptions;
 using Trislab.Framework.Web.Exceptions;
 using Framework.Tests.Localization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 
@@ -9,14 +10,14 @@ namespace Framework.Tests.Web;
 
 public sealed class GlobalExceptionHandlerTests
 {
-    private static async Task<HttpContext> HandleAsync(Exception exception)
+    private static async Task<HttpContext> HandleAsync(Exception exception, ILogger<GlobalExceptionHandler>? logger = null)
     {
         var context = new DefaultHttpContext();
         context.Request.Path = "/api/v1/identity/forgot-password";
         context.Response.Body = new MemoryStream();
 
         var handler = new GlobalExceptionHandler(
-            NullLogger<GlobalExceptionHandler>.Instance,
+            logger ?? NullLogger<GlobalExceptionHandler>.Instance,
             SharedResourcesLocalizerFactory.Create(),
             SharedResourcesLocalizerFactory.CreateFactory());
         await handler.TryHandleAsync(context, exception, CancellationToken.None);
@@ -63,5 +64,32 @@ public sealed class GlobalExceptionHandlerTests
         var context = await HandleAsync(new InvalidOperationException("boom"));
 
         context.Response.StatusCode.ShouldBe(StatusCodes.Status500InternalServerError);
+    }
+
+    // A client error is the caller's mistake (a wrong password, a validation failure): a warning. Only a server
+    // error is logged as an error, so the logs show an error only for something to fix.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, LogLevel.Warning)]
+    [InlineData(HttpStatusCode.Locked, LogLevel.Warning)]
+    [InlineData(HttpStatusCode.InternalServerError, LogLevel.Error)]
+    public async Task TryHandleAsync_Should_Log_A_Client_Error_As_A_Warning(HttpStatusCode status, LogLevel expected)
+    {
+        var logger = new RecordingLogger();
+
+        await HandleAsync(new CustomException("failed", errors: null, status), logger);
+
+        logger.Levels.ShouldBe([expected]);
+    }
+
+    private sealed class RecordingLogger : ILogger<GlobalExceptionHandler>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Levels.Add(logLevel);
     }
 }

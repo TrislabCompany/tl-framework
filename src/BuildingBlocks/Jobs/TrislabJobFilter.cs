@@ -21,7 +21,7 @@ public class TrislabJobFilter : IClientFilter
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Logger.InfoFormat("Set TenantId and UserId parameters to job {0}.{1}...",
+        Logger.DebugFormat("Set TenantId and UserId parameters to job {0}.{1}...",
             context.Job.Method.ReflectedType?.FullName, context.Job.Method.Name);
 
         using var scope = _services.CreateScope();
@@ -31,8 +31,8 @@ public class TrislabJobFilter : IClientFilter
 
         if (httpContext is null)
         {
-            // No HTTP context (e.g. recurring/background job creation) – skip setting tenant/user.
-            Logger.WarnFormat("No HttpContext available for job {0}.{1}; skipping tenant/user parameters.",
+            // No HTTP context: a recurring job created by the scheduler, which is normal. Nothing to set, so not a warning.
+            Logger.DebugFormat("No HttpContext available for job {0}.{1}; skipping tenant/user parameters.",
                 context.Job.Method.ReflectedType?.FullName, context.Job.Method.Name);
             return;
         }

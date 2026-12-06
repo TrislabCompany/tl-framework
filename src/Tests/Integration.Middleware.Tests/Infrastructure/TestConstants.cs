@@ -3,7 +3,7 @@ namespace Integration.Middleware.Tests.Infrastructure;
 public static class TestConstants
 {
     public const string RootTenantId = "root";
-    public const string RootAdminEmail = "admin@root.com";
+    public const string RootAdminEmail = "saas@trislab.com";
     public const string DefaultPassword = "123Pa$$word!";
 
     public const string JwtIssuer = "tl.local";
