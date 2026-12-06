@@ -261,6 +261,8 @@ public sealed class BffTests : IAsyncLifetime
     [InlineData("/api/v1/other/post", "application/json", null, "escaped")]
     [InlineData("/api/v1/other/post", "text/plain", null, "utf16")]
     [InlineData("/api/v1/identity/token/issue", "application/json", null, "nested")]
+    [InlineData("/api/v1/identity/token/issue", "application/json", null, "duplicate")]
+    [InlineData("/api/v1/other/post", "application/json", null, "duplicate")]
     public async Task UnreadableSuccessAnswer_Should_NeverReachTheBrowser(string path, string? contentType, string? encoding, string body)
     {
         var raw = Encoding.UTF8.GetBytes(TokenAnswer);
@@ -272,6 +274,7 @@ public sealed class BffTests : IAsyncLifetime
             "array" => Encoding.UTF8.GetBytes("[{\"accessToken\":\"secret-access\"}]"),
             "nested" => Encoding.UTF8.GetBytes("{\"data\":{\"accessToken\":\"secret-access\"}}"),
             "escaped" => Encoding.UTF8.GetBytes("[{\"\\u0061ccessToken\":\"secret-access\"}]"),
+            "duplicate" => Encoding.UTF8.GetBytes("{\"a\":1,\"a\":2,\"accessToken\":\"secret-access\"}"),
             "utf16" => Encoding.Unicode.GetBytes(TokenAnswer),
             _ => raw,
         };

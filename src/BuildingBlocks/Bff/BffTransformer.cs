@@ -128,9 +128,9 @@ internal sealed partial class BffTransformer(
                 // A UTF-8 byte order mark is legal in an answer and the parser does not skip it.
                 answer = JsonNode.Parse(SkipBom(body));
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is JsonException or ArgumentException)
             {
-                // Handled below: unreadable.
+                // Handled below: unreadable (an ArgumentException is a duplicate property name).
             }
         }
 
