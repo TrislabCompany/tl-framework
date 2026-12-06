@@ -95,7 +95,7 @@ the integration, performance and security tests; a product runs them in its own 
 ## Git and review
 
 - Branch from `main` with a short kebab-case topic (`billing-proration`). One change per PR; a workflow change goes in its own PR.
-- **Name a worktree for its work.** A worktree is a sibling folder `c:	l\<repo>-<topic>`; the topic names the roadmap step or the feature it works on (`tl-framework-38e-config-docs`, `tl-framework-usage-limits`), so the folder name alone says what it is about. Never a bare number, a date or a generic name (`fix`, `pr`, `done`, `wt2`).
+- **Name a worktree for its work.** A worktree is a sibling folder `c:\tl\<repo>-<topic>`; the topic names the roadmap step or the feature it works on (`tl-framework-38e-config-docs`, `tl-framework-usage-limits`), so the folder name alone says what it is about. Never a bare number, a date or a generic name (`fix`, `pr`, `done`, `wt2`).
 - **Remove a worktree once its pull request is merged or closed.** Each worktree holds its own `node_modules`, `bin` and `obj`; left behind, they fill the disk. Run `git worktree remove <path>` from the main clone, then delete the local branch. If the remove fails or the worktree has uncommitted changes, stop and tell the user; never fall back to `rm -rf`, which can follow a link and delete another folder. Never remove a worktree another session is using.
 - The PR title is an imperative plain sentence of 72 characters or fewer; it becomes the squash commit. The body follows `.github/pull_request_template.md`.
 - A PR merges with the check `ci / ci` green and one code owner's approval, never your own. The author resolves the threads.
