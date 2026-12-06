@@ -42,7 +42,7 @@ dotnet run --project src/Tests/TestHost --launch-profile http
 ```
 
 The `http` profile sets `TestHost__Provision=true`, so the host creates the bucket, migrates the databases and
-seeds the root tenant, then serves on http://localhost:5040 (`/healthz`, `/readyz`, `/scalar`). The seeded
+seeds the root tenant, then serves on <http://localhost:5040> (`/healthz`, `/readyz`, `/scalar`). The seeded
 administrator is `saas@trislab.com`; the password is `Seed:DefaultAdminPassword` in `appsettings.Development.json`.
 For single-tenant mode, pass `--TenancyOptions:Mode=SingleTenant` and the settings under
 `TenancyOptions:SingleTenant` (`Id`, `Name`, `Country`, `AdminEmail`).
