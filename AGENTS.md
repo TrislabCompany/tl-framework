@@ -157,6 +157,7 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 | Localization (i18n), request culture, resource catalogs, localized exceptions | `localization.md` |
 | Unit test conventions, what to test, NetArchTest, how agents run tests | `testing.md` |
 | Integration tests (Testcontainers harness + gotchas) | `integration-testing.md` |
+| Docker: the test host's image, test containers, cleaning up | `docker.md` |
 | A specific module's quirks | `modules/{module}.md` (identity, multitenancy, files, webhooks, auditing, subscriptions-usage, invoice-documents, invoice-documents-si, notifications, translations) |
 
 **Frontend** (`packages/`)
