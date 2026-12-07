@@ -9,10 +9,15 @@ name: pr-packages
 #
 # Only for branches of this repository: a pull request from a fork gets no token that may write packages. Bots'
 # pull requests (Renovate) are skipped, as are pull requests that change no package.
+#
+# Only on demand: a pull request gets prereleases once it carries the label "packages". Every version is listed in
+# the metadata each restore downloads, and GitHub Packages data transfer is capped, so the prereleases are kept few:
+# after a publish the pull request's older ones are deleted (job prune), and all of them when it is closed (job
+# cleanup). The labeled event of any other label does not publish.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, labeled, closed]
     paths:
       - 'src/BuildingBlocks/**'
       - 'src/Modules/**'
@@ -23,13 +28,19 @@ on:
 permissions: {}
 
 concurrency:
-  group: pr-packages-${{ github.event.pull_request.number }}
+  # another label cannot cancel a publish that is running
+  group: pr-packages-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && github.event.label.name != 'packages' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   version:
     name: version
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot'
+    if: >-
+      github.event.action != 'closed'
+      && contains(github.event.pull_request.labels.*.name, 'packages')
+      && (github.event.action != 'labeled' || github.event.label.name == 'packages')
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -161,3 +172,57 @@ jobs:
             echo ""
             echo "Say \"Depends on TrislabCompany/tl-framework#$PR\", and pin the release before merging."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Keeps only the newest prerelease of the pull request: deletes its versions of a lower run, NuGet and npm.
+  prune:
+    name: prune
+    needs: [npm]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the matcher
+        run: bash scripts/pr-packages-cleanup.test.sh
+
+      - name: Delete the older prereleases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN: ${{ github.run_number }}
+        run: scripts/pr-packages-cleanup.sh "$PR" "$RUN" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # When the pull request is closed or merged: deletes every prerelease it published.
+  cleanup:
+    name: cleanup
+    if: >-
+      github.event.action == 'closed'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the matcher
+        run: bash scripts/pr-packages-cleanup.test.sh
+
+      - name: Delete the prereleases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: scripts/pr-packages-cleanup.sh "$PR" all | tee -a "$GITHUB_STEP_SUMMARY"
