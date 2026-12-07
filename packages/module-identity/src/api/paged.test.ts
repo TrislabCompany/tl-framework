@@ -1,8 +1,8 @@
 import { createApiClient } from "@trislabcompany/framework-ui";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setIdentityApiClient } from "./http";
 import { listInvitations, listRoles } from "./identity";
-import { pagedOf } from "./paged";
+import { fetchAllPages, pagedOf } from "./paged";
 
 const urls: string[] = [];
 
@@ -43,5 +43,23 @@ describe("paged list endpoints", () => {
   it("listRoles reads the paged answer", async () => {
     useFake(() => pagedOf([{ id: "r1", name: "Admin" }]));
     expect((await listRoles()).map((r) => r.name)).toEqual(["Admin"]);
+  });
+
+  it("adds the page query after a query the path already has", async () => {
+    useFake(() => pagedOf([1]));
+    await fetchAllPages<number>("/identity/groups?Search=x");
+    expect(urls[0]).toContain("/identity/groups?Search=x&PageNumber=1&PageSize=100");
+  });
+
+  it("stops at the page cap and warns without naming data", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    useFake(() => ({ ...pagedOf([1]), hasNext: true }));
+    const all = await fetchAllPages<number>("/identity/roles?Search=secret");
+    expect(all).toHaveLength(20);
+    expect(urls).toHaveLength(20);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain("/identity/roles");
+    expect(String(warn.mock.calls[0][0])).not.toContain("secret");
+    warn.mockRestore();
   });
 });

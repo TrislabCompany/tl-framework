@@ -92,6 +92,7 @@ public sealed class RoleService(RoleManager<TrislabRole> roleManager,
         var total = await query.LongCountAsync(cancellationToken).ConfigureAwait(false);
         var rows = await query
             .OrderBy(r => r.Name)
+            .ThenBy(r => r.Id)
             .Skip(PaginationExtensions.GetOffset(page, size))
             .Take(size)
             .Select(r => new RoleDto { Id = r.Id, Name = r.Name!, Description = r.Description })
