@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { server } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { Specimen } from "../testing/Specimen";
-import { SCHEMES, accessibilityViolations, englishI18n, useScheme } from "../testing/browser";
+import { SCHEMES, accessibilityViolations, englishI18n, interLoaded, useScheme } from "../testing/browser";
 
 // The screenshots are kept for Linux only, the platform of CI. Make or update them with
 // `npm run test:screenshots` (README.md, "Working on it"), which runs in Playwright's Linux image.
@@ -34,6 +34,7 @@ describe("the Trislab theme in a browser", () => {
         </I18nextProvider>,
       );
       await expect.element(screen.getByText("report.pdf")).toBeVisible();
+      await interLoaded(screen.container); // else the screenshot can be taken in the fallback font
       await expect.element(screen.getByRole("main")).toMatchScreenshot(`specimen-${scheme}`);
     });
   }

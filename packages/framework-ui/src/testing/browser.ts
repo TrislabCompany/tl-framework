@@ -13,6 +13,18 @@ export async function useScheme(scheme: (typeof SCHEMES)[number]): Promise<void>
   await document.fonts.ready;
 }
 
+/**
+ * Waits until Inter is loaded for the text on the page. A browser loads a font only when text first
+ * needs it, and Inter is split into unicode-range subsets, so `document.fonts.ready` in useScheme
+ * resolves at once, before anything is rendered. Call this after render, with the rendered element,
+ * or a screenshot can be taken in the fallback font. Throws if Inter is not declared.
+ */
+export async function interLoaded(element: Element): Promise<void> {
+  const faces = await document.fonts.load('1em "Inter Variable"', element.textContent ?? "");
+  if (faces.length === 0) throw new Error('Inter Variable is not declared or not loaded');
+  await document.fonts.ready;
+}
+
 /** An English i18n instance, as an app starts it. */
 export async function englishI18n() {
   localStorage.removeItem("framework-ui.browser-test"); // no language saved by an earlier test
