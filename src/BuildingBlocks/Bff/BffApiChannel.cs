@@ -18,6 +18,8 @@ public sealed class BffApiChannel : IDisposable
         _handler = handler;
         Invoker = new HttpMessageInvoker(handler, disposeHandler: false);
         Client = new HttpClient(handler, disposeHandler: false) { BaseAddress = apiBaseAddress, Timeout = TimeSpan.FromSeconds(30) };
+        // The BFF reads its own calls' answers (they hold tokens) and the handler never decompresses: ask for plain bytes.
+        Client.DefaultRequestHeaders.AcceptEncoding.ParseAdd("identity");
         ApiBaseAddress = apiBaseAddress;
     }
 
