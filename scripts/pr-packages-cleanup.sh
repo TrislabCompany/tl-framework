@@ -25,23 +25,56 @@ pr_version_matches() {
   (( 10#${BASH_REMATCH[2]} < 10#$mode ))
 }
 
+# pr_packages_cleanup <pr> <older-than-run|all>: every listing is read into a variable first, so a failed call
+# (a 403) fails the script instead of looking like "nothing to delete", and the versions of a package are all
+# collected before the first delete, so a delete cannot shift the pages of a listing. A failed delete is a warning
+# and the next one runs; the exit status is 1 when any failed. GitHub refuses to delete the last version of a
+# package: in mode "all", when every version of a package matches, the package itself is deleted.
 pr_packages_cleanup() {
   local pr=$1 mode=$2 owner=${GITHUB_REPOSITORY%%/*} repo=${GITHUB_REPOSITORY#*/}
-  local type name id version deleted=0
+  local type packages name linked id version versions total matches line deleted=0 failed=0
   for type in nuget npm; do
-    while IFS= read -r name; do
+    packages=$(gh api --paginate "/orgs/$owner/packages?package_type=$type&per_page=100" \
+      --jq '.[] | [.name, (.repository.name // "-")] | @tsv') || { echo "::error::could not list the $type packages"; return 1; }
+    while IFS=$'\t' read -r name linked; do
       [[ -n $name ]] || continue
+      if [[ $linked == - ]]; then
+        echo "::warning::$type package $name is not linked to a repository, so its prereleases are not cleaned"
+        continue
+      fi
+      [[ $linked == "$repo" ]] || continue
+      versions=$(gh api --paginate "/orgs/$owner/packages/$type/$name/versions?per_page=100" \
+        --jq '.[] | [.id, .name] | @tsv') || { echo "::error::could not list the versions of $type $name"; return 1; }
+      total=0
+      matches=()
       while IFS=$'\t' read -r id version; do
-        if pr_version_matches "$version" "$pr" "$mode"; then
-          gh api -X DELETE "/orgs/$owner/packages/$type/$name/versions/$id" --silent
+        [[ -n $id ]] || continue
+        total=$((total + 1))
+        if pr_version_matches "$version" "$pr" "$mode"; then matches+=("$id"$'\t'"$version"); fi
+      done <<< "$versions"
+      (( ${#matches[@]} > 0 )) || continue
+      if [[ $mode == all && ${#matches[@]} -eq $total ]]; then
+        if gh api -X DELETE "/orgs/$owner/packages/$type/$name" --silent; then
+          echo "Deleted $type $name (all its versions were prereleases of #$pr)"
+          deleted=$((deleted + ${#matches[@]}))
+        else
+          echo "::warning::could not delete the package $type $name"; failed=$((failed + 1))
+        fi
+        continue
+      fi
+      for line in "${matches[@]}"; do
+        IFS=$'\t' read -r id version <<< "$line"
+        if gh api -X DELETE "/orgs/$owner/packages/$type/$name/versions/$id" --silent; then
           echo "Deleted $type $name $version"
           deleted=$((deleted + 1))
+        else
+          echo "::warning::could not delete $type $name $version"; failed=$((failed + 1))
         fi
-      done < <(gh api --paginate "/orgs/$owner/packages/$type/$name/versions?per_page=100" --jq '.[] | [.id, .name] | @tsv')
-    done < <(gh api --paginate "/orgs/$owner/packages?package_type=$type&per_page=100" \
-      --jq ".[] | select(.repository.name == \"$repo\") | .name")
+      done
+    done <<< "$packages"
   done
-  echo "Deleted $deleted prerelease versions of pull request #$pr (mode: $mode)"
+  echo "Deleted $deleted prerelease versions of pull request #$pr (mode: $mode), $failed failed"
+  (( failed == 0 ))
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

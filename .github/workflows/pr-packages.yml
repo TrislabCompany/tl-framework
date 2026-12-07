@@ -10,6 +10,9 @@ name: pr-packages
 # Only for branches of this repository: a pull request from a fork gets no token that may write packages. Bots'
 # pull requests (Renovate) are skipped, as are pull requests that change no package.
 #
+# There is no paths: filter on the trigger, because it would also apply to closed and a pull request whose package
+# changes were reverted would never be cleaned; the job changes does the filtering.
+#
 # Only on demand: a pull request gets prereleases once it carries the label "packages". Every version is listed in
 # the metadata each restore downloads, and GitHub Packages data transfer is capped, so the prereleases are kept few:
 # after a publish the pull request's older ones are deleted (job prune), and all of them when it is closed (job
@@ -18,12 +21,6 @@ name: pr-packages
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, closed]
-    paths:
-      - 'src/BuildingBlocks/**'
-      - 'src/Modules/**'
-      - 'src/Directory.Build.props'
-      - 'src/Directory.Packages.props'
-      - 'packages/**'
 
 permissions: {}
 
@@ -33,14 +30,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  version:
-    name: version
+  # The path filter, here and not on the trigger (see the top).
+  changes:
+    name: changes
     if: >-
       github.event.action != 'closed'
+      && github.event.pull_request.state == 'open'
       && contains(github.event.pull_request.labels.*.name, 'packages')
       && (github.event.action != 'labeled' || github.event.label.name == 'packages')
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      packages: ${{ steps.diff.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Does the pull request change a package
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --name-only "$BASE_SHA" HEAD | grep -qE '^(src/BuildingBlocks/|src/Modules/|src/Directory\.Build\.props$|src/Directory\.Packages\.props$|packages/)'; then
+            echo "packages=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "packages=false" >> "$GITHUB_OUTPUT"
+            echo "The pull request changes no package: nothing to publish" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  version:
+    name: version
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
