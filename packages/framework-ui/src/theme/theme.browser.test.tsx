@@ -34,6 +34,7 @@ describe("the Trislab theme in a browser", () => {
         </I18nextProvider>,
       );
       await expect.element(screen.getByText("report.pdf")).toBeVisible();
+      expect(app.i18n.language).toBe("en-US"); // the screenshots are English, whatever an earlier test chose
       await interLoaded(screen.container); // else the screenshot can be taken in the fallback font
       await expect.element(screen.getByRole("main")).toMatchScreenshot(`specimen-${scheme}`);
     });

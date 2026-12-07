@@ -25,11 +25,19 @@ export async function interLoaded(element: Element): Promise<void> {
   await document.fonts.ready;
 }
 
-/** An English i18n instance, as an app starts it. */
+const LANGUAGE_STORAGE_KEY = "framework-ui.browser-test";
+
+/**
+ * An English i18n instance, as an app starts it. The language detector caches the choice in
+ * localStorage under `<storageKey>.lng`, which every test file of a browser session shares, so it is
+ * cleared here (a test that switched to Slovenian must not leave it to the next one) and English
+ * is pinned.
+ */
 export async function englishI18n() {
-  localStorage.removeItem("framework-ui.browser-test"); // no language saved by an earlier test
-  const app = createFrameworkI18n({ storageKey: "framework-ui.browser-test", eager: { common: {} } });
+  localStorage.removeItem(`${LANGUAGE_STORAGE_KEY}.lng`);
+  const app = createFrameworkI18n({ storageKey: LANGUAGE_STORAGE_KEY, eager: { common: {} } });
   await app.init("en-US");
+  await app.changeLanguage("en-US");
   return app;
 }
 
