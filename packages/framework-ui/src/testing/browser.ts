@@ -13,6 +13,16 @@ export async function useScheme(scheme: (typeof SCHEMES)[number]): Promise<void>
   await document.fonts.ready;
 }
 
+/**
+ * Waits until Inter is loaded and used. A browser loads a font only when text first needs it, so
+ * `document.fonts.ready` in useScheme resolves at once, before anything is rendered; call this after
+ * render, or a screenshot can be taken in the fallback font.
+ */
+export async function interLoaded(): Promise<void> {
+  await document.fonts.load('1em "Inter Variable"');
+  await document.fonts.ready;
+}
+
 /** An English i18n instance, as an app starts it. */
 export async function englishI18n() {
   localStorage.removeItem("framework-ui.browser-test"); // no language saved by an earlier test
