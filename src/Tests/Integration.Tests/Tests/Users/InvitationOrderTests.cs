@@ -61,11 +61,11 @@ public sealed class InvitationOrderTests
                     .ExecuteUpdateAsync(s => s.SetProperty(i => i.Id, largerId).SetProperty(i => i.CreatedOnUtc, sameTime));
             });
 
-            // Act — one row per page.
+            // Act - one row per page.
             var first = await GetPageAsync(adminClient, 1);
             var second = await GetPageAsync(adminClient, 2);
 
-            // Assert — one row on each page, each invitation once, in Id-descending order.
+            // Assert - one row on each page, each invitation once, in Id-descending order.
             first.Items.Count.ShouldBe(1);
             second.Items.Count.ShouldBe(1);
             first.TotalCount.ShouldBeGreaterThanOrEqualTo(2);
