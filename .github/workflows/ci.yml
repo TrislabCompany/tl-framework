@@ -138,6 +138,7 @@ jobs:
           name: vitest-screenshots
           path: packages/framework-ui/.vitest/attachments
           if-no-files-found: ignore
+          include-hidden-files: true
           retention-days: 7
 
   main-failure-issue:
