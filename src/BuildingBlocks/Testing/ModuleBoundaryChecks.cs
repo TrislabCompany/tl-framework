@@ -19,7 +19,7 @@ namespace Trislab.Framework.Testing;
 /// The checks read the compiled assemblies, so they hold for a module that comes from a package as well as
 /// for one in the product's solution.
 /// </remarks>
-public static partial class ModuleBoundaryChecks
+public static class ModuleBoundaryChecks
 {
     /// <summary>The assembly name prefix of a module when none is given.</summary>
     public const string DefaultModulePrefix = "Trislab.Modules.";
@@ -29,19 +29,28 @@ public static partial class ModuleBoundaryChecks
     private static readonly string[] SchemaConstantNames = ["Schema", "SchemaName"];
 
     /// <summary>
-    /// Loads the module assemblies (without the <c>.Contracts</c> ones) found next to the running tests, that is
-    /// the ones the test project references. Call it once and pass the result to every check.
+    /// Loads the module assemblies (without the <c>.Contracts</c> ones, the <c>.Tests</c> ones and the running
+    /// test assembly) found next to the running tests, that is the ones the test project references, directly or
+    /// through another project. Call it once and pass the result to every check. Throws a
+    /// <see cref="ModuleBoundaryException"/> when fewer than <paramref name="minimumCount"/> modules are found,
+    /// so a wrong prefix or a missing project reference never makes the checks pass on nothing.
     /// </summary>
     /// <param name="modulePrefix">The assembly name prefix of the modules.</param>
     /// <param name="directory">Where to look; the base directory of the app domain when null.</param>
-    public static IReadOnlyList<Assembly> DiscoverModules(string modulePrefix = DefaultModulePrefix, string? directory = null)
+    /// <param name="minimumCount">The fewest modules that must be found.</param>
+    public static IReadOnlyList<Assembly> DiscoverModules(string modulePrefix = DefaultModulePrefix, string? directory = null, int minimumCount = 1)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modulePrefix);
+        var self = Assembly.GetEntryAssembly()?.GetName().Name;
 
         var assemblies = new List<Assembly>();
         foreach (var file in Directory.GetFiles(directory ?? AppContext.BaseDirectory, modulePrefix + "*.dll"))
         {
-            if (file.EndsWith(ContractsSuffix + ".dll", StringComparison.OrdinalIgnoreCase))
+            var fileName = Path.GetFileNameWithoutExtension(file);
+            if (fileName.EndsWith(ContractsSuffix, StringComparison.OrdinalIgnoreCase)
+                || fileName.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase)
+                || fileName.EndsWith(".Test", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(fileName, self, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -56,12 +65,22 @@ public static partial class ModuleBoundaryChecks
             }
         }
 
+        if (assemblies.Count < Math.Max(minimumCount, 1))
+        {
+            throw new ModuleBoundaryException(
+            [
+                $"Found {assemblies.Count} module assemblies '{modulePrefix}*.dll' (without .Contracts and .Tests) in '{directory ?? AppContext.BaseDirectory}', at least {Math.Max(minimumCount, 1)} expected: " +
+                "check the prefix, and that the test project references every module's runtime project.",
+            ]);
+        }
+
         return [.. assemblies.OrderBy(a => a.GetName().Name, StringComparer.Ordinal)];
     }
 
     /// <summary>
     /// A module may reference another module only through its <c>.Contracts</c> assembly, never its runtime
-    /// assembly (and never a runtime assembly of a module family, such as a country pack, other than its own).
+    /// assembly. A country pack or other extension of a module goes through the module's Contracts too: it is
+    /// checked like any module, and a reference to its parent's runtime assembly is a problem.
     /// </summary>
     /// <param name="modules">The runtime assemblies of the modules to check.</param>
     /// <param name="modulePrefix">The assembly name prefix of the modules.</param>
@@ -138,6 +157,29 @@ public static partial class ModuleBoundaryChecks
     }
 
     /// <summary>
+    /// Every module with a <c>DbContext</c> owns a schema: a <c>const string Schema</c> or <c>SchemaName</c> on one
+    /// of its types. A module without one owns nothing the other checks can protect.
+    /// </summary>
+    /// <param name="modules">The runtime assemblies of the modules.</param>
+    /// <param name="schemas">The owned schemas per module; found with <see cref="OwnedSchemas"/> when null.</param>
+    public static IReadOnlyList<string> ModulesWithDbContextOwnASchema(
+        IEnumerable<Assembly> modules,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? schemas = null)
+    {
+        ArgumentNullException.ThrowIfNull(modules);
+        var list = modules.ToList();
+        schemas ??= OwnedSchemas(list);
+
+        return
+        [
+            .. list
+                .Where(m => LoadableTypes(m).Any(IsDbContext))
+                .Where(m => !schemas.TryGetValue(m.GetName().Name ?? string.Empty, out var owned) || owned.Count == 0)
+                .Select(m => $"{m.GetName().Name} has a DbContext but declares no schema: add `public const string Schema = \"<name>\";` to it and use it with HasDefaultSchema."),
+        ];
+    }
+
+    /// <summary>
     /// No module queries another module's schema: the string literals of a module's code never name a schema another
     /// module owns as <c>schema.table</c> in a SQL statement, or as a quoted <c>"schema"."table"</c>. A module reads another module's data through its Contracts.
     /// </summary>
@@ -202,6 +244,7 @@ public static partial class ModuleBoundaryChecks
         return
         [
             .. ModulesUseOnlyContracts(list, modulePrefix),
+            .. ModulesWithDbContextOwnASchema(list, schemas),
             .. ModulesOwnDistinctSchemas(list, schemas),
             .. ModulesDoNotQueryOtherSchemas(list, schemas, allowedLiterals),
         ];
@@ -220,7 +263,7 @@ public static partial class ModuleBoundaryChecks
     {
         var list = modules.ToList();
         var schemas = OwnedSchemas(list);
-        Assert([.. ModulesOwnDistinctSchemas(list, schemas), .. ModulesDoNotQueryOtherSchemas(list, schemas, allowedLiterals)]);
+        Assert([.. ModulesWithDbContextOwnASchema(list, schemas), .. ModulesOwnDistinctSchemas(list, schemas), .. ModulesDoNotQueryOtherSchemas(list, schemas, allowedLiterals)]);
     }
 
     private static void Assert(IReadOnlyList<string> problems)
@@ -242,13 +285,13 @@ public static partial class ModuleBoundaryChecks
             return true;
         }
 
-        // schema.table in a statement: needs a SQL keyword, so keys such as "files.read" or "billing.invoice" pass.
-        return SqlKeyword().IsMatch(literal)
-            && Regex.IsMatch(literal, $"""(?<![\w.]){qualified}\.\w""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, timeout);
+        // schema.table right after a SQL keyword (FROM files.items, UPDATE files.items SET ...): English text such as
+        // "Could not create files.zip" and keys such as "files.read" pass.
+        const RegexOptions options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        var afterKeyword = $"""(?<![\w.])(?:from|join|into|table|references|truncate(?:\s+table)?|delete\s+from)\s+(?:only\s+|if\s+exists\s+)?{qualified}\.\w""";
+        var update = $"""(?<![\w.])update\s+{qualified}\.\w+\s+set\b""";
+        return Regex.IsMatch(literal, afterKeyword, options, timeout) || Regex.IsMatch(literal, update, options, timeout);
     }
-
-    [GeneratedRegex(@"\b(select|insert|update|delete|from|join|into|truncate|alter|create|drop|references)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
-    private static partial Regex SqlKeyword();
 
     private static string Shorten(string text)
     {
@@ -282,6 +325,19 @@ public static partial class ModuleBoundaryChecks
 
             handle = reader.GetNextHandle(handle);
         }
+    }
+
+    private static bool IsDbContext(Type type)
+    {
+        for (var t = type.BaseType; t is not null; t = t.BaseType)
+        {
+            if (t.FullName == "Microsoft.EntityFrameworkCore.DbContext")
+            {
+                return !type.IsAbstract;
+            }
+        }
+
+        return false;
     }
 
     private static IEnumerable<Type> LoadableTypes(Assembly assembly)

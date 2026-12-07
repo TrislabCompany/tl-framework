@@ -64,23 +64,25 @@ Deleting a module leaves its tables in an existing database: a later migration i
 
 ### Module boundary checks in a product
 
-The module boundary rules ship in the package `Trislab.Framework.Testing` (`ModuleBoundaryChecks`, D-45), so a product enforces them on its own modules and on the framework modules it references. Reference the package from the product's architecture test project (never from the host), reference every module's runtime project there, and add one test class:
+The module boundary rules ship in the package `Trislab.Framework.Testing` (`ModuleBoundaryChecks`, D-45), so a product enforces them on its own modules and on the framework modules it references. Reference the package from the product's architecture test project (never from the host), reference every module's runtime project there (directly or through another project, so its DLL is in the test output folder), and add one test class. `DiscoverModules` throws when it finds fewer modules than `minimumCount` (default 1), so a wrong prefix or a missing reference never passes on nothing:
 
 ```csharp
+using System.Reflection;
 using Trislab.Framework.Testing;
 
 public sealed class ModuleBoundaryTests
 {
-    private static readonly IReadOnlyList<Assembly> Modules = ModuleBoundaryChecks.DiscoverModules(); // "Trislab.Modules.*.dll", no .Contracts
+    private static readonly IReadOnlyList<Assembly> Modules = ModuleBoundaryChecks.DiscoverModules(minimumCount: 3); // "Trislab.Modules.*.dll", no .Contracts or .Tests; throws when fewer are found
 
     [Fact] public void Modules_Use_Other_Modules_Only_Through_Their_Contracts() => ModuleBoundaryChecks.AssertModulesUseOnlyContracts(Modules);
     [Fact] public void No_Module_Queries_Another_Modules_Schema() => ModuleBoundaryChecks.AssertModulesDoNotQueryOtherSchemas(Modules);
 }
 ```
 
+- **Country packs:** a pack or other extension of a module is a module of its own and goes through its parent's Contracts too; a reference to the parent's runtime assembly is a problem.
 - **Naming:** a module is the assembly `Trislab.Modules.<Name>` with its `Trislab.Modules.<Name>.Contracts`. A product with another prefix passes it (`DiscoverModules("Acme.Modules.")`, `AssertModulesUseOnlyContracts(Modules, "Acme.Modules.")`).
-- **Schema:** a module owns the schema in the `public const string Schema` (or `SchemaName`) of its `DbContext`, as the add-module skill creates it. `AssertModulesDoNotQueryOtherSchemas` fails when two modules own one schema, and when a module's code has a string literal that names another module's schema as `schema.table` in a SQL statement or as `"schema"."table"`. A text that only looks like that is passed as `allowedLiterals`.
-- **Other entry points:** `ModulesUseOnlyContracts`, `ModulesOwnDistinctSchemas`, `ModulesDoNotQueryOtherSchemas` and `All` return the problems as a list instead of throwing; `OwnedSchemas` returns the schemas per module.
+- **Schema:** a module owns the schema in the `public const string Schema` (or `SchemaName`) of its `DbContext`, as the add-module skill creates it. A module with a `DbContext` and no such constant fails (it would own nothing the checks can protect). `AssertModulesDoNotQueryOtherSchemas` also fails when two modules own one schema, and when a module's code has a string literal that names another module's schema as `schema.table` right after a SQL keyword (`FROM`, `JOIN`, `INTO`, `UPDATE ... SET`, `TABLE`, `REFERENCES`) or as `"schema"."table"`. A text that only looks like that is passed as `allowedLiterals`.
+- **Other entry points:** `ModulesUseOnlyContracts`, `ModulesWithDbContextOwnASchema`, `ModulesOwnDistinctSchemas`, `ModulesDoNotQueryOtherSchemas` and `All` return the problems as a list instead of throwing; `OwnedSchemas` returns the schemas per module.
 - **Limits:** the checks read the compiled assemblies. A schema named only as a bare `schema:` argument in a migration is not found; the Contracts rule (a module has no reference to another module's tables) stops the usual way in.
 
 Read `.claude/rules/architecture.md` before you change a rule; it explains why each one is there.
