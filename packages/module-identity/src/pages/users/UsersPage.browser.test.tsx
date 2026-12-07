@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { InvitationDto, UserDto } from "../../api/types";
-import type { PagedResponse } from "../../api/paged";
+import { pagedOf, type PagedResponse } from "../../api/paged";
 import { accessibilityViolations, renderPage } from "../../testing/render";
 import UsersPage from "./UsersPage";
 
@@ -38,8 +38,8 @@ const invitation: InvitationDto = {
 
 const routes = {
   "GET /identity/users/search": { body: page },
-  "GET /identity/roles": { body: [] },
-  "GET /identity/invitations": { body: [invitation] },
+  "GET /identity/roles": { body: pagedOf([]) },
+  "GET /identity/invitations": { body: pagedOf([invitation]) },
   "POST /identity/invitations": { status: 201, body: invitation },
   "DELETE /identity/invitations/33333333-3333-3333-3333-333333333333": { status: 204 },
 };
@@ -53,6 +53,31 @@ describe("UsersPage", () => {
     await expect.element(screen.getByText("@ada").first()).toBeVisible();
     await expect.element(screen.getByRole("heading", { name: "Pending invitations" })).toBeVisible();
     await expect.element(screen.getByText("grace@example.com")).toBeVisible();
+  });
+
+  it("reads the paged invitations answer, over every page, and shows only the pending ones", async () => {
+    const accepted: InvitationDto = { ...invitation, id: "44444444-4444-4444-4444-444444444444", email: "old@example.com", status: "Accepted" };
+    const { screen } = await renderPage(<UsersPage />, {
+      permissions,
+      routes: {
+        ...routes,
+        "GET /identity/invitations": ({ url }) =>
+          url.searchParams.get("PageNumber") === "2"
+            ? { body: { ...pagedOf([invitation]), pageNumber: 2, totalCount: 2, totalPages: 2, hasPrevious: true } }
+            : { body: { ...pagedOf([accepted]), totalCount: 2, totalPages: 2, hasNext: true } },
+      },
+    });
+    await expect.element(screen.getByText("grace@example.com")).toBeVisible();
+    expect(screen.getByText("old@example.com").elements()).toHaveLength(0);
+  });
+
+  it("shows no pending invitations when the page of invitations is empty", async () => {
+    const { screen } = await renderPage(<UsersPage />, {
+      permissions,
+      routes: { ...routes, "GET /identity/invitations": { body: pagedOf<InvitationDto>([]) } },
+    });
+    await expect.element(screen.getByText("@ada").first()).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Pending invitations" }).elements()).toHaveLength(0);
   });
 
   it("has no accessibility violation", async () => {

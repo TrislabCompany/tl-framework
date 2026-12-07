@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { GroupDto, GroupMemberDto, RoleDto } from "../../api/types";
+import { pagedOf } from "../../api/paged";
 import { accessibilityViolations, renderPage } from "../../testing/render";
 import GroupDetailPage from "./GroupDetailPage";
 
@@ -34,7 +35,7 @@ const AUDITOR: RoleDto = { id: "r1", name: "Auditor", description: "Reads the au
 const routes = {
   [`GET /identity/groups/${ID}`]: { body: GROUP },
   [`GET /identity/groups/${ID}/members`]: { body: [MEMBER] },
-  "GET /identity/roles": { body: [AUDITOR] },
+  "GET /identity/roles": { body: pagedOf([AUDITOR]) },
   [`PUT /identity/groups/${ID}`]: { body: GROUP },
   [`DELETE /identity/groups/${ID}/members/${USER_ID}`]: { status: 204 },
 };

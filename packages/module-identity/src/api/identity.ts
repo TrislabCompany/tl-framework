@@ -1,5 +1,5 @@
 import { apiFetch } from "./http";
-import type { PagedResponse } from "./paged";
+import { fetchAllPages, type PagedResponse } from "./paged";
 import type * as Schemas from "./types";
 
 // -----------------------------
@@ -131,8 +131,12 @@ export async function inviteUser(input: InviteUserInput): Promise<void> {
   });
 }
 
+/**
+ * Every invitation of the tenant, newest first (`GET /identity/invitations` answers a page, and has no status
+ * filter), so the caller picks the ones it needs, such as the Pending ones.
+ */
 export async function listInvitations(): Promise<InvitationDto[]> {
-  return (await apiFetch<InvitationDto[] | null>(`/identity/invitations`)) ?? [];
+  return fetchAllPages<InvitationDto>(`/identity/invitations`);
 }
 
 export async function revokeInvitation(id: string): Promise<void> {
@@ -206,10 +210,9 @@ export async function lookupUsers(params: { search?: string; ids?: string[]; lim
 // Roles
 // -----------------------------
 
+/** Every role of the tenant (`GET /identity/roles` answers a page of at most 100). */
 export async function listRoles(): Promise<RoleDto[]> {
-  const result = await apiFetch<RoleDto[] | { items?: RoleDto[] }>(`/identity/roles`);
-  if (Array.isArray(result)) return result;
-  return result.items ?? [];
+  return fetchAllPages<RoleDto>(`/identity/roles`);
 }
 
 export async function getRoleWithPermissions(id: string): Promise<RoleDto> {
@@ -299,11 +302,7 @@ export type UpdateGroupInput = {
 
 export async function listGroups(search?: string): Promise<GroupDto[]> {
   const q = search ? `?search=${encodeURIComponent(search)}` : "";
-  const result = await apiFetch<GroupDto[] | { items?: GroupDto[] }>(
-    `/identity/groups${q}`,
-  );
-  if (Array.isArray(result)) return result;
-  return result.items ?? [];
+  return apiFetch<GroupDto[]>(`/identity/groups${q}`);
 }
 
 export async function getGroupById(id: string): Promise<GroupDto> {
