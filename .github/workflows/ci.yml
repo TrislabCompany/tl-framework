@@ -129,6 +129,17 @@ jobs:
           if ($env:KIND -eq 'all') { ./scripts/affected-tests.ps1 -All -Run }
           else { ./scripts/affected-tests.ps1 -ChangedFiles $env:LIST -Run }
 
+      # vitest writes the actual and diff images of a failed screenshot test here
+      # (the paths are in its failure message), so a flaky one can be diagnosed.
+      - name: Keep the screenshots of a failed browser test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-screenshots
+          path: packages/framework-ui/.vitest/attachments
+          if-no-files-found: ignore
+          retention-days: 7
+
   main-failure-issue:
     needs: [ci]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'

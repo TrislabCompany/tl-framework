@@ -34,7 +34,7 @@ describe("the Trislab theme in a browser", () => {
         </I18nextProvider>,
       );
       await expect.element(screen.getByText("report.pdf")).toBeVisible();
-      await interLoaded(); // else the screenshot can be taken in the fallback font
+      await interLoaded(screen.container); // else the screenshot can be taken in the fallback font
       await expect.element(screen.getByRole("main")).toMatchScreenshot(`specimen-${scheme}`);
     });
   }

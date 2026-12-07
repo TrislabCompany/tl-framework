@@ -14,12 +14,14 @@ export async function useScheme(scheme: (typeof SCHEMES)[number]): Promise<void>
 }
 
 /**
- * Waits until Inter is loaded and used. A browser loads a font only when text first needs it, so
- * `document.fonts.ready` in useScheme resolves at once, before anything is rendered; call this after
- * render, or a screenshot can be taken in the fallback font.
+ * Waits until Inter is loaded for the text on the page. A browser loads a font only when text first
+ * needs it, and Inter is split into unicode-range subsets, so `document.fonts.ready` in useScheme
+ * resolves at once, before anything is rendered. Call this after render, with the rendered element,
+ * or a screenshot can be taken in the fallback font. Throws if Inter is not declared.
  */
-export async function interLoaded(): Promise<void> {
-  await document.fonts.load('1em "Inter Variable"');
+export async function interLoaded(element: Element): Promise<void> {
+  const faces = await document.fonts.load('1em "Inter Variable"', element.textContent ?? "");
+  if (faces.length === 0) throw new Error('Inter Variable is not declared or not loaded');
   await document.fonts.ready;
 }
 
