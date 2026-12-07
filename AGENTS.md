@@ -27,6 +27,25 @@ The same block starts the `AGENTS.md` of every Trislab repository, so an agent i
 - **Skills:** `.agents/skills/`, listed under [AI tooling resources](#ai-tooling-resources).
 - **Scripts:** `scripts/`, listed with when to use each in [`scripts/README.md`](scripts/README.md); read it first. Each script prints its help with `pwsh <script> -?`.
 
+## Working in c:\tl
+
+How agent sessions and subagents work across the Trislab repositories (D-49, `c:\tl\tl-product-ideas\docs\decisions\d-49-agent-work-across-repositories.md`, explained in `c:\tl\tl-product-ideas\docs\v1\agents.md#working-in-ctl`). This repository's own rules below still say how to write its code.
+
+| Topic | Rule |
+| --- | --- |
+| Sessions | One orchestrator session per roadmap step, started in `tl-product-ideas` and ended when the step's pull requests are merged. The next step starts a fresh session; its state is in `tl-product-ideas` `docs/v1/factory-handoff.yaml`, set with `handoff-set`. |
+| Orchestrator | Plans, starts workers, reviews and records. It never builds code itself, so it stays small. It offers one plan per step, with all of its pull requests, after the open questions are answered in the chat. |
+| Workers | One `builder` per pull request, in its own worktree `c:\tl\<repo>-<topic>`. It reads the target repository's `AGENTS.md` and `.claude/rules/` first, uses that repository's scripts and skills, runs the affected tests, pushes and opens the pull request. |
+| Reviews | One `reviewer` per pull request, read-only. It applies the target repository's `.claude/agents/code-reviewer.md` and `architecture-guard.md`. |
+| Models | Sonnet for builders and reviewers, Haiku for searches, Opus only for the orchestrator and hard design questions. Never a `fork` subagent. |
+| Machine budget | At most two heavy runs at once: .NET integration tests, Playwright suites, image builds, `docker compose up --build`. Unit tests, lint and type checks run freely. Never repeat a run without an edit in between. |
+| Docker | [.claude/rules/docker.md](.claude/rules/docker.md). Worktrees share one Docker, so one AppHost runs at a time. Testcontainers in tests; a one-off image is `tl-tmp-<topic>` and is removed at the end. |
+| Worktrees | Named for their step or feature; removed when the pull request is merged or closed. `python c:/tl/tl-product-ideas/scripts/product.py worktrees` lists them and the folders left behind. |
+| Status | `python c:/tl/tl-product-ideas/scripts/product.py prs` before every summary and every "status?" answer: the live state of every open pull request, in one table. |
+| Waiting | Wait for CI with `gh pr checks <n> --watch` in the background or a monitor, never with `sleep`. |
+
+The user-level agents `builder` and `reviewer` live in `~/.claude/agents/` on each developer machine, so they load from any folder. `~/.claude/settings.json` blocks `fork`.
+
 ## This guide
 
 This file is the canonical guide for **all** AI coding tools (Claude Code, Cursor, Codex, …).
@@ -132,7 +151,7 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 8. **Every command handler + paginated query handler needs a validator** (`{Name}Validator`). Enforced by `Architecture.Tests`.
 9. **Docs travel with the change** — a change to a setting, a module, an endpoint or a package isn't done until `README.md` and `docs/` match it.
 10. **Reuse before you write; share at three** — a new module or building block needs three products that use it (D-45). Never move a product's code here without a yes; report what would be shared and what it affects (`architecture.md`).
-11. **Run tests sparingly** — the affected tests once before the push, only the failing project after a fix, never a re-run without an edit, never the whole suite locally, never two runs at once (`testing.md`).
+11. **Run tests sparingly** — the affected tests once before the push, only the failing project after a fix, never a re-run without an edit, never the whole suite locally, at most two heavy runs at once on the machine: .NET integration tests, Playwright suites, image builds, `docker compose up --build`; unit tests, lint and type checks run freely (`testing.md`).
 
 ## Rules index — read the relevant file before you work
 

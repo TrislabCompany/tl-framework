@@ -49,7 +49,7 @@ dotnet test --collect "XPlat Code Coverage" --settings coverage.runsettings
 - While working, run only the project you changed (`dotnet test src/Tests/{Module}.Tests`).
 - After a failure, fix it and re-run only the failing project, or the failing test with `--filter`; don't start the affected set again.
 - A passing run is final. Never run the same tests again without an edit in between (not to confirm, not in the background), and never a wider run after the affected tests passed: push, and let CI run the rest. The test-cost report of step 38a counted about 300 such re-runs, five to six hours of waiting.
-- Never run two test commands at the same time: they share Docker containers and ports, and fail for no reason of their own.
+- Machine budget: at most two heavy runs at once, across all agents and worktrees (.NET integration tests, Playwright suites, image builds, `docker compose up --build`). Unit tests, lint and type checks are light and run freely. Heavy runs share Docker containers and ports; if yours fail in bulk while other heavy runs are going, wait for them to end and run yours once more, not repeatedly.
 - Report a summary (passed, failed, the failing test names and their first error), never the whole output.
 
 If Docker is down, integration tests fail fast with `DockerUnavailableException` — that is environmental, not a code regression. Run the unit projects to validate logic.
