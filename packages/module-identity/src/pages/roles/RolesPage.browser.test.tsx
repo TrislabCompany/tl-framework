@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { RoleDto } from "../../api/types";
 import { identityTranslations } from "../../i18n";
+import { pagedOf } from "../../api/paged";
 import { accessibilityViolations, renderPage } from "../../testing/render";
 import RolesPage from "./RolesPage";
 
@@ -20,7 +21,7 @@ const ADMIN: RoleDto = {
 };
 
 const routes = {
-  "GET /identity/roles": { body: [AUDITOR, ADMIN] },
+  "GET /identity/roles": { body: pagedOf([AUDITOR, ADMIN]) },
   "POST /identity/roles": { status: 200, body: AUDITOR },
 };
 
