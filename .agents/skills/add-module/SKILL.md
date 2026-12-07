@@ -157,7 +157,7 @@ Miss the Mediator marker → handlers silently undiscovered. Miss the assembly e
 
 ```bash
 dotnet build src/App.slnx                  # 0 warnings
-dotnet test src/Tests/Architecture.Tests           # boundary + tenant-isolation rules must pass
+dotnet test src/Tests/Architecture.Tests           # boundary (ModuleBoundaryTests) + tenant-isolation rules must pass
 dotnet test src/App.slnx
 ```
 

@@ -16,7 +16,7 @@ The package id is the project's `AssemblyName`. A project reference between two 
 
 Never packed: the tests and the test host in `src/Tests/`. The framework holds only packages and tests; the hosts and samples live in `tl-product-saas`.
 
-`Trislab.Framework.Testing` is the one package for tests: a product references it from its test projects only, never from its host. It holds the checks of the settings manifest (`ConfigManifest`, `ConfigManifestChecks`, including the table of `docs/configuration.md` rendered from the manifest and `UPDATE_CONFIG_DOCS=1` to rewrite it; `.claude/rules/configuration.md`).
+`Trislab.Framework.Testing` is the one package for tests: a product references it from its test projects only, never from its host. It holds the checks of the settings manifest (`ConfigManifest`, `ConfigManifestChecks`, including the table of `docs/configuration.md` rendered from the manifest and `UPDATE_CONFIG_DOCS=1` to rewrite it; `.claude/rules/configuration.md`). It also holds the module boundary checks (`ModuleBoundaryChecks`, D-45): a module uses another only through its `.Contracts` assembly, no two modules own one schema, and no module queries another module's schema. A product calls them from its architecture tests ([docs/modules.md](modules.md#module-boundary-checks-in-a-product)).
 
 The npm packages are in `packages/`, one folder each, published as `@trislabcompany/<folder>`:
 

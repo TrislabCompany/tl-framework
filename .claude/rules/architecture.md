@@ -27,7 +27,7 @@ Modules.Identity/            ← runtime (internal): handlers, services, domain,
 Modules.Identity.Contracts/  ← public: ICommand/IQuery types, DTOs, events, service interfaces
 ```
 
-Cross-module communication: through Contracts service interfaces or integration events only.
+Cross-module communication: through Contracts service interfaces or integration events only. A module owns its schema (the `Schema` constant of its DbContext) and never names another module's. `ModuleBoundaryChecks` in `Trislab.Framework.Testing` enforces both, for the framework and for every product (`docs/modules.md`, "Module boundary checks in a product").
 
 ## When code belongs here: the rule of three (D-45)
 
