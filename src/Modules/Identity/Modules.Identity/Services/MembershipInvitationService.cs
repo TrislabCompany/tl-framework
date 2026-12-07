@@ -158,6 +158,7 @@ public sealed class MembershipInvitationService(
         var page = await db.MembershipInvitations
             .AsNoTracking()
             .OrderByDescending(i => i.CreatedOnUtc)
+            .ThenByDescending(i => i.Id)
             .ToPagedResponseAsync(query, ct)
             .ConfigureAwait(false);
 
