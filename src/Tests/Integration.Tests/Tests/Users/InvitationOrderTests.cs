@@ -38,36 +38,57 @@ public sealed class InvitationOrderTests
             invite.IsSuccessStatusCode.ShouldBeTrue();
         }
 
+        // The first-inserted row gets the smaller Id, so Id-descending is always the opposite of insertion order:
+        // without the Id tiebreaker the heap order would win and the test would fail.
+        var smallerId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var largerId = Guid.Parse("00000000-0000-0000-0000-000000000002");
         var sameTime = new DateTime(2999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        List<Guid> expectedOrder;
-        using (var scope = _factory.Services.CreateScope())
+        try
         {
-            var sp = scope.ServiceProvider;
-            var store = sp.GetRequiredService<IMultiTenantStore<AppTenantInfo, string>>();
-            var rootTenant = await store.GetAsync(MultitenancyConstants.Root.Id);
-            rootTenant.ShouldNotBeNull();
-            using var tenantUse = sp.GetRequiredService<ITenantAccessor>().Use(rootTenant);
+            await WithRootTenantAsync(async db =>
+            {
+                var rows = await db.MembershipInvitations
+                    .Where(i => emails.Contains(i.Email))
+                    .OrderBy(i => i.CreatedOnUtc)
+                    .Select(i => new { i.Id, i.Email })
+                    .ToListAsync();
+                rows.Count.ShouldBe(2);
+                var firstId = rows.Single(r => r.Email == emails[0]).Id;
+                var secondId = rows.Single(r => r.Email == emails[1]).Id;
+                await db.MembershipInvitations.Where(i => i.Id == firstId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.Id, smallerId).SetProperty(i => i.CreatedOnUtc, sameTime));
+                await db.MembershipInvitations.Where(i => i.Id == secondId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.Id, largerId).SetProperty(i => i.CreatedOnUtc, sameTime));
+            });
 
-            var db = sp.GetRequiredService<IdentityDbContext>();
-            await db.MembershipInvitations
-                .Where(i => emails.Contains(i.Email))
-                .ExecuteUpdateAsync(s => s.SetProperty(i => i.CreatedOnUtc, sameTime));
-            expectedOrder = await db.MembershipInvitations
-                .Where(i => emails.Contains(i.Email))
-                .OrderByDescending(i => i.Id)
-                .Select(i => i.Id)
-                .ToListAsync();
+            // Act — one row per page.
+            var first = await GetPageAsync(adminClient, 1);
+            var second = await GetPageAsync(adminClient, 2);
+
+            // Assert — one row on each page, each invitation once, in Id-descending order.
+            first.Items.Count.ShouldBe(1);
+            second.Items.Count.ShouldBe(1);
+            first.TotalCount.ShouldBeGreaterThanOrEqualTo(2);
+            first.Items.Single().Id.ShouldBe(largerId);
+            second.Items.Single().Id.ShouldBe(smallerId);
         }
+        finally
+        {
+            await WithRootTenantAsync(db => db.MembershipInvitations
+                .Where(i => i.Id == smallerId || i.Id == largerId || emails.Contains(i.Email))
+                .ExecuteDeleteAsync());
+        }
+    }
 
-        // Act â€” one row per page.
-        var first = await GetPageAsync(adminClient, 1);
-        var second = await GetPageAsync(adminClient, 2);
-
-        // Assert â€” each invitation exactly once, in Id-descending order.
-        first.Items.Select(i => i.Id).Concat(second.Items.Select(i => i.Id))
-            .Take(2).ShouldBe(expectedOrder);
-        first.Items.Count.ShouldBe(1);
-        second.Items.Count.ShouldBe(1);
+    private async Task WithRootTenantAsync(Func<IdentityDbContext, Task> action)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var store = sp.GetRequiredService<IMultiTenantStore<AppTenantInfo, string>>();
+        var rootTenant = await store.GetAsync(MultitenancyConstants.Root.Id);
+        rootTenant.ShouldNotBeNull();
+        using var tenantUse = sp.GetRequiredService<ITenantAccessor>().Use(rootTenant);
+        await action(sp.GetRequiredService<IdentityDbContext>());
     }
 
     private static async Task<PagedResponse<InvitationDto>> GetPageAsync(HttpClient client, int pageNumber)
