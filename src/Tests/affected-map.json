@@ -63,7 +63,7 @@
     "Modules.Identity": ["Authentication", "Authorization", "Users", "Roles", "Groups", "Sessions", "Impersonation", "Security", "Health", "Idempotency"],
     "Modules.InvoiceDocuments.Contracts": ["InvoiceDocuments", "Billing", "Security", "Health"],
     "Modules.InvoiceDocuments": ["InvoiceDocuments", "Billing", "Security", "Health"],
-    "Modules.InvoiceDocuments.Si": ["InvoiceDocuments"],
+    "Modules.InvoiceDocuments.Si": ["InvoiceDocuments", "Parties"],
     "Modules.Multitenancy.Contracts": ["Multitenancy", "Tenancy", "Authentication", "Impersonation", "Security", "Health"],
     "Modules.Multitenancy": ["Multitenancy", "Tenancy", "Authentication", "Impersonation", "Security", "Health"],
     "Modules.Notifications.Contracts": ["Notifications", "Realtime", "Security", "Health"],
