@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Trislab.Modules.Parties.Contracts;
 
@@ -14,11 +15,11 @@ internal static class TestPartyProfileEndpoints
     {
         ArgumentNullException.ThrowIfNull(group);
 
-        group.MapPut("/party-profiles/{partyId:guid}", async (Guid partyId, PartyProfileRequest request, TestDbContext db, IPartyReader parties, CancellationToken ct) =>
+        group.MapPut("/party-profiles/{partyId:guid}", async Task<Results<NoContent, NotFound>> (Guid partyId, PartyProfileRequest request, TestDbContext db, IPartyReader parties, CancellationToken ct) =>
         {
             if (await parties.GetAsync(partyId, ct) is null)
             {
-                return Results.NotFound();
+                return TypedResults.NotFound();
             }
 
             var profile = await db.PartyProfiles.FirstOrDefaultAsync(p => p.Id == partyId, ct);
@@ -32,20 +33,20 @@ internal static class TestPartyProfileEndpoints
             }
 
             await db.SaveChangesAsync(ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         });
 
-        group.MapGet("/party-profiles/{partyId:guid}", async (Guid partyId, TestDbContext db, IPartyReader parties, CancellationToken ct) =>
+        group.MapGet("/party-profiles/{partyId:guid}", async Task<Results<Ok<PartyProfileResponse>, NotFound>> (Guid partyId, TestDbContext db, IPartyReader parties, CancellationToken ct) =>
         {
             var profile = await db.PartyProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.Id == partyId, ct);
             var party = profile is null ? null : await parties.GetAsync(partyId, ct);
             if (party is null)
             {
-                return Results.NotFound();
+                return TypedResults.NotFound();
             }
 
             var blocked = await parties.GetDoNotContactAsync([partyId], ct);
-            return Results.Ok(new PartyProfileResponse(profile!.PartyId, profile.Nickname, party.Name, blocked.Contains(partyId)));
+            return TypedResults.Ok(new PartyProfileResponse(profile!.PartyId, profile.Nickname, party.Name, blocked.Contains(partyId)));
         });
 
         return group;
