@@ -12,6 +12,10 @@ name: packages
 #     `gh attestation verify <file> --repo TrislabCompany/tl-framework`;
 #   - a CycloneDX SBOM of the NuGet packages and one of each npm package,
 #     attached to the GitHub Release, and kept as the run's artifact `sbom`.
+#
+# A release vX.Y.Z (not an rc) also sweeps the pull-request prereleases (pr-packages.yml) whose base version is lower
+# than X.Y.Z: the newest prerelease of a merged pull request is kept until then, so a starter pinned on it has one
+# release to move (job sweep, docs/packages.md section 3 item 5).
 
 on:
   push:
@@ -201,3 +205,30 @@ jobs:
           else
             echo "::warning::There is no GitHub Release $GITHUB_REF_NAME yet. The SBOMs are in this run's artifacts; re-run the job sbom once the release exists"
           fi
+
+  # Deletes the prereleases of pull requests whose base version is lower than this release's. A release candidate
+  # does not sweep. Needs the packages of the release to be published first.
+  sweep:
+    name: sweep
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-24.04
+    needs: [nuget, npm]
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the matcher
+        run: bash scripts/pr-packages-cleanup.test.sh
+
+      - name: Delete the older pull-request prereleases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: scripts/pr-packages-cleanup.sh sweep "${TAG#v}" | tee -a "$GITHUB_STEP_SUMMARY"
