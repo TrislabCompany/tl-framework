@@ -1,0 +1,8 @@
+{
+  "Parties.PartyNotFound": "Party {0} not found.",
+  "Parties.OrganizationNotFound": "Legal person {0} not found.",
+  "Parties.OrganizationCannotHaveOrganization": "A legal person cannot belong to another legal person.",
+  "Parties.KindNotAllowed": "This product does not use this kind of party.",
+  "Parties.DuplicateParty": "A party with this e-mail or tax number already exists: {0}.",
+  "Parties.MarketingFieldsDisabled": "Marketing fields are not switched on for this product."
+}

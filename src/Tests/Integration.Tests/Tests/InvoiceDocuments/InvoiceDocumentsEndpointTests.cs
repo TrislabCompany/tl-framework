@@ -53,7 +53,7 @@ public abstract class InvoiceDocumentsEndpointTestsBase
     // ─── customers and items ─────────────────────────────────────────
 
     [Fact]
-    public async Task Customer_Should_Be_Created_Listed_Updated_And_Deleted()
+    public async Task Customer_Should_Be_A_Profile_On_A_Party_Listed_Updated_And_Deleted()
     {
         using var client = await _auth.CreateRootAdminClientAsync();
         var name = $"Customer {Guid.NewGuid():N}";
@@ -61,25 +61,87 @@ public abstract class InvoiceDocumentsEndpointTestsBase
         var id = await CreateCustomerAsync(client, name, email: "c@example.test");
 
         var found = await ListCustomersAsync(client, name);
-        found.Items.ShouldContain(c => c.Id == id && c.CountryCode == "ZZ");
+        found.Items.ShouldContain(c => c.Id == id && c.CountryCode == "ZZ" && c.Email == "c@example.test");
 
-        using var update = await client.PutAsJsonAsync($"{BasePath}/customers/{id}", NewCustomerBody($"{name} Ltd", "c@example.test"));
-        update.StatusCode.ShouldBe(HttpStatusCode.OK);
+        // The name lives on the party: renaming the party renames the customer.
+        using var rename = await client.PutAsJsonAsync($"/api/v1/parties/{id}", NewPartyBody($"{name} Ltd", "c@example.test"));
+        rename.StatusCode.ShouldBe(HttpStatusCode.OK, await rename.Content.ReadAsStringAsync());
         (await ListCustomersAsync(client, $"{name} Ltd")).Items.ShouldContain(c => c.Id == id);
 
+        using var update = await client.PutAsJsonAsync($"{BasePath}/customers/{id}", new { note = "pays late" });
+        update.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ListCustomersAsync(client, name)).Items.ShouldContain(c => c.Id == id && c.Note == "pays late");
+
+        // Deleting the customer removes the profile, not the party.
         using var delete = await client.DeleteAsync($"{BasePath}/customers/{id}");
         delete.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await ListCustomersAsync(client, name)).Items.ShouldNotContain(c => c.Id == id);
+        using var party = await client.GetAsync($"/api/v1/parties/{id}");
+        party.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task CreateCustomer_Should_Return400_When_CountryCode_IsNotTwoLetters()
+    public async Task CreateCustomer_Should_Return400_Without_A_PartyId()
     {
         using var client = await _auth.CreateRootAdminClientAsync();
 
-        using var response = await client.PostAsJsonAsync($"{BasePath}/customers", NewCustomerBody("Bad", null, countryCode: "ZZZ"));
+        using var response = await client.PostAsJsonAsync($"{BasePath}/customers", new { partyId = Guid.Empty, note = (string?)null });
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CreateCustomer_Should_Return404_For_An_Unknown_Party_And_409_When_It_Is_Already_A_Customer()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        using var unknown = await client.PostAsJsonAsync($"{BasePath}/customers", new { partyId = Guid.NewGuid(), note = (string?)null });
+        unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var id = await CreateCustomerAsync(client, $"Customer {Guid.NewGuid():N}", null);
+        using var again = await client.PostAsJsonAsync($"{BasePath}/customers", new { partyId = id, note = (string?)null });
+
+        again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task CreateCustomer_Should_Return422_For_A_Party_Without_An_Address()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        using var party = await client.PostAsJsonAsync("/api/v1/parties",
+            new { kind = "Person", name = $"No address {Guid.NewGuid():N}" });
+        var partyId = await party.DeserializeAsync<Guid>();
+
+        using var response = await client.PostAsJsonAsync($"{BasePath}/customers", new { partyId, note = (string?)null });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task A_Deleted_Party_Should_Lose_Its_Customer_Profile_And_Issued_Documents_Keep_Their_Copy()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        await SaveIssuerProfileAsync(client);
+        var name = $"Customer {Guid.NewGuid():N}";
+        var customerId = await CreateCustomerAsync(client, name, null);
+        var invoiceId = await CreateDraftAsync(client, DocumentType.Invoice, customerId, Line(null, 1, "Job", 10m, "S"));
+        using (var issue = await client.PostAsync($"{BasePath}/documents/{invoiceId}/issue", content: null))
+        {
+            issue.StatusCode.ShouldBe(HttpStatusCode.OK, await issue.Content.ReadAsStringAsync());
+        }
+
+        using (var delete = await client.DeleteAsync($"/api/v1/parties/{customerId}"))
+        {
+            delete.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        // PartyDeleted travels through the outbox; the profile goes when the event is handled.
+        await OutboxDrain.DrainAsync(_factory.Services);
+
+        using var update = await client.PutAsJsonAsync($"{BasePath}/customers/{customerId}", new { note = "x" });
+        update.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var document = await GetDocumentAsync(client, invoiceId);
+        document.Customer.Name.ShouldBe(name);
     }
 
     [Fact]
@@ -480,9 +542,10 @@ public abstract class InvoiceDocumentsEndpointTestsBase
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
-    protected static object NewCustomerBody(string name, string? email, string countryCode = "ZZ", string? taxNumber = "ZZ12345678")
+    protected static object NewPartyBody(string name, string? email, string countryCode = "ZZ", string? taxNumber = "ZZ12345678")
         => new
         {
+            kind = "Organization",
             name,
             email,
             addressLine = "Side street 2",
@@ -490,12 +553,16 @@ public abstract class InvoiceDocumentsEndpointTestsBase
             city = "Buyertown",
             countryCode,
             taxNumber,
-            note = (string?)null,
+            allowDuplicate = true,
         };
 
+    /// <summary>A party in the Parties module, made a customer: the customer's data lives on the party.</summary>
     protected static async Task<Guid> CreateCustomerAsync(HttpClient client, string name, string? email, string? taxNumber = "ZZ12345678")
     {
-        using var response = await client.PostAsJsonAsync($"{BasePath}/customers", NewCustomerBody(name, email, taxNumber: taxNumber));
+        using var party = await client.PostAsJsonAsync("/api/v1/parties", NewPartyBody(name, email, taxNumber: taxNumber));
+        party.StatusCode.ShouldBe(HttpStatusCode.OK, await party.Content.ReadAsStringAsync());
+        var partyId = await party.DeserializeAsync<Guid>();
+        using var response = await client.PostAsJsonAsync($"{BasePath}/customers", new { partyId, note = (string?)null });
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return await response.DeserializeAsync<Guid>();
     }

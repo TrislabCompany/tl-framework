@@ -7,6 +7,6 @@ public sealed class DeleteCustomerCommandValidator : AbstractValidator<DeleteCus
 {
     public DeleteCustomerCommandValidator()
     {
-        RuleFor(x => x.CustomerId).NotEmpty();
+        RuleFor(x => x.PartyId).NotEmpty();
     }
 }

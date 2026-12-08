@@ -40,11 +40,11 @@ public sealed class CreateDocumentDraftCommandHandler(InvoiceDocumentsDbContext 
         var today = DocumentMappings.Today();
         var dueDate = command.DueDate ?? pack.DefaultDueDate(command.Type, today, issuer.DefaultPaymentTermDays);
         var lines = await support
-            .BuildLinesAsync(command.Lines, command.Type, today, issuer.ToParty(), customer.ToParty(), pack, cancellationToken)
+            .BuildLinesAsync(command.Lines, command.Type, today, issuer.ToParty(), customer, pack, cancellationToken)
             .ConfigureAwait(false);
 
         var document = Document.CreateDraft(
-            command.Type, customer.Id, customer.ToParty(), currency, dueDate, command.Notes, referenceId, lines);
+            command.Type, command.CustomerId, customer, currency, dueDate, command.Notes, referenceId, lines);
         dbContext.Documents.Add(document);
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return document.Id;

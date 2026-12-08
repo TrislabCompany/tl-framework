@@ -72,4 +72,12 @@ internal static class DocumentErrors
     public static CustomException CustomerEmailMissing()
         => new CustomException("The customer has no e-mail address and none was given.", (IEnumerable<string>?)null, HttpStatusCode.UnprocessableEntity)
             .Localized<InvoiceDocumentsResources>("InvoiceDocuments.CustomerEmailMissing");
+
+    public static CustomException CustomerExists()
+        => new CustomException("This party is already a customer.", (IEnumerable<string>?)null, HttpStatusCode.Conflict)
+            .Localized<InvoiceDocumentsResources>("InvoiceDocuments.CustomerExists");
+
+    public static CustomException CustomerPartyIncomplete()
+        => new CustomException("The party needs an address, a postal code, a city and a country to be invoiced.", (IEnumerable<string>?)null, HttpStatusCode.UnprocessableEntity)
+            .Localized<InvoiceDocumentsResources>("InvoiceDocuments.CustomerPartyIncomplete");
 }

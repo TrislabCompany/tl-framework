@@ -13,5 +13,7 @@
   "InvoiceDocuments.NotPayable": "Kot plačan je mogoče označiti le izdan račun ali predračun za avans.",
   "InvoiceDocuments.NotIssued": "PDF ima, se pošlje ali pretvori le izdan dokument.",
   "InvoiceDocuments.NumberingConflict": "Številke dokumenta ni bilo mogoče rezervirati, poskusite znova.",
-  "InvoiceDocuments.CustomerEmailMissing": "Stranka nima e-poštnega naslova in noben ni bil podan."
+  "InvoiceDocuments.CustomerEmailMissing": "Stranka nima e-poštnega naslova in noben ni bil podan.",
+  "InvoiceDocuments.CustomerExists": "Ta stranka je že kupec.",
+  "InvoiceDocuments.CustomerPartyIncomplete": "Stranka mora imeti naslov, poštno številko, kraj in državo, da ji lahko izdate račun."
 }

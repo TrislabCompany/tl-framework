@@ -35,9 +35,8 @@ public sealed class ConvertDocumentCommandHandler(InvoiceDocumentsDbContext dbCo
         var pack = support.GetPack(issuer);
         var today = DocumentMappings.Today();
 
-        var customer = await dbContext.Customers
-            .FirstOrDefaultAsync(c => c.Id == source.CustomerId, cancellationToken).ConfigureAwait(false);
-        var customerParty = customer?.ToParty() ?? source.Customer;
+        var customerParty = await support.TryGetCurrentCustomerAsync(source.CustomerId, cancellationToken).ConfigureAwait(false)
+            ?? source.Customer;
         var inputs = source.Lines
             .OrderBy(l => l.Position)
             .Select(l => new DocumentLineInput(l.ItemId, l.Description, l.Quantity, l.Unit, l.UnitPrice, l.TaxCode))

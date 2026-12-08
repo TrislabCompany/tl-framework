@@ -1,6 +1,9 @@
 namespace Trislab.Modules.InvoiceDocuments.Contracts.Dtos;
 
-/// <summary>A customer of the tenant: the party a document is issued to.</summary>
+/// <summary>
+/// A customer of the tenant: a party with an invoice profile. <c>Id</c> is the <c>PartyId</c>; everything but
+/// <c>Note</c> is read from the party.
+/// </summary>
 public sealed record CustomerDto(
     Guid Id,
     string Name,

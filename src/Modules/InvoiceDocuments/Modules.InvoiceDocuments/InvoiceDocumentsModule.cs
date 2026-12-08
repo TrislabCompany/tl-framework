@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
+using Trislab.Framework.Eventing;
 using Trislab.Framework.Persistence;
 using Trislab.Framework.Shared.Constants;
 using Trislab.Framework.Shared.Multitenancy;
@@ -57,6 +58,9 @@ public sealed class InvoiceDocumentsModule : IModule
 
         builder.Services.AddTrislabDbContext<InvoiceDocumentsDbContext>(InvoiceDocumentsDbContext.Schema);
         builder.Services.AddScoped<IDbInitializer, InvoiceDocumentsDbInitializer>();
+
+        // A deleted party takes its customer profile with it (D-45).
+        builder.Services.AddIntegrationEventHandlers(typeof(InvoiceDocumentsModule).Assembly);
 
         // The packs are registered by their own packages; the resolver sees every one of them.
         builder.Services.AddSingleton<RulePackResolver>();

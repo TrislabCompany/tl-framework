@@ -26,10 +26,10 @@ public sealed class UpdateDocumentDraftCommandHandler(InvoiceDocumentsDbContext 
         var pack = support.GetPack(issuer);
         var customer = await support.GetCustomerAsync(command.CustomerId, cancellationToken).ConfigureAwait(false);
         var lines = await support
-            .BuildLinesAsync(command.Lines, document.Type, DocumentMappings.Today(), issuer.ToParty(), customer.ToParty(), pack, cancellationToken)
+            .BuildLinesAsync(command.Lines, document.Type, DocumentMappings.Today(), issuer.ToParty(), customer, pack, cancellationToken)
             .ConfigureAwait(false);
 
-        document.UpdateDraft(customer.Id, customer.ToParty(), command.DueDate, command.Notes, lines);
+        document.UpdateDraft(command.CustomerId, customer, command.DueDate, command.Notes, lines);
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return document.Id;
     }

@@ -13,13 +13,13 @@ public sealed class DeleteCustomerCommandHandler(InvoiceDocumentsDbContext dbCon
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var customer = await dbContext.Customers
-            .FirstOrDefaultAsync(c => c.Id == command.CustomerId, cancellationToken).ConfigureAwait(false)
-            ?? throw DocumentErrors.CustomerNotFound(command.CustomerId);
+        var profile = await dbContext.CustomerProfiles
+            .FirstOrDefaultAsync(c => c.Id == command.PartyId, cancellationToken).ConfigureAwait(false)
+            ?? throw DocumentErrors.CustomerNotFound(command.PartyId);
 
-        // A soft delete: issued documents keep their own copy of the details, and drafts keep the link.
-        customer.Delete(deletedBy: null);
+        // Only the profile goes; the party stays in Parties, and issued documents keep their own copy of its details.
+        dbContext.CustomerProfiles.Remove(profile);
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return customer.Id;
+        return command.PartyId;
     }
 }

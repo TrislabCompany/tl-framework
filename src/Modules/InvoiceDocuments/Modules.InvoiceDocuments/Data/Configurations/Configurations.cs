@@ -5,23 +5,17 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Trislab.Modules.InvoiceDocuments.Data.Configurations;
 
-public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
+public sealed class CustomerProfileConfiguration : IEntityTypeConfiguration<CustomerProfile>
 {
-    public void Configure(EntityTypeBuilder<Customer> builder)
+    public void Configure(EntityTypeBuilder<CustomerProfile> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.ToTable("Customers");
+        builder.ToTable("CustomerProfiles");
+        // 1:1 with a party of the Parties module: the key is the PartyId. No foreign key across modules.
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Name).IsRequired().HasMaxLength(200);
-        builder.Property(x => x.Email).HasMaxLength(254);
-        builder.Property(x => x.AddressLine).IsRequired().HasMaxLength(200);
-        builder.Property(x => x.PostalCode).IsRequired().HasMaxLength(20);
-        builder.Property(x => x.City).IsRequired().HasMaxLength(100);
-        builder.Property(x => x.CountryCode).IsRequired().HasMaxLength(2);
-        builder.Property(x => x.TaxNumber).HasMaxLength(32);
+        builder.Property(x => x.Id).HasColumnName("PartyId").ValueGeneratedNever();
+        builder.Ignore(x => x.PartyId);
         builder.Property(x => x.Note).HasMaxLength(1000);
-        builder.Property(x => x.DeletedBy).HasMaxLength(64);
-        builder.HasIndex(x => x.Name);
         builder.Ignore(x => x.DomainEvents);
     }
 }

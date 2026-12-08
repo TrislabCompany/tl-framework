@@ -13,15 +13,11 @@ public sealed class UpdateCustomerCommandHandler(InvoiceDocumentsDbContext dbCon
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var customer = await dbContext.Customers
-            .FirstOrDefaultAsync(c => c.Id == command.CustomerId, cancellationToken).ConfigureAwait(false)
-            ?? throw DocumentErrors.CustomerNotFound(command.CustomerId);
-
-        // Documents already issued keep the copy of the details they were issued with.
-        customer.Update(
-            command.Name, command.Email, command.AddressLine, command.PostalCode, command.City,
-            command.CountryCode, command.TaxNumber, command.Note);
+        var profile = await dbContext.CustomerProfiles
+            .FirstOrDefaultAsync(c => c.Id == command.PartyId, cancellationToken).ConfigureAwait(false)
+            ?? throw DocumentErrors.CustomerNotFound(command.PartyId);
+        profile.Update(command.Note);
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return customer.Id;
+        return profile.PartyId;
     }
 }

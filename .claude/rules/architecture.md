@@ -48,7 +48,7 @@ Each module package's `src/boundary.test.ts` enforces the imports and that no to
 
 ## Shared cores: a party with profiles (D-45)
 
-People and organizations that several modules need live in one party module (the `contacts` capability; not built yet). Other modules keep only a `PartyId` and read the party through `Parties.Contracts`. What a product or module adds (an employee, a member, a client) is a 1:1 profile table keyed by `PartyId` in its own module: never an extra column in the party table and never inheritance. An issued document keeps its own copy of the party, as InvoiceDocuments does with its customer. Changes travel as `PartyUpdated` and `PartyDeleted` integration events (`eventing.md`). Every shared core with product-specific data follows the same pattern.
+People and organizations that several modules need live in one party module (the `contacts` capability, the `Parties` module: `modules/parties.md`). Other modules keep only a `PartyId` and read the party through `Parties.Contracts`. What a product or module adds (an employee, a member, a client) is a 1:1 profile table keyed by `PartyId` in its own module: never an extra column in the party table and never inheritance. An issued document keeps its own copy of the party, as InvoiceDocuments does with its customer. Changes travel as `PartyUpdated` and `PartyDeleted` integration events (`eventing.md`). Every shared core with product-specific data follows the same pattern.
 
 ## Feature folder layout (VSA)
 

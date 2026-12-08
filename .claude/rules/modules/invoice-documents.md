@@ -7,10 +7,14 @@ paths:
 
 # Module: InvoiceDocuments
 
-The documents a tenant issues to its own customers (the capability `invoice-documents`): quotes, pro formas, invoices, credit notes and advance invoices, with the tenant's customers and items, numbering that never changes, a PDF, e-mail, marked paid by hand, and an export for the accountant. **Not** how a product charges its own tenants: that is SubscriptionsUsage. Module `Order = 520`; routes `/api/v1/invoice-documents`; schema `invoicedocuments`. `TenancyModes.All`: it works in both modes and references no multi-tenant-only module.
+The documents a tenant issues to its own customers (the capability `invoice-documents`): quotes, pro formas, invoices, credit notes and advance invoices, with the tenant's customers (a profile on a party of the Parties module) and items, numbering that never changes, a PDF, e-mail, marked paid by hand, and an export for the accountant. **Not** how a product charges its own tenants: that is SubscriptionsUsage. Module `Order = 520`; routes `/api/v1/invoice-documents`; schema `invoicedocuments`. `TenancyModes.All`: it works in both modes and references no multi-tenant-only module.
 
-**Entities / DbContext:** `Customer`, `Item` (both `ISoftDeletable`), `IssuerProfile` (one row per tenant), `NumberingSeries`, `Document` (+ `DocumentLine`). `InvoiceDocumentsDbContext : BaseDbContext`, so every row is stamped and filtered by tenant in both modes. Enums are stored as strings.
+**Entities / DbContext:** `CustomerProfile`, `Item` (`ISoftDeletable`), `IssuerProfile` (one row per tenant), `NumberingSeries`, `Document` (+ `DocumentLine`). `InvoiceDocumentsDbContext : BaseDbContext`, so every row is stamped and filtered by tenant in both modes. Enums are stored as strings.
 **Areas:** Settings (the issuer profile), Customers, Items, Documents (draft create/update/delete, issue, mark paid, convert, send, get, list, pdf, export). Full list: `Features/v1/` or `/scalar`.
+
+## Customers are parties
+
+A customer is a **party of the Parties module with an invoice profile** (D-45): `CustomerProfile` is a 1:1 table keyed by `PartyId` and holds only the module's own data (a note). The name, address, tax number and e-mail are the party's, read through `IPartyReader`; create the party first (`POST /api/v1/parties`), then `POST /customers` with its `partyId`. A party needs an address, a postal code, a city and a country to be invoiced (422). `Document.CustomerId` is that `PartyId`. Deleting a customer removes the profile only; deleting the party sends `PartyDeletedIntegrationEvent` and `PartyDeletedHandler` removes the profile. Drafts take the party's details when saved, and again at issue; an issued document keeps its own copy (`DocumentParty`), so a later change or deletion of the party never changes it. The module depends on `Parties.Contracts` only, so a product that registers InvoiceDocuments registers Parties too.
 
 ## The country rule pack
 
