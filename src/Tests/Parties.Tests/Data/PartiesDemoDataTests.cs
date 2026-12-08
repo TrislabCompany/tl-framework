@@ -8,7 +8,7 @@ public sealed class PartiesDemoDataTests
     [Fact]
     public void Every_Slovenian_Demo_Tax_Number_Passes_The_Slovenian_Rule_Pack_Check()
     {
-        var slovenian = PartiesDemoData.CreateParties().Where(p => p.CountryCode == "SI" && p.TaxNumber is not null).ToList();
+        var slovenian = PartiesDemoData.CreateParties().Where(p => p.TaxNumber is not null && (p.CountryCode == "SI" || p.TaxNumber.StartsWith("SI", StringComparison.OrdinalIgnoreCase))).ToList();
 
         slovenian.ShouldNotBeEmpty();
         foreach (var party in slovenian)
