@@ -136,6 +136,58 @@ reset
 out=$(pr_packages_cleanup 54 all 2>&1)
 [[ $out == *"::warning::no nuget package linked to tl-framework"* ]] || { echo "FAIL: no warning for an empty package list"; failures=$((failures + 1)); }
 
+# newest: two packages with different run sets each keep their own highest; the PR 5 versions never collide with 54
+reset
+LISTS["GET /orgs/TrislabCompany/packages nuget"]='Trislab.A	tl-framework
+'
+LISTS["GET /orgs/TrislabCompany/packages npm"]='framework-ui	tl-framework
+'
+LISTS["GET /orgs/TrislabCompany/packages/nuget/Trislab.A/versions"]='1	0.7.0-pr.54.10
+2	0.7.0-pr.54.9
+3	0.7.0-pr.5.20
+'
+LISTS["GET /orgs/TrislabCompany/packages/npm/framework-ui/versions"]='11	0.7.0-pr.54.9
+12	0.7.0-pr.54.2
+13	0.7.0-pr.5.1
+'
+pr_packages_cleanup 54 newest >/dev/null 2>&1; status=$?
+check "newest two packages: status" 0 "$status"
+check "newest two packages: deletes" "DELETE /orgs/TrislabCompany/packages/nuget/Trislab.A/versions/2;DELETE /orgs/TrislabCompany/packages/npm/framework-ui/versions/12;" "$(lastdelete)"
+
+# sweep before 0.21.0: lower bases go (numeric compare), current and higher bases, releases and rc stay
+expect yes 0.20.0-pr.96.58 any before:0.21.0
+expect yes 0.9.0-pr.1.1 any before:0.10.0
+expect yes 0.20.5-pr.1.1 any before:0.21.0
+expect no 0.10.0-pr.1.1 any before:0.9.0
+expect no 0.21.0-pr.1.1 any before:0.21.0
+expect no 0.22.0-pr.1.1 any before:0.21.0
+expect no 1.0.0-pr.1.1 any before:0.21.0
+expect no 0.20.0 any before:0.21.0
+expect no 0.20.0-rc.1 any before:0.21.0
+expect no 0.20.0-pr.96.58 54 before:0.21.0
+expect no 0.20.0-pr.96.58 any before:0.21
+reset
+LISTS["GET /orgs/TrislabCompany/packages nuget"]='Trislab.A	tl-framework
+Trislab.B	tl-framework
+'
+LISTS["GET /orgs/TrislabCompany/packages npm"]='framework-ui	tl-framework
+'
+LISTS["GET /orgs/TrislabCompany/packages/nuget/Trislab.A/versions"]='1	0.20.0-pr.96.58
+2	0.20.0
+3	0.21.0-pr.97.1
+4	0.9.0-pr.3.2
+5	0.20.0-rc.1
+'
+LISTS["GET /orgs/TrislabCompany/packages/nuget/Trislab.B/versions"]='6	0.20.0-pr.96.58
+'
+LISTS["GET /orgs/TrislabCompany/packages/npm/framework-ui/versions"]='7	0.20.0-pr.95.53
+8	0.22.0-pr.99.1
+'
+out=$(pr_packages_cleanup any before:0.21.0 2>&1); status=$?
+check "sweep: status" 0 "$status"
+check "sweep: deletes" "DELETE /orgs/TrislabCompany/packages/nuget/Trislab.A/versions/1;DELETE /orgs/TrislabCompany/packages/nuget/Trislab.A/versions/4;DELETE /orgs/TrislabCompany/packages/npm/framework-ui/versions/7;" "$(lastdelete)"
+[[ $out == *"Skipped nuget Trislab.B"* ]] || { echo "FAIL: sweep did not say it skipped a package"; failures=$((failures + 1)); }
+
 # a failed listing fails the run and deletes nothing
 reset; FAIL_PATHS=("GET /orgs/TrislabCompany/packages nuget")
 pr_packages_cleanup 54 all >/dev/null 2>&1; status=$?
