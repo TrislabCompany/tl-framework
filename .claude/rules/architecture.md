@@ -35,7 +35,7 @@ A module or building block is added here when three products need it, or when a 
 
 ## The client side of a module (D-45)
 
-A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. The first is `packages/module-identity`; Chat and Tickets follow in step 39. Until a module has its package, its pages live in the starters, and the same rules hold there.
+A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. The first are `packages/module-identity` and `packages/module-parties`; Chat and Tickets follow in step 39. Until a module has its package, its pages live in the starters, and the same rules hold there.
 
 - **It exports only its index:** pages and sections, an API client whose types match the module's `.Contracts`, its translation namespace (JSON, `localization.md`), and its routes and sections as values a product mounts. Nothing else is imported from it; a deep import (`@trislabcompany/module-x/src/...`) is a boundary break, as a runtime reference is on the server.
 - **It calls `/api` relative to its own origin** with framework-ui's `createApiClient` (through the product's BFF, `security.md`) and never reads, stores or sends a token itself.

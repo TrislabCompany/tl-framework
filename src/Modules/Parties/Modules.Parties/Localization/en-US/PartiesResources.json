@@ -4,5 +4,7 @@
   "Parties.OrganizationCannotHaveOrganization": "A legal person cannot belong to another legal person.",
   "Parties.KindNotAllowed": "This product does not use this kind of party.",
   "Parties.DuplicateParty": "A party with this e-mail or tax number already exists: {0}.",
+  "Parties.UserNotFound": "User {0} is not a member of this tenant.",
+  "Parties.UserAlreadyLinked": "This user is already linked to another party.",
   "Parties.MarketingFieldsDisabled": "Marketing fields are not switched on for this product."
 }

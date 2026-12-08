@@ -12,25 +12,21 @@ namespace Trislab.Modules.InvoiceDocuments.Features.v1.Customers.GetCustomers;
 public sealed class GetCustomersQueryHandler(InvoiceDocumentsDbContext dbContext, IPartyReader parties)
     : IQueryHandler<GetCustomersQuery, PagedResponse<CustomerDto>>
 {
-    /// <summary>The most parties a search names; a search that matches more is narrowed by the user.</summary>
-    private const int SearchLimit = 1000;
-
     public async ValueTask<PagedResponse<CustomerDto>> Handle(GetCustomersQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var profiles = dbContext.CustomerProfiles.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var matches = await parties.SearchIdsAsync(query.Search, SearchLimit, cancellationToken).ConfigureAwait(false);
-            profiles = profiles.Where(c => matches.Contains(c.Id));
-        }
-
-        // The data of a customer is the party's, so the list is ordered by the party's name here, after the
-        // read: a tenant's customers are counted in hundreds or a few thousand, not millions.
-        var notes = await profiles.ToDictionaryAsync(c => c.Id, c => c.Note, cancellationToken).ConfigureAwait(false);
+        // The data of a customer is the party's, so the search and the order are applied after the read, on the
+        // party data of every customer: a tenant's customers are counted in hundreds or a few thousand, and
+        // nothing is cut off, so no customer becomes unfindable.
+        var notes = await dbContext.CustomerProfiles.AsNoTracking()
+            .ToDictionaryAsync(c => c.Id, c => c.Note, cancellationToken).ConfigureAwait(false);
         var found = await parties.GetManyAsync(notes.Keys.ToList(), cancellationToken).ConfigureAwait(false);
-        var ordered = found.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.Id).ToList();
+        var search = query.Search?.Trim();
+        var matching = string.IsNullOrEmpty(search)
+            ? found
+            : found.Where(p => Contains(p.Name, search) || Contains(p.Email, search) || Contains(p.OrganizationName, search)).ToList();
+        var ordered = matching.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.Id).ToList();
 
         var page = ordered
             .Skip((query.PageNumber - 1) * query.PageSize)
@@ -48,4 +44,7 @@ public sealed class GetCustomersQueryHandler(InvoiceDocumentsDbContext dbContext
             TotalPages = (int)Math.Ceiling(total / (double)query.PageSize),
         };
     }
+
+    private static bool Contains(string? value, string search)
+        => value is not null && value.Contains(search, StringComparison.CurrentCultureIgnoreCase);
 }

@@ -12,7 +12,7 @@ using Trislab.Modules.Parties.Data;
 namespace Trislab.Modules.Parties.Migrations;
 
 [DbContext(typeof(PartiesDbContext))]
-[Migration("20261208183204_Baseline")]
+[Migration("20261208184915_Baseline")]
 partial class Baseline
 {
     /// <inheritdoc />
@@ -149,7 +149,10 @@ partial class Baseline
 
                 b.HasIndex("TaxNumberKey");
 
-                b.HasIndex("UserId");
+                b.HasIndex("UserId", "TenantId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_Parties_UserId")
+                    .HasFilter("\"UserId\" IS NOT NULL AND \"IsDeleted\" = false");
 
                 b.ToTable("Parties", "parties");
 

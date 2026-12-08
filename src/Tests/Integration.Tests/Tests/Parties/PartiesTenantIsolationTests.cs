@@ -48,6 +48,12 @@ public sealed class PartiesTenantIsolationTests
         (await otherClient.PutAsJsonAsync($"{BasePath}/{partyId}/do-not-contact", new { doNotContact = true })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await otherClient.PutAsJsonAsync($"{BasePath}/{partyId}/user", new { userId = "x" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
+        // A user that is not a member of this tenant (any other tenant's user) cannot be linked here.
+        using var otherParty = await otherClient.PostAsJsonAsync(BasePath, new { kind = "Person", name = "Other party" });
+        var otherPartyId = await otherParty.DeserializeAsync<Guid>();
+        (await otherClient.PutAsJsonAsync($"{BasePath}/{otherPartyId}/user", new { userId = Guid.NewGuid().ToString() }))
+            .StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+
         // A module reading by PartyId through the contract sees nothing of another tenant either.
         (await otherClient.PutAsJsonAsync($"{ProfilePath}/{partyId}", new { nickname = "Stolen" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 

@@ -58,7 +58,8 @@ public sealed class DocumentSupport(InvoiceDocumentsDbContext dbContext, RulePac
 
     /// <summary>
     /// The customer's details as the party has them today, or null when the party is gone or has no profile
-    /// (the draft then keeps the copy it already holds).
+    /// (the draft then keeps the copy it already holds). A party that exists but no longer has the address a
+    /// document needs throws 422: nothing stale or blank is issued.
     /// </summary>
     public async Task<DocumentParty?> TryGetCurrentCustomerAsync(Guid partyId, CancellationToken cancellationToken)
     {
@@ -68,7 +69,14 @@ public sealed class DocumentSupport(InvoiceDocumentsDbContext dbContext, RulePac
         }
 
         var party = await parties.GetAsync(partyId, cancellationToken).ConfigureAwait(false);
-        return party is null ? null : CustomerProfile.ToDocumentParty(party);
+        if (party is null)
+        {
+            return null;
+        }
+
+        return CustomerProfile.HasInvoiceDetails(party)
+            ? CustomerProfile.ToDocumentParty(party)
+            : throw DocumentErrors.CustomerPartyIncomplete();
     }
 
     /// <summary>

@@ -36,7 +36,8 @@ public sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
         builder.HasIndex(x => x.EmailKey);
         builder.HasIndex(x => x.TaxNumberKey);
         builder.HasIndex(x => x.OrganizationId);
-        builder.HasIndex(x => x.UserId);
+        // One user is linked to at most one live party; Finbuckle adds the tenant to the unique index.
+        builder.HasIndex(x => x.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL AND \"IsDeleted\" = false");
         builder.Ignore(x => x.DomainEvents);
     }
 }

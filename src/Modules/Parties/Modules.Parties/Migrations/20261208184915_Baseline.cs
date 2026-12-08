@@ -82,7 +82,9 @@ public partial class Baseline : Migration
             name: "IX_Parties_UserId",
             schema: "parties",
             table: "Parties",
-            column: "UserId");
+            columns: new[] { "UserId", "TenantId" },
+            unique: true,
+            filter: "\"UserId\" IS NOT NULL AND \"IsDeleted\" = false");
     }
 
     /// <inheritdoc />

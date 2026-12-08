@@ -32,6 +32,14 @@ internal static class PartyErrors
             .Localized<PartiesResources>("Parties.DuplicateParty", ids);
     }
 
+    public static CustomException UserNotFound(string userId)
+        => new CustomException($"User {userId} is not a member of this tenant.", (IEnumerable<string>?)null, HttpStatusCode.UnprocessableEntity)
+            .Localized<PartiesResources>("Parties.UserNotFound", userId);
+
+    public static CustomException UserAlreadyLinked()
+        => new CustomException("This user is already linked to another party.", (IEnumerable<string>?)null, HttpStatusCode.Conflict)
+            .Localized<PartiesResources>("Parties.UserAlreadyLinked");
+
     public static CustomException MarketingFieldsDisabled()
         => new CustomException("Marketing fields are not switched on for this product.", (IEnumerable<string>?)null, HttpStatusCode.UnprocessableEntity)
             .Localized<PartiesResources>("Parties.MarketingFieldsDisabled");

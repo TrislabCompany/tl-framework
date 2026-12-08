@@ -276,15 +276,47 @@ public abstract class PartiesEndpointTestsBase
     }
 
     [Fact]
-    public async Task A_Party_Can_Be_Linked_To_A_User_And_Unlinked()
+    public async Task A_Party_Can_Be_Linked_To_A_Member_Of_The_Tenant_And_Unlinked()
     {
         using var client = await _auth.CreateRootAdminClientAsync();
         var id = await CreatePersonAsync(client, $"Member {Guid.NewGuid():N}");
+        var user = await TestUsers.InviteAndAcceptAsync(_factory, client, "party-link", firstName: "party-link");
 
-        (await client.PutAsJsonAsync($"{BasePath}/{id}/user", new { userId = "user-1" })).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await GetAsync(client, id)).UserId.ShouldBe("user-1");
+        (await client.PutAsJsonAsync($"{BasePath}/{id}/user", new { userId = user.UserId })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await GetAsync(client, id)).UserId.ShouldBe(user.UserId);
 
         (await client.PutAsJsonAsync($"{BasePath}/{id}/user", new { userId = (string?)null })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await GetAsync(client, id)).UserId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_User_Can_Be_Linked_To_One_Live_Party_Only_And_Is_Free_Again_When_That_Party_Is_Deleted()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        var first = await CreatePersonAsync(client, $"First {Guid.NewGuid():N}");
+        var second = await CreatePersonAsync(client, $"Second {Guid.NewGuid():N}");
+        var user = await TestUsers.InviteAndAcceptAsync(_factory, client, "party-one", firstName: "party-one");
+        (await client.PutAsJsonAsync($"{BasePath}/{first}/user", new { userId = user.UserId })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var again = await client.PutAsJsonAsync($"{BasePath}/{second}/user", new { userId = user.UserId });
+        again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await GetAsync(client, second)).UserId.ShouldBeNull();
+        // The same party may be linked again to the same user.
+        (await client.PutAsJsonAsync($"{BasePath}/{first}/user", new { userId = user.UserId })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await client.DeleteAsync($"{BasePath}/{first}")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.PutAsJsonAsync($"{BasePath}/{second}/user", new { userId = user.UserId })).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Linking_An_Unknown_User_Is_Refused_With_422()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        var id = await CreatePersonAsync(client, $"Nobody {Guid.NewGuid():N}");
+
+        using var response = await client.PutAsJsonAsync($"{BasePath}/{id}/user", new { userId = Guid.NewGuid().ToString() });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await GetAsync(client, id)).UserId.ShouldBeNull();
     }
 

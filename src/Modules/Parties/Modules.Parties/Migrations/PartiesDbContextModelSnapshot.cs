@@ -16,7 +16,7 @@ partial class PartiesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208183204_Baseline";
+    public override string LastMigrationId => "20261208184915_Baseline";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -151,7 +151,10 @@ partial class PartiesDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TaxNumberKey");
 
-                b.HasIndex("UserId");
+                b.HasIndex("UserId", "TenantId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_Parties_UserId")
+                    .HasFilter("\"UserId\" IS NOT NULL AND \"IsDeleted\" = false");
 
                 b.ToTable("Parties", "parties");
 

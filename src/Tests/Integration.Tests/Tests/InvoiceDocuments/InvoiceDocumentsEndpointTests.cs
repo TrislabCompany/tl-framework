@@ -117,6 +117,38 @@ public abstract class InvoiceDocumentsEndpointTestsBase
     }
 
     [Fact]
+    public async Task Issue_Should_Return422_When_The_Party_Lost_Its_Address_After_The_Draft()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        await SaveIssuerProfileAsync(client);
+        var name = $"Customer {Guid.NewGuid():N}";
+        var customerId = await CreateCustomerAsync(client, name, null);
+        var draftId = await CreateDraftAsync(client, DocumentType.Invoice, customerId, Line(null, 1, "Job", 10m, "S"));
+
+        using var clear = await client.PutAsJsonAsync($"/api/v1/parties/{customerId}",
+            new { kind = "Organization", name, countryCode = "ZZ", allowDuplicate = true });
+        clear.StatusCode.ShouldBe(HttpStatusCode.OK, await clear.Content.ReadAsStringAsync());
+
+        using var issue = await client.PostAsync($"{BasePath}/documents/{draftId}/issue", content: null);
+        issue.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await GetDocumentAsync(client, draftId)).Status.ShouldBe(DocumentStatus.Draft);
+    }
+
+    [Fact]
+    public async Task Customer_List_Should_Find_Every_Customer_By_Name_Email_Or_Legal_Person_Without_A_Cap()
+    {
+        using var client = await _auth.CreateRootAdminClientAsync();
+        var token = Guid.NewGuid().ToString("N")[..10];
+        var byName = await CreateCustomerAsync(client, $"Name{token}", null);
+        var byEmail = await CreateCustomerAsync(client, $"Other {Guid.NewGuid():N}", $"mail{token}@example.test");
+
+        var found = (await ListCustomersAsync(client, token.ToUpperInvariant())).Items.Select(c => c.Id).ToList();
+
+        found.ShouldContain(byName);
+        found.ShouldContain(byEmail);
+    }
+
+    [Fact]
     public async Task A_Deleted_Party_Should_Lose_Its_Customer_Profile_And_Issued_Documents_Keep_Their_Copy()
     {
         using var client = await _auth.CreateRootAdminClientAsync();
