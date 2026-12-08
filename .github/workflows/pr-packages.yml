@@ -15,8 +15,9 @@ name: pr-packages
 #
 # Only on demand: a pull request gets prereleases once it carries the label "packages". Every version is listed in
 # the metadata each restore downloads, and GitHub Packages data transfer is capped, so the prereleases are kept few:
-# after a publish the pull request's older ones are deleted (job prune), and all of them when it is closed (job
-# cleanup). The labeled event of any other label does not publish.
+# after a publish the pull request's older ones are deleted (job prune); when it is closed without a merge all of
+# them are deleted, and when it is merged the newest one stays, because a starter's main may pin it until the first
+# product built on the starters is in production (job cleanup, tl-product-ideas D-50). The labeled event of any other label does not publish.
 
 on:
   pull_request:
@@ -196,7 +197,7 @@ jobs:
             echo "clients/<app> or web/:         npm install @trislabcompany/framework-ui@$VERSION --save-exact"
             echo '```'
             echo ""
-            echo "Say \"Depends on TrislabCompany/tl-framework#$PR\", and pin the release before merging."
+            echo "Say \"Depends on TrislabCompany/tl-framework#$PR\", and pin the release before merging, when one has the change. Until the first product is in production a starter may merge on this prerelease once this pull request is merged; the newest one is then kept."
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Keeps only the newest prerelease of the pull request: deletes its versions of a lower run, NuGet and npm.
@@ -225,7 +226,8 @@ jobs:
           RUN: ${{ github.run_number }}
         run: scripts/pr-packages-cleanup.sh "$PR" "$RUN" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # When the pull request is closed or merged: deletes every prerelease it published.
+  # When the pull request is closed without a merge: deletes every prerelease it published. When it is merged: deletes
+  # all but the newest, which a starter's main may pin (docs/packages.md, section 3, item 5).
   cleanup:
     name: cleanup
     if: >-
@@ -251,4 +253,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: scripts/pr-packages-cleanup.sh "$PR" all | tee -a "$GITHUB_STEP_SUMMARY"
+          MODE: ${{ github.event.pull_request.merged && 'newest' || 'all' }}
+        run: scripts/pr-packages-cleanup.sh "$PR" "$MODE" | tee -a "$GITHUB_STEP_SUMMARY"
