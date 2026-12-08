@@ -39,6 +39,8 @@
 		<ProjectReference Include="..\..\Modules\Notifications\Modules.Notifications.Contracts\Modules.Notifications.Contracts.csproj" />
 		<ProjectReference Include="..\..\Modules\SubscriptionsUsage\Modules.SubscriptionsUsage\Modules.SubscriptionsUsage.csproj" />
 		<ProjectReference Include="..\..\Modules\SubscriptionsUsage\Modules.SubscriptionsUsage.Contracts\Modules.SubscriptionsUsage.Contracts.csproj" />
+		<ProjectReference Include="..\..\Modules\Parties\Modules.Parties\Modules.Parties.csproj" />
+		<ProjectReference Include="..\..\Modules\Parties\Modules.Parties.Contracts\Modules.Parties.Contracts.csproj" />
 		<ProjectReference Include="..\..\Modules\InvoiceDocuments\Modules.InvoiceDocuments\Modules.InvoiceDocuments.csproj" />
 		<ProjectReference Include="..\..\Modules\InvoiceDocuments\Modules.InvoiceDocuments.Contracts\Modules.InvoiceDocuments.Contracts.csproj" />
 		<ProjectReference Include="..\..\Modules\Files\Modules.Files\Modules.Files.csproj" />

@@ -8,6 +8,7 @@ using Trislab.Modules.InvoiceDocuments.Contracts;
 using Trislab.Modules.InvoiceDocuments.Contracts.v1.Documents;
 using Trislab.Modules.InvoiceDocuments.Data;
 using Trislab.Modules.InvoiceDocuments.Services;
+using Trislab.Modules.Parties.Contracts;
 
 namespace Trislab.Modules.InvoiceDocuments.Features.v1.Documents.SendDocument;
 
@@ -15,7 +16,8 @@ namespace Trislab.Modules.InvoiceDocuments.Features.v1.Documents.SendDocument;
 public sealed class SendDocumentCommandHandler(
     InvoiceDocumentsDbContext dbContext,
     IDocumentPdfRenderer renderer,
-    IMailService mailService)
+    IMailService mailService,
+    IPartyReader parties)
     : ICommandHandler<SendDocumentCommand, Guid>
 {
     public async ValueTask<Guid> Handle(SendDocumentCommand command, CancellationToken cancellationToken)
@@ -33,10 +35,7 @@ public sealed class SendDocumentCommandHandler(
         var to = command.ToEmail;
         if (string.IsNullOrWhiteSpace(to))
         {
-            to = await dbContext.Customers.AsNoTracking()
-                .Where(c => c.Id == document.CustomerId)
-                .Select(c => c.Email)
-                .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            to = (await parties.GetAsync(document.CustomerId, cancellationToken).ConfigureAwait(false))?.Email;
         }
         if (string.IsNullOrWhiteSpace(to))
         {

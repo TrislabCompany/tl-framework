@@ -71,8 +71,8 @@ public sealed class IssueDocumentCommandHandler(
         var issueDate = command.IssueDate ?? DocumentMappings.Today();
 
         // The customer's details as they are today; a customer deleted since keeps the copy on the draft.
-        var customer = await dbContext.Customers.FirstOrDefaultAsync(c => c.Id == document.CustomerId, ct).ConfigureAwait(false);
-        var customerParty = customer?.ToParty() ?? document.Customer;
+        var customerParty = await support.TryGetCurrentCustomerAsync(document.CustomerId, ct).ConfigureAwait(false)
+            ?? document.Customer;
         var issuerParty = issuer.ToParty();
 
         // The tax is decided again on the day of issue, so the document carries what the pack says that day.

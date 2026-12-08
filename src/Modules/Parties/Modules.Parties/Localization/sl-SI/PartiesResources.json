@@ -1,0 +1,10 @@
+{
+  "Parties.PartyNotFound": "Stranka {0} ni najdena.",
+  "Parties.OrganizationNotFound": "Pravna oseba {0} ni najdena.",
+  "Parties.OrganizationCannotHaveOrganization": "Pravna oseba ne more pripadati drugi pravni osebi.",
+  "Parties.KindNotAllowed": "Ta izdelek ne uporablja te vrste strank.",
+  "Parties.DuplicateParty": "Stranka s tem e-poštnim naslovom ali davčno številko že obstaja: {0}.",
+  "Parties.UserNotFound": "Uporabnik {0} ni član tega najemnika.",
+  "Parties.UserAlreadyLinked": "Ta uporabnik je že povezan z drugo stranko.",
+  "Parties.MarketingFieldsDisabled": "Trženjska polja za ta izdelek niso vklopljena."
+}

@@ -12,11 +12,11 @@ public static class UpdateCustomerEndpoint
 {
     internal static RouteHandlerBuilder MapUpdateCustomerEndpoint(this IEndpointRouteBuilder endpoints)
     {
-        return endpoints.MapPut("/customers/{customerId:guid}",
-                async (Guid customerId, UpdateCustomerCommand body, IMediator mediator, CancellationToken ct) =>
+        return endpoints.MapPut("/customers/{partyId:guid}",
+                async (Guid partyId, UpdateCustomerCommand body, IMediator mediator, CancellationToken ct) =>
                 {
                     ArgumentNullException.ThrowIfNull(body);
-                    return TypedResults.Ok(await mediator.Send(body with { CustomerId = customerId }, ct));
+                    return TypedResults.Ok(await mediator.Send(body with { PartyId = partyId }, ct));
                 })
             .WithName("UpdateInvoiceCustomer")
             .WithSummary("Update a customer")

@@ -19,6 +19,7 @@ namespace TestHost;
 /// <item>file access policies for two owner types (<see cref="TestItemFileAccessPolicy"/>, and <see cref="TestDocumentFileAccessPolicy"/>, whose reads are per file);</item>
 /// <item>a publisher of <c>UserNotificationRequestedIntegrationEvent</c> (<c>POST /api/v1/test/notifications</c>);</item>
 /// <item>a channel membership for the realtime hub (<see cref="TestChannelMembership"/>, <c>/api/v1/test/channels</c>);</item>
+/// <item>a profile keyed by <c>PartyId</c> (<see cref="TestPartyProfile"/>, <c>/api/v1/test/party-profiles</c>): the pattern a module follows to add its own data to a party;</item>
 /// <item>three usage meters, a hard counter, an extra-usage counter and a gauge, with endpoints that use them (<see cref="TestUsageEndpoints"/>).</item>
 /// </list>
 /// </summary>
@@ -70,5 +71,6 @@ internal sealed class TestModule : IModule
         group.MapTestChannelEndpoints();
         group.MapTestNotificationEndpoint();
         group.MapTestUsageEndpoints();
+        group.MapTestPartyProfileEndpoints();
     }
 }

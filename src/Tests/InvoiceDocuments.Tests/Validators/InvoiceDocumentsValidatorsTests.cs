@@ -51,15 +51,14 @@ public sealed class InvoiceDocumentsValidatorsTests
     }
 
     [Fact]
-    public void Customer_Should_Need_A_Two_Letter_Country_And_A_Valid_Email()
+    public void Customer_Should_Need_A_PartyId_And_A_Short_Note()
     {
         var validator = new CreateCustomerCommandValidator();
-        var good = new CreateCustomerCommand("Buyer", "a@b.test", "Street", "1000", "Town", "SI", null, null);
+        var good = new CreateCustomerCommand(Guid.NewGuid(), "pays late");
 
         validator.Validate(good).IsValid.ShouldBeTrue();
-        validator.Validate(good with { CountryCode = "SVN" }).IsValid.ShouldBeFalse();
-        validator.Validate(good with { Email = "not-an-email" }).IsValid.ShouldBeFalse();
-        validator.Validate(good with { Name = "" }).IsValid.ShouldBeFalse();
+        validator.Validate(good with { PartyId = Guid.Empty }).IsValid.ShouldBeFalse();
+        validator.Validate(good with { Note = new string('x', 1001) }).IsValid.ShouldBeFalse();
     }
 
     [Fact]

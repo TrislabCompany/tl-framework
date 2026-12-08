@@ -5,6 +5,8 @@ using Trislab.Modules.InvoiceDocuments.Contracts.RulePack;
 using Trislab.Modules.InvoiceDocuments.Contracts.v1.Documents;
 using Trislab.Modules.InvoiceDocuments.Data;
 using Trislab.Modules.InvoiceDocuments.Domain;
+using Trislab.Modules.Parties.Contracts;
+using Trislab.Modules.Parties.Contracts.Dtos;
 
 namespace Trislab.Modules.InvoiceDocuments.Services;
 
@@ -24,7 +26,7 @@ public sealed class RulePackResolver(IEnumerable<IInvoiceDocumentsRulePack> pack
 }
 
 /// <summary>Loads the tenant's issuer profile and turns document inputs into priced lines.</summary>
-public sealed class DocumentSupport(InvoiceDocumentsDbContext dbContext, RulePackResolver resolver)
+public sealed class DocumentSupport(InvoiceDocumentsDbContext dbContext, RulePackResolver resolver, IPartyReader parties)
 {
     public async Task<IssuerProfile> GetIssuerProfileAsync(CancellationToken cancellationToken)
         => await dbContext.IssuerProfiles.FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
@@ -36,9 +38,46 @@ public sealed class DocumentSupport(InvoiceDocumentsDbContext dbContext, RulePac
         return resolver.Get(issuer.CountryCode);
     }
 
-    public async Task<Customer> GetCustomerAsync(Guid customerId, CancellationToken cancellationToken)
-        => await dbContext.Customers.FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken).ConfigureAwait(false)
-           ?? throw DocumentErrors.CustomerNotFound(customerId);
+    /// <summary>
+    /// The details of a customer for a new or changed draft: the customer must have an invoice profile and a party
+    /// in this tenant with the address a document needs. Throws 404 or 422 otherwise.
+    /// </summary>
+    public async Task<DocumentParty> GetCustomerAsync(Guid partyId, CancellationToken cancellationToken)
+    {
+        if (!await dbContext.CustomerProfiles.AnyAsync(c => c.Id == partyId, cancellationToken).ConfigureAwait(false))
+        {
+            throw DocumentErrors.CustomerNotFound(partyId);
+        }
+
+        var party = await parties.GetAsync(partyId, cancellationToken).ConfigureAwait(false)
+            ?? throw DocumentErrors.CustomerNotFound(partyId);
+        return CustomerProfile.HasInvoiceDetails(party)
+            ? CustomerProfile.ToDocumentParty(party)
+            : throw DocumentErrors.CustomerPartyIncomplete();
+    }
+
+    /// <summary>
+    /// The customer's details as the party has them today, or null when the party is gone or has no profile
+    /// (the draft then keeps the copy it already holds). A party that exists but no longer has the address a
+    /// document needs throws 422: nothing stale or blank is issued.
+    /// </summary>
+    public async Task<DocumentParty?> TryGetCurrentCustomerAsync(Guid partyId, CancellationToken cancellationToken)
+    {
+        if (!await dbContext.CustomerProfiles.AnyAsync(c => c.Id == partyId, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var party = await parties.GetAsync(partyId, cancellationToken).ConfigureAwait(false);
+        if (party is null)
+        {
+            return null;
+        }
+
+        return CustomerProfile.HasInvoiceDetails(party)
+            ? CustomerProfile.ToDocumentParty(party)
+            : throw DocumentErrors.CustomerPartyIncomplete();
+    }
 
     /// <summary>
     /// Builds the lines of a document. A field left empty on an input comes from its item; the tax of every
@@ -156,14 +195,18 @@ internal static class DocumentMappings
             .ToList(),
         d.CreatedAtUtc);
 
-    public static CustomerDto ToDto(this Customer c)
-        => new(c.Id, c.Name, c.Email, c.AddressLine, c.PostalCode, c.City, c.CountryCode, c.TaxNumber, c.Note);
-
     public static ItemDto ToDto(this Item i) => new(i.Id, i.Name, i.Description, i.Unit, i.UnitPrice, i.TaxCode);
 
     public static IssuerProfileDto ToDto(this IssuerProfile p) => new(
         p.Name, p.AddressLine, p.PostalCode, p.City, p.CountryCode, p.TaxNumber, p.Iban, p.Email,
         p.DefaultCurrency, p.DefaultPaymentTermDays);
+
+    public static CustomerDto ToCustomerDto(PartyDto party, string? note)
+    {
+        ArgumentNullException.ThrowIfNull(party);
+        return new(party.Id, party.Name, party.Email, party.AddressLine ?? string.Empty, party.PostalCode ?? string.Empty,
+            party.City ?? string.Empty, party.CountryCode ?? string.Empty, party.TaxNumber, note);
+    }
 
     public static DocumentSummaryDto ToSummary(this Document d, DateOnly today) => new(
         d.Id, d.Type, d.Status, d.Number, d.CustomerId, d.Customer.Name, d.Currency,

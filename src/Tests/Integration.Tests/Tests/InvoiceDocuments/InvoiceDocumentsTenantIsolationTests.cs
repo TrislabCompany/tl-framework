@@ -31,8 +31,7 @@ public sealed class InvoiceDocumentsTenantIsolationTests
             profile.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
-        using var customer = await rootClient.PostAsJsonAsync($"{BasePath}/customers", CustomerBody(name));
-        var customerId = await customer.DeserializeAsync<Guid>();
+        var customerId = await CreateCustomerAsync(rootClient, name);
         using var draft = await rootClient.PostAsJsonAsync($"{BasePath}/documents", new
         {
             type = "Quote", customerId, lines = new[] { new { itemId = (Guid?)null, description = "Secret", quantity = 1m, unit = (string?)null, unitPrice = (decimal?)10m, taxCode = "S" } },
@@ -51,11 +50,26 @@ public sealed class InvoiceDocumentsTenantIsolationTests
     }
 
     [Fact]
+    public async Task Another_Tenant_Cannot_Make_A_Party_Of_The_Root_Tenant_Its_Customer()
+    {
+        using var rootClient = await _auth.CreateRootAdminClientAsync();
+        var customerId = await CreateCustomerAsync(rootClient, $"Isolated {Guid.NewGuid():N}");
+        using var otherClient = await CreateOtherTenantClientAsync();
+
+        using var response = await otherClient.PostAsJsonAsync($"{BasePath}/customers", new { partyId = customerId, note = "x" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using var update = await otherClient.PutAsJsonAsync($"{BasePath}/customers/{customerId}", new { note = "x" });
+        update.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using var delete = await otherClient.DeleteAsync($"{BasePath}/customers/{customerId}");
+        delete.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task CreateDraft_Should_Return422_Without_Business_Details_Or_Without_A_Rule_Pack_For_The_Country()
     {
         using var otherClient = await CreateOtherTenantClientAsync();
-        using var customer = await otherClient.PostAsJsonAsync($"{BasePath}/customers", CustomerBody($"Customer {Guid.NewGuid():N}"));
-        var customerId = await customer.DeserializeAsync<Guid>();
+        var customerId = await CreateCustomerAsync(otherClient, $"Customer {Guid.NewGuid():N}");
         var body = new
         {
             type = "Invoice", customerId, lines = new[] { new { itemId = (Guid?)null, description = "Work", quantity = 1m, unit = (string?)null, unitPrice = (decimal?)10m, taxCode = "S" } },
@@ -120,15 +134,24 @@ public sealed class InvoiceDocumentsTenantIsolationTests
         defaultPaymentTermDays = 14,
     };
 
-    private static object CustomerBody(string name) => new
+    /// <summary>A party in the client's tenant (Parties), made a customer (its invoice profile).</summary>
+    private static async Task<Guid> CreateCustomerAsync(HttpClient client, string name)
     {
-        name,
-        email = (string?)null,
-        addressLine = "Side street 2",
-        postalCode = "2000",
-        city = "Buyertown",
-        countryCode = "ZZ",
-        taxNumber = "ZZ12345678",
-        note = (string?)null,
-    };
+        using var party = await client.PostAsJsonAsync("/api/v1/parties", new
+        {
+            kind = "Organization",
+            name,
+            addressLine = "Side street 2",
+            postalCode = "2000",
+            city = "Buyertown",
+            countryCode = "ZZ",
+            taxNumber = "ZZ12345678",
+            allowDuplicate = true,
+        });
+        party.StatusCode.ShouldBe(HttpStatusCode.OK, await party.Content.ReadAsStringAsync());
+        var partyId = await party.DeserializeAsync<Guid>();
+        using var customer = await client.PostAsJsonAsync($"{BasePath}/customers", new { partyId, note = (string?)null });
+        customer.StatusCode.ShouldBe(HttpStatusCode.OK, await customer.Content.ReadAsStringAsync());
+        return await customer.DeserializeAsync<Guid>();
+    }
 }

@@ -23,7 +23,7 @@ public sealed class InvoiceDocumentsDbContext : BaseDbContext
         IOptions<DatabaseOptions> settings,
         IHostEnvironment environment) : base(multiTenantContextAccessor, options, settings, environment) { }
 
-    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<IssuerProfile> IssuerProfiles => Set<IssuerProfile>();
     public DbSet<NumberingSeries> NumberingSeries => Set<NumberingSeries>();

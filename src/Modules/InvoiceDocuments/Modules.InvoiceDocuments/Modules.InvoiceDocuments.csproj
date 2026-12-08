@@ -16,6 +16,7 @@
 		<ProjectReference Include="..\..\..\BuildingBlocks\Persistence\Persistence.csproj" />
 		<ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
 		<ProjectReference Include="..\Modules.InvoiceDocuments.Contracts\Modules.InvoiceDocuments.Contracts.csproj" />
+		<ProjectReference Include="..\..\Parties\Modules.Parties.Contracts\Modules.Parties.Contracts.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -1,39 +1,53 @@
 using Trislab.Modules.InvoiceDocuments.Domain;
+using Trislab.Modules.Parties.Contracts;
+using Trislab.Modules.Parties.Contracts.Dtos;
 
 namespace InvoiceDocuments.Tests.Domain;
 
 public sealed class CustomerItemSeriesTests
 {
     [Fact]
-    public void Customer_Should_Trim_And_Upper_Case_The_Country()
+    public void Profile_Should_Be_Keyed_By_The_PartyId_And_Trim_The_Note()
     {
-        var customer = Customer.Create(" Buyer ", " a@b.test ", " Street 1 ", "1000", "Town", "si", " 123 ", null);
+        var partyId = Guid.NewGuid();
+        var profile = CustomerProfile.Create(partyId, "  pays late  ");
 
-        customer.Name.ShouldBe("Buyer");
-        customer.Email.ShouldBe("a@b.test");
-        customer.CountryCode.ShouldBe("SI");
-        customer.TaxNumber.ShouldBe("123");
-        customer.ToParty().Name.ShouldBe("Buyer");
+        profile.PartyId.ShouldBe(partyId);
+        profile.Id.ShouldBe(partyId);
+        profile.Note.ShouldBe("pays late");
+        CustomerProfile.Create(partyId, " ").Note.ShouldBeNull();
     }
 
     [Fact]
-    public void Customer_Delete_Should_Be_Soft_And_Idempotent()
+    public void Profile_Should_Need_A_PartyId()
     {
-        var customer = Customer.Create("Buyer", null, "S", "1", "T", "SI", null, null);
-
-        customer.Delete("user");
-        var deletedOn = customer.DeletedOnUtc;
-        customer.Delete("other");
-
-        customer.IsDeleted.ShouldBeTrue();
-        customer.DeletedBy.ShouldBe("user");
-        customer.DeletedOnUtc.ShouldBe(deletedOn);
+        Should.Throw<ArgumentException>(() => CustomerProfile.Create(Guid.Empty, null));
     }
 
     [Fact]
-    public void Customer_Should_Need_A_Name()
+    public void Profile_Update_Should_Change_The_Note_And_Stamp_The_Update()
     {
-        Should.Throw<ArgumentException>(() => Customer.Create(" ", null, "S", "1", "T", "SI", null, null));
+        var profile = CustomerProfile.Create(Guid.NewGuid(), "a");
+
+        profile.Update("b");
+
+        profile.Note.ShouldBe("b");
+        profile.UpdatedAtUtc.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void DocumentParty_Should_Be_Copied_From_The_Party_And_Need_An_Address()
+    {
+        var party = new PartyDto(Guid.NewGuid(), PartyKind.Organization, "Buyer", "a@b.test", null, "123", "Street 1", "1000",
+            "Town", "SI", null, null, null, null, null, MarketingStatus.Unknown, null, null, false, null, null, null,
+            DateTime.UtcNow, null);
+
+        var copy = CustomerProfile.ToDocumentParty(party);
+
+        copy.ShouldBe(new DocumentParty("Buyer", "Street 1", "1000", "Town", "SI", "123"));
+        CustomerProfile.HasInvoiceDetails(party).ShouldBeTrue();
+        CustomerProfile.HasInvoiceDetails(party with { City = null }).ShouldBeFalse();
+        CustomerProfile.HasInvoiceDetails(party with { CountryCode = " " }).ShouldBeFalse();
     }
 
     [Fact]

@@ -1,0 +1,13 @@
+/* The browser tests of the pages: Tailwind with framework-ui's theme and this package's classes, as an app sets it up. */
+@import "tailwindcss";
+@import "@trislabcompany/framework-ui/theme.css";
+@import "@trislabcompany/framework-ui/tailwind.css";
+@source "..";
+
+/* No motion in the tests: axe reads the final colours, never a frame of a fade-in. */
+*, *::before, *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}

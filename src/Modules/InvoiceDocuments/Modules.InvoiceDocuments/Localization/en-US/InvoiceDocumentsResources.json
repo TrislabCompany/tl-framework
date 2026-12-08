@@ -13,5 +13,7 @@
   "InvoiceDocuments.NotPayable": "Only an issued invoice or advance invoice can be marked paid.",
   "InvoiceDocuments.NotIssued": "Only an issued document has a PDF, can be sent or converted.",
   "InvoiceDocuments.NumberingConflict": "The document number could not be reserved, try again.",
-  "InvoiceDocuments.CustomerEmailMissing": "The customer has no e-mail address and none was given."
+  "InvoiceDocuments.CustomerEmailMissing": "The customer has no e-mail address and none was given.",
+  "InvoiceDocuments.CustomerExists": "This party is already a customer.",
+  "InvoiceDocuments.CustomerPartyIncomplete": "The party needs an address, a postal code, a city and a country to be invoiced."
 }

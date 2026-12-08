@@ -35,7 +35,7 @@ A module or building block is added here when three products need it, or when a 
 
 ## The client side of a module (D-45)
 
-A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. The first is `packages/module-identity`; Chat and Tickets follow in step 39. Until a module has its package, its pages live in the starters, and the same rules hold there.
+A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. The first are `packages/module-identity` and `packages/module-parties`; Chat and Tickets follow in step 39. Until a module has its package, its pages live in the starters, and the same rules hold there.
 
 - **It exports only its index:** pages and sections, an API client whose types match the module's `.Contracts`, its translation namespace (JSON, `localization.md`), and its routes and sections as values a product mounts. Nothing else is imported from it; a deep import (`@trislabcompany/module-x/src/...`) is a boundary break, as a runtime reference is on the server.
 - **It calls `/api` relative to its own origin** with framework-ui's `createApiClient` (through the product's BFF, `security.md`) and never reads, stores or sends a token itself.
@@ -48,7 +48,7 @@ Each module package's `src/boundary.test.ts` enforces the imports and that no to
 
 ## Shared cores: a party with profiles (D-45)
 
-People and organizations that several modules need live in one party module (the `contacts` capability; not built yet). Other modules keep only a `PartyId` and read the party through `Parties.Contracts`. What a product or module adds (an employee, a member, a client) is a 1:1 profile table keyed by `PartyId` in its own module: never an extra column in the party table and never inheritance. An issued document keeps its own copy of the party, as InvoiceDocuments does with its customer. Changes travel as `PartyUpdated` and `PartyDeleted` integration events (`eventing.md`). Every shared core with product-specific data follows the same pattern.
+People and organizations that several modules need live in one party module (the `contacts` capability, the `Parties` module: `modules/parties.md`). Other modules keep only a `PartyId` and read the party through `Parties.Contracts`. What a product or module adds (an employee, a member, a client) is a 1:1 profile table keyed by `PartyId` in its own module: never an extra column in the party table and never inheritance. An issued document keeps its own copy of the party, as InvoiceDocuments does with its customer. Changes travel as `PartyUpdated` and `PartyDeleted` integration events (`eventing.md`). Every shared core with product-specific data follows the same pattern.
 
 ## Feature folder layout (VSA)
 

@@ -18,6 +18,7 @@ internal sealed class TestDbContext : BaseDbContext
         IHostEnvironment environment) : base(multiTenantContextAccessor, options, settings, environment) { }
 
     public DbSet<TestItem> Items => Set<TestItem>();
+    public DbSet<TestPartyProfile> PartyProfiles => Set<TestPartyProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -30,6 +31,17 @@ internal sealed class TestDbContext : BaseDbContext
             b.Property(x => x.Name).IsRequired().HasMaxLength(128);
             b.Property(x => x.ImageUrl).HasMaxLength(512);
             b.HasIndex(x => x.FileAssetId);
+            b.Ignore(x => x.DomainEvents);
+        });
+
+        // A profile keyed by PartyId, the way a module extends a party (D-45): no foreign key across modules.
+        modelBuilder.Entity<TestPartyProfile>(b =>
+        {
+            b.ToTable("PartyProfiles");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).HasColumnName("PartyId").ValueGeneratedNever();
+            b.Ignore(x => x.PartyId);
+            b.Property(x => x.Nickname).IsRequired().HasMaxLength(64);
             b.Ignore(x => x.DomainEvents);
         });
 
