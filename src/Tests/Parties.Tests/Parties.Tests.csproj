@@ -20,6 +20,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\Modules\Parties\Modules.Parties\Modules.Parties.csproj" />
 		<ProjectReference Include="..\..\Modules\Parties\Modules.Parties.Contracts\Modules.Parties.Contracts.csproj" />
+		<ProjectReference Include="..\..\Modules\InvoiceDocuments\Modules.InvoiceDocuments.Si\Modules.InvoiceDocuments.Si.csproj" />
 	</ItemGroup>
 
 </Project>

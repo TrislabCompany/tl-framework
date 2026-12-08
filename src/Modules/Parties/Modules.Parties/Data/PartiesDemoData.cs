@@ -23,8 +23,18 @@ public static class PartiesDemoData
             return 0;
         }
 
+        var parties = CreateParties();
+
+        dbContext.Parties.AddRange(parties);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return parties.Count;
+    }
+
+    /// <summary>The demo parties. A tax number passes the check of its country (the Slovenian one is a modulus 11 check digit), so a host with that country's rule pack can use them.</summary>
+    internal static List<Party> CreateParties()
+    {
         var acme = Party.Create(PartyKind.Organization, "Example Builders Ltd", "office@example-builders.test", "+386 1 000 0001",
-            "SI12345678", "Sample Street 1", "1000", "Ljubljana", "SI", "sl-SI", null);
+            "SI12345679", "Sample Street 1", "1000", "Ljubljana", "SI", "sl-SI", null);
         var north = Party.Create(PartyKind.Organization, "Northwind Demo Inc", "hello@northwind-demo.test", "+49 30 000 0002",
             "DE123456789", "Demo Allee 5", "10115", "Berlin", "DE", "en-US", null);
         var ana = Party.Create(PartyKind.Person, "Ana Example", "ana@example-builders.test", "+386 40 000 003",
@@ -34,8 +44,6 @@ public static class PartiesDemoData
         var jane = Party.Create(PartyKind.Person, "Jane Demo", "jane@sample.test", null,
             null, "High Street 3", "SW1A 1AA", "London", "GB", "en-US", null);
 
-        dbContext.Parties.AddRange(acme, north, ana, marko, jane);
-        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return 5;
+        return [acme, north, ana, marko, jane];
     }
 }
