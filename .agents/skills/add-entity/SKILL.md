@@ -9,6 +9,10 @@ argument-hint: "[ModuleName] [EntityName]"
 Rich domain model: `sealed` aggregate, private EF ctor, static factory, behavior via methods, domain
 events. DB conventions: `.claude/rules/database.md`.
 
+## Step 0 — Data model first (D-51)
+
+Before any code, add the entity to the module's `data-model.md` (sections in `docs/modules.md`, "The data model file"; create the file if the module is on `data-model-allowlist.txt`, and remove the module from the list): its fields with shared name, kind of value, meaning, required or not, and demo data. Reuse a name from `docs/field-names.md`. Ask the person only what is unclear, show the draft, and build after a yes.
+
 ## Entity — `AggregateRoot<Guid>` (or `BaseEntity<Guid>`)
 
 `BaseEntity<TId>` gives only `Id` + domain-event machinery. Audit/tenant/soft-delete are **opt-in via
@@ -155,6 +159,7 @@ dotnet test src/Tests/{X}.Tests                 # the module's own tests
 
 ## Checklist
 
+- [ ] Entity in `data-model.md`, agreed before the code (Step 0)
 - [ ] `sealed`, `AggregateRoot<Guid>` (+ `IHasTenant`/`IAuditableEntity`/`ISoftDeletable` as needed), private ctor, static `Create` using `Guid.CreateVersion7()`
 - [ ] Domain event inherits `DomainEvent`; raised via `DomainEvent.Create` + `AddDomainEvent`
 - [ ] Client-breakable rules throw `CustomException(...).Localized<{X}Resources>("…")`; keys added to `en-US/{X}Resources.json` and `sl-SI/{X}Resources.json`

@@ -19,6 +19,7 @@ Every module is built the same way, on the server and in the browser (D-45, tl-p
 - [ ] Translations: one JSON file per language and feature (`localization.md`).
 - [ ] People or organizations come from the party module through `PartyId`; the module's own data about them is a profile (`architecture.md`, "Shared cores").
 - [ ] Tests (`testing.md`), an entry in `src/Tests/affected-map.json`, registration in the test host (`architecture.md`, the four places), demo data a starter can seed.
+- [ ] `src/Modules/<Name>/data-model.md`, drafted in business terms and agreed with the person before the code (D-51; `docs/modules.md`, "The data model file"). `Architecture.Tests` fails a module without it.
 - [ ] `docs/modules.md` lists it.
 
 ## Browser (from step 38b; until then the pages live in the starters)
