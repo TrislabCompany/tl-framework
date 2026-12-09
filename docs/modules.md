@@ -61,6 +61,7 @@ Deleting a module leaves its tables in an existing database: a later migration i
 | Tenant isolation | Every entity of a module's `DbContext` is filtered by tenant, or marked global with `IGlobalEntity` |
 | Hosts | The test host (`src/Tests/TestHost`) doesn't reach into a module's features or data |
 
+| Data model | Every module has a `data-model.md` in its folder ([the data model file](#the-data-model-file)); today's modules without one are on `src/Tests/Architecture.Tests/data-model-allowlist.txt`, which only shrinks |
 | Tenancy modes | Every module declares at least one mode; only Multitenancy and SubscriptionsUsage are multi-tenant only; a module that supports single-tenant mode doesn't reference the Multitenancy module or its contracts; the module loader refuses an unsupported module |
 
 ### Module boundary checks in a product
@@ -87,6 +88,24 @@ public sealed class ModuleBoundaryTests
 - **Limits:** the checks read the compiled assemblies. A schema named only as a bare `schema:` argument in a migration is not found; the Contracts rule (a module has no reference to another module's tables) stops the usual way in.
 
 Read `.claude/rules/architecture.md` before you change a rule; it explains why each one is there.
+
+### The data model file
+
+D-51: the data model is agreed before the build. Every module has `src/Modules/<Name>/data-model.md` (next to its two projects), written in business terms, drafted before the code and built after the person's yes (step 0 of the `add-module` and `add-entity` skills). Sections:
+
+- `## Entities`: one `###` per entity, with a table of its fields: shared name, kind of value, meaning, required or not.
+- `## Demo data`: the sample rows a starter seeds.
+- Optional: `## Open questions`, `## Decisions`.
+
+Field names are the shared ones in [field-names.md](field-names.md); a module reuses a name that exists and adds a new one there. A country pack is described in its parent's file.
+
+`ModuleDataModelChecks` of the package `Trislab.Framework.Testing` fails a module without the file or without the two required sections, so a product enforces it on its own modules too (pass only the modules of the product's solution, their folder root, and its own allow-list when it has one):
+
+```csharp
+[Fact] public void Every_Module_Has_A_Data_Model() => ModuleDataModelChecks.AssertModulesHaveDataModel(Modules, "src/Modules");
+```
+
+The framework's own modules lack the file today. They are on `src/Tests/Architecture.Tests/data-model-allowlist.txt`, one name per line. The list only shrinks: a module gets its file, and leaves the list, in the pull request of its next change. A listed module that has its file, or an entry that names no module, fails. A new module is never added to it.
 
 ## 5. Tenancy modes
 

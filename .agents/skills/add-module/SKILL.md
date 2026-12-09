@@ -13,6 +13,10 @@ High-ceremony. The part people get wrong is **registration — a module must be 
 
 A new module has its own domain entities and is a distinct bounded context. An operation in an existing domain is a feature: use `add-feature` instead.
 
+## Step 0 — Data model first (D-51)
+
+Before any code, draft `src/Modules/{Name}/data-model.md` in business terms (sections in `docs/modules.md`, "The data model file"): the entities, and for each field its shared name, kind of value, meaning, whether it is required, and the demo data. Use the shared field names (`docs/field-names.md`) and reuse a name that already exists. Ask the person only what is unclear, then show the draft and build after a yes. `Architecture.Tests` fails a module without the file. Never add a new module to `data-model-allowlist.txt`.
+
 ## Projects
 
 ```text
@@ -167,6 +171,7 @@ Then call one endpoint and confirm its handler runs: a missing Mediator marker c
 
 ## Checklist
 
+- [ ] `data-model.md` agreed with the person before the code (Step 0)
 - [ ] Two projects (copied csproj), added to `.slnx`, referenced from the test host (+ Migrations)
 - [ ] Both projects in `src/Tests/affected-map.json` with their integration-test areas
 - [ ] `[assembly: TrislabModule(typeof({Name}Module), order)]` (assembly-level, positional)

@@ -1,0 +1,13 @@
+# Modules that have no data-model.md yet (D-51). Today's modules only; this list only shrinks.
+# A module leaves it in the pull request that adds its src/Modules/<Name>/data-model.md, at its next change.
+# A new module is never added here: its data model is agreed before it is built (add-module skill).
+Auditing
+Files
+Identity
+InvoiceDocuments
+Multitenancy
+Notifications
+Parties
+SubscriptionsUsage
+Translations
+Webhooks
