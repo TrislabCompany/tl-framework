@@ -37,12 +37,12 @@ variables (`DATABASE_URL`, `S3_*`): that belongs to a product's host.
 ## Run it on its own
 
 ```bash
-docker compose -f src/Tests/TestHost/compose.yaml up -d   # Postgres on 5433, rustfs on 9100
+docker compose -f src/Tests/TestHost/compose.yaml up -d   # Postgres on localhost:20922, rustfs on localhost:20912
 dotnet run --project src/Tests/TestHost --launch-profile http
 ```
 
 The `http` profile sets `TestHost__Provision=true`, so the host creates the bucket, migrates the databases and
-seeds the root tenant, then serves on <http://localhost:5040> (`/healthz`, `/readyz`, `/scalar`). The seeded
+seeds the root tenant, then serves on <http://localhost:20900> (`/healthz`, `/readyz`, `/scalar`). The seeded
 administrator is `saas@trislab.com`; the password is `Seed:DefaultAdminPassword` in `appsettings.Development.json`.
 For single-tenant mode, pass `--TenancyOptions:Mode=SingleTenant` and the settings under
 `TenancyOptions:SingleTenant` (`Id`, `Name`, `Country`, `AdminEmail`).
@@ -54,10 +54,10 @@ port 8080, base images pinned by digest. `Dockerfile.dockerignore` is its ignore
 `container`, runs it with the two services above, in the development configuration (signing key, seed password):
 
 ```bash
-pwsh scripts/test-host.ps1 up      # build, start, wait for /readyz; the host is on http://localhost:5040
+pwsh scripts/test-host.ps1 up      # build, start, wait for /readyz; the host is on http://localhost:20900
 pwsh scripts/test-host.ps1 token   # an access token of saas@trislab.com
 pwsh scripts/test-host.ps1 down
 ```
 
-`-Port` (or `TEST_HOST_PORT` for compose) moves the published port; on Windows, where port 5040 belongs to a system
-service, use 5041.
+The ports are this repository's own local ports ([`docs/local-ports.md`](../../../docs/local-ports.md)); `-Port` (or
+`TEST_HOST_PORT` for compose) moves the published port of the host for one run.

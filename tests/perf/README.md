@@ -44,7 +44,6 @@ docker run --rm --network host -v "$PWD/tests/perf:/perf:ro" \
 pwsh scripts/test-host.ps1 down
 ```
 
-With Docker Desktop, `--network host` may not reach the host: use `-e BASE_URL=http://host.docker.internal:5040`
-and drop `--network host`. On Windows port 5040 belongs to a system service: run `up -Port 5041` and
-`-e BASE_URL=http://host.docker.internal:5041`. The script's other commands are `token` (prints an access token of the
+With Docker Desktop, `--network host` may not reach the host: use `-e BASE_URL=http://host.docker.internal:20900`
+and drop `--network host`. The script's other commands are `token` (prints an access token of the
 seeded administrator) and `logs`.

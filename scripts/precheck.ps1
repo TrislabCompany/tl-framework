@@ -1,7 +1,8 @@
 #!/usr/bin/env pwsh
 # What ci / ci runs on a change without building or testing it, run locally
-# before a pull request: Markdown lint on the changed files. This repository's
-# own check: keep it equal to .github/workflows/ci.yml.
+# before a pull request: the local ports (check-ports.ps1) and Markdown lint on
+# the changed files. This repository's own check: keep it equal to
+# .github/workflows/ci.yml.
 #
 #   pwsh scripts/precheck.ps1                # against origin/main
 #   pwsh scripts/precheck.ps1 -Base <ref>    # against another branch
@@ -14,16 +15,24 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 $markdownlint = 'markdownlint-cli2@0.24.0' # the version ci.yml pins
 
+$failed = $false
+$output = pwsh -NoProfile -File scripts/check-ports.ps1
+if ($LASTEXITCODE -ne 0) {
+    '  FAILED   local ports'
+    $output | Select-Object -First 15 | ForEach-Object { "    $_" }
+    $failed = $true
+} else { '  ok       local ports' }
+
 $since = git merge-base $Base HEAD
 if (-not $since) { throw "precheck: no common commit with $Base" }
 $files = @(git diff --name-only --diff-filter=d $since) + @(git ls-files --others --exclude-standard) |
     Where-Object { $_ } | Sort-Object -Unique
-if (-not $files) { 'precheck: nothing changed'; exit 0 }
+if (-not $files) { 'precheck: nothing changed'; exit [int]$failed }
 "precheck: $($files.Count) changed files"
 
 $markdown = @($files | Where-Object { $_ -like '*.md' })
-if (-not $markdown) { 'No Markdown changed, so there is nothing to lint'; exit 0 }
-if (-not (Get-Command npx -ErrorAction SilentlyContinue)) { '  NOT RUN  markdown lint: npx is not installed'; exit 0 }
+if (-not $markdown) { 'No Markdown changed, so there is nothing to lint'; exit [int]$failed }
+if (-not (Get-Command npx -ErrorAction SilentlyContinue)) { '  NOT RUN  markdown lint: npx is not installed'; exit [int]$failed }
 
 # ci.yml's config, written inside .git so that it is never committed.
 $config = Join-Path (git rev-parse --absolute-git-dir) '.markdownlint-cli2.jsonc'
@@ -37,3 +46,4 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 '  ok       markdown lint'
+exit [int]$failed

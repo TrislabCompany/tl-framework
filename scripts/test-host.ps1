@@ -14,14 +14,14 @@ access token of the seeded administrator. The host migrates and seeds itself at 
   logs   Print the host's log.
 
 Used by .github/workflows/perf-smoke.yml, perf-nightly.yml and by hand (tests/perf/README.md).
-Needs Docker with Compose v2. Everything runs on localhost:5040 (host), 5433 (Postgres), 9100 (storage). On Windows port 5040 belongs to
-a system service: use -Port 5041.
+Needs Docker with Compose v2. The ports are in ports.json at the repository root (docs/local-ports.md):
+the host, Postgres and storage on localhost.
 
 .PARAMETER Action
 up, token, down or logs.
 
 .PARAMETER Port
-The port the host is published on. Default 5040.
+The port the host is published on. Default: ports.app in ports.json.
 
 .PARAMETER TimeoutSeconds
 How long `up` waits for /readyz. Default 180.
@@ -37,7 +37,7 @@ param(
     [ValidateSet('up', 'token', 'down', 'logs')]
     [string]$Action,
 
-    [int]$Port = 5040,
+    [int]$Port = (Get-Content (Join-Path $PSScriptRoot '../ports.json') -Raw | ConvertFrom-Json).ports.app,
 
     [int]$TimeoutSeconds = 180
 )

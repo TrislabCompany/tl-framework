@@ -1,0 +1,8 @@
+{
+  "block": 9,
+  "ports": {
+    "app": 20900,
+    "postgres": 20922,
+    "storage": 20912
+  }
+}

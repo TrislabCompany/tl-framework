@@ -1,7 +1,7 @@
 # The services of the test host when it runs on its own (README.md): Postgres and S3-compatible
 # storage, pinned like the images the integration tests start with Testcontainers.
 # With `--profile container` it also builds and runs the host itself as an image (Dockerfile) on
-# http://localhost:5040, the way the performance and security runs in CI use it.
+# http://localhost:20900, the way the performance and security runs in CI use it.
 name: tl-test-host
 
 services:
@@ -12,7 +12,7 @@ services:
       POSTGRES_PASSWORD: testhost_pwd
       POSTGRES_DB: testhost
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:20922:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d testhost"]
       interval: 2s
@@ -25,7 +25,7 @@ services:
       RUSTFS_ACCESS_KEY: rustfsadmin
       RUSTFS_SECRET_KEY: rustfsadmin
     ports:
-      - "127.0.0.1:9100:9000"
+      - "127.0.0.1:20912:9000"
     healthcheck:
       test: ["CMD", "nc", "-z", "localhost", "9000"]
       interval: 2s
@@ -54,4 +54,4 @@ services:
       DatabaseOptions__ConnectionString: "Host=postgres;Port=5432;Database=testhost;Username=postgres;Password=testhost_pwd"
       Storage__S3__ServiceUrl: "http://storage:9000"
     ports:
-      - "127.0.0.1:${TEST_HOST_PORT:-5040}:8080"
+      - "127.0.0.1:${TEST_HOST_PORT:-20900}:8080"

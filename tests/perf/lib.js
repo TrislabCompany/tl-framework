@@ -2,7 +2,7 @@
 import http from 'k6/http';
 import { check, fail } from 'k6';
 
-export const BASE_URL = __ENV.BASE_URL || 'http://localhost:5040';
+export const BASE_URL = __ENV.BASE_URL || 'http://localhost:20900';
 export const TENANT = __ENV.TENANT || 'root';
 const ADMIN_EMAIL = __ENV.ADMIN_EMAIL || 'saas@trislab.com';
 // The development password of the seeded administrator (src/Tests/TestHost/appsettings.Development.json).

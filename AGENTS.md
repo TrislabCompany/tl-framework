@@ -119,6 +119,10 @@ dotnet test src/App.slnx     # all tests (integration tests REQUIRE Docker): CI'
 cd packages/framework-ui && npm ci && npm test   # the npm package
 ```
 
+A pull request that adds or changes a local port updates `ports.json`, the configuration and
+[`docs/local-ports.md`](docs/local-ports.md) together; `scripts/check-ports.ps1` (in the precheck and `ci / ci`) fails
+on any other fixed port.
+
 There is no app to run here. The test host (`src/Tests/TestHost`) runs the framework's modules on their own for
 the integration, performance and security tests; a product runs them in its own host (`tl-product-saas`).
 
