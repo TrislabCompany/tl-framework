@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
+import ports from "../../ports.json" with { type: "json" };
 
 // Two projects: "unit" runs in Node (the API client, the route list, the package's boundary);
 // "browser" renders the pages in a real Chromium through Playwright, with Tailwind building the
@@ -27,6 +28,8 @@ export default defineConfig({
         plugins: [tailwindcss()],
         test: {
           name: "browser",
+          // The package's port (ports.json, docs/local-ports.md); a taken one is an error.
+          api: { port: ports.ports.browser_tests_identity, strictPort: true },
           include: ["src/**/*.browser.test.tsx"],
           browser: {
             enabled: true,
