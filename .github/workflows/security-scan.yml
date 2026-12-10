@@ -43,11 +43,11 @@ jobs:
           wrk="$RUNNER_TEMP/zap"
           mkdir -p "$wrk"
           chmod 777 "$wrk"
-          curl --fail --silent --show-error http://localhost:5040/openapi/v1.json -o "$wrk/openapi.json"
+          curl --fail --silent --show-error http://localhost:20900/openapi/v1.json -o "$wrk/openapi.json"
           token="$(pwsh -NoProfile -File scripts/test-host.ps1 token)"
           # Every request of the scan carries the administrator's token and the tenant header.
           # -I: ZAP's own exit code ignores warnings; the verdict is the next step's.
-          docker run --rm --network host -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" zap-api-scan.py             -t /zap/wrk/openapi.json -f openapi -O http://localhost:5040 -S -I             -J report.json -r report.html             -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstring=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=Bearer\ $token -config replacer.full_list(1).description=tenant -config replacer.full_list(1).enabled=true -config replacer.full_list(1).matchtype=REQ_HEADER -config replacer.full_list(1).matchstring=tenant -config replacer.full_list(1).regex=false -config replacer.full_list(1).replacement=root"
+          docker run --rm --network host -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" zap-api-scan.py             -t /zap/wrk/openapi.json -f openapi -O http://localhost:20900 -S -I             -J report.json -r report.html             -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstring=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=Bearer\ $token -config replacer.full_list(1).description=tenant -config replacer.full_list(1).enabled=true -config replacer.full_list(1).matchtype=REQ_HEADER -config replacer.full_list(1).matchstring=tenant -config replacer.full_list(1).regex=false -config replacer.full_list(1).replacement=root"
 
       - name: Fail on findings above low
         shell: pwsh

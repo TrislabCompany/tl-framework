@@ -39,14 +39,14 @@ business logic.
 without a reason fails, and an entry that matched nothing is reported as stale. The report (`report.html`,
 `report.json`) is the artifact `zap-report`, kept for 14 days.
 
-Run it locally (Docker; on Windows use `-Port 5041` and `host.docker.internal`, see [../perf/README.md](../perf/README.md)):
+Run it locally (Docker; with Docker Desktop use `host.docker.internal`, see [../perf/README.md](../perf/README.md)):
 
 ```bash
 pwsh scripts/test-host.ps1 up
-mkdir -p /tmp/zap && chmod 777 /tmp/zap && curl -s http://localhost:5040/openapi/v1.json -o /tmp/zap/openapi.json
+mkdir -p /tmp/zap && chmod 777 /tmp/zap && curl -s http://localhost:20900/openapi/v1.json -o /tmp/zap/openapi.json
 token=$(pwsh scripts/test-host.ps1 token)
 docker run --rm --network host -v /tmp/zap:/zap/wrk:rw ghcr.io/zaproxy/zaproxy:2.16.1 zap-api-scan.py \
-  -t /zap/wrk/openapi.json -f openapi -O http://localhost:5040 -S -I -J report.json -r report.html \
+  -t /zap/wrk/openapi.json -f openapi -O http://localhost:20900 -S -I -J report.json -r report.html \
   -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstring=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=Bearer\ $token -config replacer.full_list(1).description=tenant -config replacer.full_list(1).enabled=true -config replacer.full_list(1).matchtype=REQ_HEADER -config replacer.full_list(1).matchstring=tenant -config replacer.full_list(1).regex=false -config replacer.full_list(1).replacement=root"
 pwsh scripts/check-zap-report.ps1 -Report /tmp/zap/report.json
 pwsh scripts/test-host.ps1 down

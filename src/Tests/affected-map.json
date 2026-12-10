@@ -40,6 +40,8 @@
     ".github/pull_request_template.md",
     ".github/CODEOWNERS",
     "scripts/check-zap-report.ps1",
+    "scripts/check-ports.ps1",
+    "ports.json",
     "scripts/test-host.ps1",
     "scripts/port-upstream.ps1",
     "scripts/rename-from-fsh.ps1",

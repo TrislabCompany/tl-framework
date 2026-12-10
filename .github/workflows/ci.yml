@@ -2,6 +2,8 @@ name: ci
 
 # The `ci / ci` check, the required one, on every PR and every push to main.
 #
+# Every run checks the local ports (scripts/check-ports.ps1, docs/local-ports.md).
+#
 # On a PR it first classifies the change. A PR that changes only documentation
 # (Markdown, docs/, .claude/, .agents/, LICENSE) lints the changed Markdown and
 # passes, with nothing built or tested. Any other PR runs the tests it affects:
@@ -100,6 +102,11 @@ jobs:
           }
           JSON
           npx --yes "markdownlint-cli2@$MARKDOWNLINT_VERSION" --config "$RUNNER_TEMP/.markdownlint-cli2.jsonc" "${files[@]}"
+
+      # ports.json, the places that repeat a port and no other fixed port (docs/local-ports.md).
+      - name: Check the local ports
+        shell: pwsh
+        run: ./scripts/check-ports.ps1
 
       - name: Review the dependencies
         if: github.event_name == 'pull_request' && steps.change.outputs.kind == 'code'
