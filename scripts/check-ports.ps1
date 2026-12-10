@@ -7,6 +7,8 @@ Fails (exit 1) when
 - ports.json is not block 9 with the ports of that block (20000 + 100 * block + the service's position);
 - a place that has to repeat a port (compose.yaml, the launch profile, the settings, the scripts, the
   performance and security runs, docs/local-ports.md) has another one;
+- a browser project of an npm package's Vitest configuration does not take a port of its own from
+  ports.json with strictPort (browser_tests*);
 - a configuration, script, workflow or document of the test host names any other fixed port of this
   computer, or a compose file publishes one that is not bound to 127.0.0.1.
 
@@ -26,7 +28,11 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 
 $block = 9
-$positions = [ordered]@{ app = 0; postgres = 22; storage = 12 }
+$positions = [ordered]@{
+    app = 0; postgres = 22; storage = 12
+    # One per browser project of the npm packages: they run side by side.
+    browser_tests = 8; browser_tests_kit = 23; browser_tests_identity = 24; browser_tests_parties = 25
+}
 # Connected to, never opened here: the shared local telemetry of tl-platform (OTLP).
 $outside = @(14317)
 
@@ -62,11 +68,33 @@ $places = @(
     @('docs/local-ports.md', "| The test host (``app``) | <http://localhost:$app> |"),
     @('docs/local-ports.md', "| Postgres (``postgres``) | $postgres |"),
     @('docs/local-ports.md', "| File storage (``storage``) | <http://localhost:$storage> |")
+) + @($positions.Keys -like 'browser_tests*' | ForEach-Object {
+        , @('docs/local-ports.md', "(``$_``) | $($config.ports[$_]) |")
+    }
 )
 foreach ($place in $places) {
     $file, $text = $place
     if (-not (Test-Path $file) -or -not (Get-Content $file -Raw).Contains($text)) { $errors.Add("$($file): expected $text") }
 }
+
+# Every Vitest browser project takes its own port from ports.json, and a taken one is an error.
+$used = @(foreach ($file in @(git ls-files --cached --others --exclude-standard -- 'packages/*vite.config.*' 'packages/*vitest.config.*')) {
+        if (-not (Test-Path $file -PathType Leaf)) { continue }
+        # Without the comment lines, so that a commented-out line counts for nothing.
+        $text = (Get-Content $file -Raw) -replace '(?m)^\s*//.*$', ''
+        # `browser: {`, `browser: browser()` or the shorthand `browser`; not an instance's `browser: "chromium"`.
+        $projects = [regex]::Matches($text, '\bbrowser\s*:\s*(?![\s"''])|(?m)(?:^|[{,])[ \t]*browser[ \t]*(?=[,}\r]|$)').Count
+        $taken = [regex]::Matches($text, '(?m)^\s*api:\s*\{\s*port:\s*ports\.ports\.(browser_tests\w*),\s*strictPort:\s*true\s*\}')
+        if ($projects -ne $taken.Count) {
+            $errors.Add("$($file): $projects browser projects, $($taken.Count) with 'api: { port: ports.ports.browser_tests..., strictPort: true }'")
+        }
+        $taken | ForEach-Object { $_.Groups[1].Value }
+    })
+foreach ($name in $positions.Keys -like 'browser_tests*') {
+    $times = @($used -eq $name).Count
+    if ($times -ne 1) { $errors.Add("ports.json: $name is used by $times browser projects, not 1") }
+}
+foreach ($name in $used | Where-Object { $_ -notin $positions.Keys }) { $errors.Add("ports.json: has no '$name'") }
 
 # Any other fixed port of this computer.
 $scanned = @(git ls-files --cached --others --exclude-standard -- $testHost tests scripts docs .github .devcontainer .vscode `
@@ -101,7 +129,7 @@ foreach ($file in $scanned) {
             if ($Matches['host'] -match '(\d+)') { $found += [int]$Matches[1] }
         }
         foreach ($port in $found | Sort-Object -Unique) {
-            if ($port -notin @($app, $postgres, $storage) -and $port -notin $outside) {
+            if ($port -notin $config.ports.Values -and $port -notin $outside) {
                 $errors.Add("$($file):$($number): port $port is not in ports.json")
             }
         }

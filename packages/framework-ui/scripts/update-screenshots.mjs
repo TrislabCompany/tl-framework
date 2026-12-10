@@ -5,6 +5,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 
 const require = createRequire(import.meta.url);
 const { version } = JSON.parse(readFileSync(require.resolve("playwright/package.json"), "utf8"));
@@ -16,6 +17,8 @@ const result = spawnSync(
     "run", "--rm",
     "-v", `${process.cwd()}:/work`,
     "-v", "/work/node_modules", // Linux's own node_modules, never the host's
+    // vitest.config.ts reads ../../ports.json, which from /work is /ports.json.
+    "-v", `${resolve(process.cwd(), "../../ports.json")}:/ports.json:ro`,
     "-w", "/work",
     // On a Linux host, the images belong to you, not root.
     ...(process.getuid ? ["-u", `${process.getuid()}:${process.getgid()}`, "-e", "HOME=/tmp"] : []),

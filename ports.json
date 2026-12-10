@@ -2,6 +2,10 @@
   "block": 9,
   "ports": {
     "app": 20900,
+    "browser_tests": 20908,
+    "browser_tests_identity": 20924,
+    "browser_tests_kit": 20923,
+    "browser_tests_parties": 20925,
     "postgres": 20922,
     "storage": 20912
   }
