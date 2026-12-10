@@ -80,9 +80,11 @@ foreach ($place in $places) {
 # Every Vitest browser project takes its own port from ports.json, and a taken one is an error.
 $used = @(foreach ($file in @(git ls-files --cached --others --exclude-standard -- 'packages/*vite.config.*' 'packages/*vitest.config.*')) {
         if (-not (Test-Path $file -PathType Leaf)) { continue }
-        $text = Get-Content $file -Raw
-        $projects = [regex]::Matches($text, '(?m)^\s*browser:').Count
-        $taken = [regex]::Matches($text, 'api:\s*\{\s*port:\s*ports\.ports\.(browser_tests\w*),\s*strictPort:\s*true\s*\}')
+        # Without the comment lines, so that a commented-out line counts for nothing.
+        $text = (Get-Content $file -Raw) -replace '(?m)^\s*//.*$', ''
+        # `browser: {`, `browser: browser()` or the shorthand `browser`; not an instance's `browser: "chromium"`.
+        $projects = [regex]::Matches($text, '\bbrowser\s*:\s*(?![\s"''])|(?m)(?:^|[{,])[ \t]*browser[ \t]*(?=[,}\r]|$)').Count
+        $taken = [regex]::Matches($text, '(?m)^\s*api:\s*\{\s*port:\s*ports\.ports\.(browser_tests\w*),\s*strictPort:\s*true\s*\}')
         if ($projects -ne $taken.Count) {
             $errors.Add("$($file): $projects browser projects, $($taken.Count) with 'api: { port: ports.ports.browser_tests..., strictPort: true }'")
         }
