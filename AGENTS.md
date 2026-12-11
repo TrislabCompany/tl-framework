@@ -44,7 +44,7 @@ These steps work from a clone of this repository alone. This repository's own ru
 | --- | --- |
 | Branches | One branch from an up-to-date `main` per change, named for what it does. Work in parallel in `git worktree`s, one per branch; never switch a checkout someone else is using. |
 | Reviews | Before asking for review, check the diff, read-only. Apply `.claude/agents/code-reviewer.md` and `architecture-guard.md`. |
-| Docker | [.claude/rules/docker.md](.claude/rules/docker.md). Worktrees share one Docker, so one AppHost runs at a time. Testcontainers in tests; a one-off image is `tl-tmp-<topic>` and is removed at the end. |
+| Docker | [.claude/rules/docker.md](.claude/rules/docker.md). Worktrees share one Docker, so one copy runs at a time. Testcontainers in tests; a one-off image is `tl-tmp-<topic>` and is removed at the end. |
 | Heavy runs | At most two at once on one computer: integration tests, browser test suites, image builds, `docker compose up --build`. Never repeat a run without an edit in between. |
 | Cleanup | After a merge, delete the branch and its worktree. Never remove a worktree with `rm -rf`: it can follow a link and delete another folder. |
 | Waiting | Wait for CI with `gh pr checks <n> --watch`, never with `sleep`. |
