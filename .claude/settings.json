@@ -10,7 +10,18 @@
     "deny": [
       "Read(**/.env)",
       "Read(**/.env.local)",
-      "Read(**/.env.*.local)"
+      "Read(**/.env.*.local)",
+      "Bash(gh pr merge*)",
+      "Bash(git push --force*)",
+      "Bash(git worktree remove --force*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_hook.py\"" }]
+      }
     ]
   }
 }
