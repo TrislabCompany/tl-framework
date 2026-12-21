@@ -24,7 +24,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddGeneratedMediator();
 
 // Every framework module, and the test module of this host (Module/TestModule.cs).
-var moduleAssemblies = new Assembly[] { .. GeneratedModules.Assemblies, typeof(TestModule).Assembly };
+Assembly[] moduleAssemblies = [.. GeneratedModules.Assemblies, typeof(TestModule).Assembly];
 
 // Tenancy first: the mode is multi-tenant unless TenancyOptions:Mode says otherwise. A single-tenant run
 // leaves out the multi-tenant-only modules (Multitenancy, SubscriptionsUsage).
