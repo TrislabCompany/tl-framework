@@ -3,8 +3,7 @@
 // </auto-generated>
 using System.Reflection;
 
-namespace TestHost;
-
+// In the global namespace, like Program.cs: a host composes module internals (HostArchitectureTests).
 /// <summary>The framework modules the test host loads, one entry per module folder.</summary>
 internal static class GeneratedModules
 {
