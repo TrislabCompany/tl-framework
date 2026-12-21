@@ -30,24 +30,11 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\BuildingBlocks\Web\Web.csproj" />
 		<ProjectReference Include="..\..\BuildingBlocks\Tenancy\Tenancy.csproj" />
-		<ProjectReference Include="..\..\Modules\Auditing\Modules.Auditing.Contracts\Modules.Auditing.Contracts.csproj" />
-		<ProjectReference Include="..\..\Modules\Auditing\Modules.Auditing\Modules.Auditing.csproj" />
-		<ProjectReference Include="..\..\Modules\Identity\Modules.Identity\Modules.Identity.csproj" />
-		<ProjectReference Include="..\..\Modules\Multitenancy\Modules.Multitenancy\Modules.Multitenancy.csproj" />
-		<ProjectReference Include="..\..\Modules\Webhooks\Modules.Webhooks\Modules.Webhooks.csproj" />
-		<ProjectReference Include="..\..\Modules\Notifications\Modules.Notifications\Modules.Notifications.csproj" />
-		<ProjectReference Include="..\..\Modules\Notifications\Modules.Notifications.Contracts\Modules.Notifications.Contracts.csproj" />
-		<ProjectReference Include="..\..\Modules\SubscriptionsUsage\Modules.SubscriptionsUsage\Modules.SubscriptionsUsage.csproj" />
-		<ProjectReference Include="..\..\Modules\SubscriptionsUsage\Modules.SubscriptionsUsage.Contracts\Modules.SubscriptionsUsage.Contracts.csproj" />
-		<ProjectReference Include="..\..\Modules\Parties\Modules.Parties\Modules.Parties.csproj" />
-		<ProjectReference Include="..\..\Modules\Parties\Modules.Parties.Contracts\Modules.Parties.Contracts.csproj" />
-		<ProjectReference Include="..\..\Modules\InvoiceDocuments\Modules.InvoiceDocuments\Modules.InvoiceDocuments.csproj" />
-		<ProjectReference Include="..\..\Modules\InvoiceDocuments\Modules.InvoiceDocuments.Contracts\Modules.InvoiceDocuments.Contracts.csproj" />
-		<ProjectReference Include="..\..\Modules\Files\Modules.Files\Modules.Files.csproj" />
-		<ProjectReference Include="..\..\Modules\Files\Modules.Files.Contracts\Modules.Files.Contracts.csproj" />
-		<ProjectReference Include="..\..\Modules\Translations\Modules.Translations\Modules.Translations.csproj" />
-		<ProjectReference Include="..\..\Modules\Translations\Modules.Translations.Contracts\Modules.Translations.Contracts.csproj" />
 	</ItemGroup>
+
+	<!-- The references to every module: generated from src/Modules/*/module.json by
+	     scripts/generate-modules.py, never edited by hand. -->
+	<Import Project="Modules.g.props" />
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="Integration.Tests" />

@@ -1,0 +1,7 @@
+{
+  "moduleType": "Trislab.Modules.InvoiceDocuments.InvoiceDocumentsModule",
+  "mediator": [
+    "Trislab.Modules.InvoiceDocuments.Contracts.InvoiceDocumentsContractsMarker",
+    "Trislab.Modules.InvoiceDocuments.InvoiceDocumentsModule"
+  ]
+}

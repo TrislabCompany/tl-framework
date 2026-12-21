@@ -23,6 +23,14 @@ if ($LASTEXITCODE -ne 0) {
     $failed = $true
 } else { '  ok       local ports' }
 
+$python = if (Get-Command python3 -ErrorAction SilentlyContinue) { 'python3' } else { 'python' }
+$output = & $python scripts/generate-modules.py --check
+if ($LASTEXITCODE -ne 0) {
+    '  FAILED   generated module files'
+    $output | Select-Object -First 15 | ForEach-Object { "    $_" }
+    $failed = $true
+} else { '  ok       generated module files' }
+
 $since = git merge-base $Base HEAD
 if (-not $since) { throw "precheck: no common commit with $Base" }
 $files = @(git diff --name-only --diff-filter=d $since) + @(git ls-files --others --exclude-standard) |

@@ -1,0 +1,7 @@
+{
+  "moduleType": "Trislab.Modules.Webhooks.WebhooksModule",
+  "mediator": [
+    "Trislab.Modules.Webhooks.Contracts.v1.CreateWebhookSubscription.CreateWebhookSubscriptionCommand",
+    "Trislab.Modules.Webhooks.WebhooksModule"
+  ]
+}

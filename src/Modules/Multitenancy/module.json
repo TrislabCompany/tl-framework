@@ -1,0 +1,7 @@
+{
+  "moduleType": "Trislab.Modules.Multitenancy.MultitenancyModule",
+  "mediator": [
+    "Trislab.Modules.Multitenancy.Contracts.v1.GetTenantStatus.GetTenantStatusQuery",
+    "Trislab.Modules.Multitenancy.Features.v1.GetTenantStatus.GetTenantStatusQueryHandler"
+  ]
+}

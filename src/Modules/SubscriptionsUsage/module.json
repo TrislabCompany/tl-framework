@@ -1,0 +1,7 @@
+{
+  "moduleType": "Trislab.Modules.SubscriptionsUsage.SubscriptionsUsageModule",
+  "mediator": [
+    "Trislab.Modules.SubscriptionsUsage.Contracts.BillingContractsMarker",
+    "Trislab.Modules.SubscriptionsUsage.SubscriptionsUsageModule"
+  ]
+}

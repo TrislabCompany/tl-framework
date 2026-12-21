@@ -1,0 +1,7 @@
+{
+  "moduleType": "Trislab.Modules.Notifications.NotificationsModule",
+  "mediator": [
+    "Trislab.Modules.Notifications.Contracts.v1.Commands.MarkNotificationReadCommand",
+    "Trislab.Modules.Notifications.NotificationsModule"
+  ]
+}
