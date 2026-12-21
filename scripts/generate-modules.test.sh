@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Tests scripts/generate-modules.py: the generated files are current, a stale one is caught, and two
+# throwaway modules added in two worktrees merge without a conflict.
+#
+#   bash scripts/generate-modules.test.sh
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+fail() { echo "FAILED: $*"; exit 1; }
+
+# 1. The repository's own generated files are current.
+python3 "$here/scripts/generate-modules.py" --check >/dev/null || fail "the repository's generated files are stale"
+
+# A scratch repository with only what the generator reads (the working tree, committed).
+repo="$tmp/repo"
+mkdir -p "$repo/scripts" "$repo/src/Tests/TestHost"
+cp "$here/scripts/generate-modules.py" "$repo/scripts/"
+cp "$here/.gitattributes" "$repo/"
+cp "$here/src/App.slnx" "$repo/src/"
+cp "$here/src/Tests/TestHost/Modules.g."* "$repo/src/Tests/TestHost/"
+cp -r "$here/src/Modules" "$repo/src/Modules"
+cd "$repo"
+git init -q -b main
+git config user.email test@example.com
+git config user.name test
+git add -A && git commit -q -m base
+
+# 2. A stale file is caught.
+echo "// edited" >> src/Tests/TestHost/Modules.g.cs
+python3 scripts/generate-modules.py --check >/dev/null && fail "a stale file passed the check"
+git checkout -q -- src/Tests/TestHost/Modules.g.cs
+
+# 3. Two modules, added in two worktrees from the same commit, adjacent in the lists.
+add_module() { # <worktree> <Name>
+  local dir="$1/src/Modules/$2"
+  mkdir -p "$dir/Modules.$2" "$dir/Modules.$2.Contracts"
+  echo '<Project Sdk="Microsoft.NET.Sdk" />' > "$dir/Modules.$2/Modules.$2.csproj"
+  echo '<Project Sdk="Microsoft.NET.Sdk" />' > "$dir/Modules.$2.Contracts/Modules.$2.Contracts.csproj"
+  cat > "$dir/module.json" <<JSON
+{
+  "moduleType": "Trislab.Modules.$2.${2}Module",
+  "mediator": ["Trislab.Modules.$2.Contracts.${2}ContractsMarker", "Trislab.Modules.$2.${2}Module"]
+}
+JSON
+  (cd "$1" && python3 scripts/generate-modules.py >/dev/null && git add -A && git commit -q -m "add $2")
+}
+git worktree add -q -b mod-a "$tmp/wt-a" main
+git worktree add -q -b mod-b "$tmp/wt-b" main
+add_module "$tmp/wt-a" Zebraa
+add_module "$tmp/wt-b" Zebrab
+
+git checkout -q main
+git merge -q --no-edit mod-a
+git merge -q --no-edit mod-b || fail "merging the second module conflicted"
+
+# 4. After the merge the generator makes the files right, and they list both modules.
+python3 scripts/generate-modules.py >/dev/null
+python3 scripts/generate-modules.py --check >/dev/null || fail "the files are stale after regenerating"
+for n in Zebraa Zebrab; do
+  grep -q "Modules.$n.csproj" src/App.slnx || fail "$n missing from App.slnx"
+  grep -q "Modules.$n.csproj" src/Tests/TestHost/Modules.g.props || fail "$n missing from Modules.g.props"
+  grep -q "Trislab.Modules.${n}.${n}Module).Assembly" src/Tests/TestHost/Modules.g.cs || fail "$n missing from Modules.g.cs"
+done
+echo "generate-modules.test.sh: passed"

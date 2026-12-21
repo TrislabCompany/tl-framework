@@ -1,0 +1,7 @@
+{
+  "moduleType": "Trislab.Modules.Identity.IdentityModule",
+  "mediator": [
+    "Trislab.Modules.Identity.Contracts.v1.Tokens.TokenGeneration.GenerateTokenCommand",
+    "Trislab.Modules.Identity.Features.v1.Tokens.TokenGeneration.GenerateTokenCommandHandler"
+  ]
+}

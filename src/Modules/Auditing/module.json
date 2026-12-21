@@ -1,0 +1,7 @@
+{
+  "moduleType": "Trislab.Modules.Auditing.AuditingModule",
+  "mediator": [
+    "Trislab.Modules.Auditing.Contracts.AuditEnvelope",
+    "Trislab.Modules.Auditing.Persistence.AuditDbContext"
+  ]
+}

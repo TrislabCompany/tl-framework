@@ -142,7 +142,7 @@ dotnet sln src/App.slnx add src/Modules/{Name}/Modules.{Name}/Modules.{Name}.csp
 dotnet sln src/App.slnx add src/Modules/{Name}/Modules.{Name}.Contracts/Modules.{Name}.Contracts.csproj
 ```
 
-Add a `<ProjectReference>` to the runtime module from `src/Tests/TestHost`. A product adds the same reference to its own API host and migrator (`tl-product-saas`).
+The solution folders and the test host's project references are generated: write `src/Modules/{Name}/module.json` (`moduleType`, and `mediator`: a Contracts type and the module type), then run `python3 scripts/generate-modules.py` (Step 6). A product adds the same reference to its own API host and migrator (`tl-product-saas`).
 
 ## Step 5 — Migrations
 
@@ -150,7 +150,7 @@ The module ships its own migrations. Register its context with its schema, `AddT
 
 ## Step 6 — ⚠️ Register in ALL FOUR places (the footgun)
 
-The same edits in `src/Tests/TestHost/Program.cs` (the provisioning pass reads its list); a product makes them in **both** its API host's `Program.cs` **and** its migrator's `Program.cs`:
+In the test host these are generated, not edited: `module.json` holds the pair and `python3 scripts/generate-modules.py` writes `Modules.g.cs`, `Modules.g.props` and the `/Modules/` folders of `App.slnx` (the provisioning pass reads the list). After a merge of `main`, run it again; `--check` fails when a file is stale. A product makes the edits in **both** its API host's `Program.cs` **and** its migrator's `Program.cs`:
 
 1. Mediator `o.Assemblies` — add **two** markers: a Contracts type (e.g. `typeof(Trislab.Modules.{Name}.Contracts.{Name}ContractsMarker)`) **and** the module type (`typeof({Name}Module)`).
 2. `moduleAssemblies` array — add `typeof({Name}Module).Assembly`.
@@ -172,7 +172,7 @@ Then call one endpoint and confirm its handler runs: a missing Mediator marker c
 ## Checklist
 
 - [ ] `data-model.md` agreed with the person before the code (Step 0)
-- [ ] Two projects (copied csproj), added to `.slnx`, referenced from the test host (+ Migrations)
+- [ ] Two projects (copied csproj), `module.json` written and `python3 scripts/generate-modules.py` run (`.slnx` and test host generated; + Migrations)
 - [ ] Both projects in `src/Tests/affected-map.json` with their integration-test areas
 - [ ] `[assembly: TrislabModule(typeof({Name}Module), order)]` (assembly-level, positional)
 - [ ] `IModule`: `SupportedTenancyModes`, `AddTrislabDbContext<T>()`, `PermissionConstants.Register`, version-set group, eventing trio if needed

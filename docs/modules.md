@@ -31,16 +31,16 @@ Every module works in multi-tenant mode. All of them also work in single-tenant 
 
 `.agents/skills/add-module/SKILL.md` is the step-by-step recipe. In short:
 
-1. Create `src/Modules/<Name>/Modules.<Name>` and `Modules.<Name>.Contracts`, with a class that implements `IModule` (declare `SupportedTenancyModes`, [section 5](#5-tenancy-modes)) and the attribute `[assembly: TrislabModule(typeof(<Name>Module), <order>)]`, and add both projects to `src/App.slnx`.
-2. Reference the runtime project from `src/Tests/TestHost`.
-3. Register it in four places: in `src/Tests/TestHost/Program.cs`, a Contracts type and a module type in the Mediator assemblies, and the module's assembly in `moduleAssemblies`. A missing Mediator type leaves its handlers silently undiscovered. A product does the same in its own API host and migrator, in the starter.
+1. Create `src/Modules/<Name>/Modules.<Name>` and `Modules.<Name>.Contracts`, with a class that implements `IModule` (declare `SupportedTenancyModes`, [section 5](#5-tenancy-modes)) and the attribute `[assembly: TrislabModule(typeof(<Name>Module), <order>)]`, and write `src/Modules/<Name>/module.json`: its module type and the Mediator types (a Contracts type and the module type). A missing Mediator type leaves its handlers silently undiscovered.
+2. Run `python3 scripts/generate-modules.py`. It writes the test host's registration (`src/Tests/TestHost/Modules.g.cs`: the Mediator assemblies and `moduleAssemblies`), its project references (`Modules.g.props`) and the `/Modules/` folders of `src/App.slnx` from the module folders, so adding a module edits only its own folder and two modules added in parallel do not conflict. `scripts/generate-modules.py --check` fails when one of them is stale. A product does the four registrations in its own API host and migrator, in the starter.
+3. Add `src/Tests/<Name>.Tests` to `src/App.slnx` and the module to `src/Tests/affected-map.json`.
 4. Register its `DbContext` with its schema, `AddTrislabDbContext<<Name>DbContext>(<Name>DbContext.Schema)`, and add its first migration, `Baseline`, into `Migrations/` of the runtime project ([architecture.md](architecture.md#3-migrations)).
 5. Add `src/Tests/<Name>.Tests`.
 
 ## 3. Delete a module
 
-1. Remove it from the four places in the test host, and its project reference from `src/Tests/TestHost`. A product removes it from its own host and migrator.
-2. Delete `src/Modules/<Name>` (its migrations go with it) and `src/Tests/<Name>.Tests`, and remove them from `src/App.slnx`.
+1. Delete its folder, then run `python3 scripts/generate-modules.py`: it drops the module from the test host's registration, references and `src/App.slnx`. A product removes it from its own host and migrator.
+2. Delete `src/Modules/<Name>` (its migrations go with it) and `src/Tests/<Name>.Tests`, and remove the tests project from `src/App.slnx`.
 3. Run `dotnet test src/App.slnx`. A module that another one still uses fails the build, through the other's reference to its `.Contracts`.
 
 Deleting a module leaves its tables in an existing database: a later migration in another module doesn't touch them. Drop them by hand, or start the Environment's database empty.
