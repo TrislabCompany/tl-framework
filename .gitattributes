@@ -6,5 +6,6 @@
 src/Tests/TestHost/Modules.g.cs merge=union
 src/Tests/TestHost/Modules.g.props merge=union
 src/App.slnx merge=union
+packages/framework-ui-prototype/BACKEND.md merge=union
 *.png binary
 *.ico binary

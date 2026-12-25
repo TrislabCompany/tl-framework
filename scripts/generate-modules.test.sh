@@ -21,6 +21,10 @@ cp "$here/.gitattributes" "$repo/"
 cp "$here/src/App.slnx" "$repo/src/"
 cp "$here/src/Tests/TestHost/Modules.g."* "$repo/src/Tests/TestHost/"
 cp -r "$here/src/Modules" "$repo/src/Modules"
+cp -r "$here/src/BuildingBlocks" "$repo/src/BuildingBlocks"
+mkdir -p "$repo/docs" "$repo/packages/framework-ui-prototype"
+cp "$here/docs/modules.md" "$repo/docs/"
+cp "$here/packages/framework-ui-prototype/BACKEND.md" "$repo/packages/framework-ui-prototype/"
 cd "$repo"
 git init -q -b main
 git config user.email test@example.com
@@ -35,7 +39,8 @@ git checkout -q -- src/Tests/TestHost/Modules.g.cs
 # 3. Two modules, added in two worktrees from the same commit, adjacent in the lists.
 add_module() { # <worktree> <Name>
   local dir="$1/src/Modules/$2"
-  mkdir -p "$dir/Modules.$2" "$dir/Modules.$2.Contracts"
+  mkdir -p "$dir/Modules.$2/Features/v1/Make$2" "$dir/Modules.$2.Contracts"
+  touch "$dir/Modules.$2/Features/v1/Make$2/.gitkeep"
   echo '<Project Sdk="Microsoft.NET.Sdk" />' > "$dir/Modules.$2/Modules.$2.csproj"
   echo '<Project Sdk="Microsoft.NET.Sdk" />' > "$dir/Modules.$2.Contracts/Modules.$2.Contracts.csproj"
   cat > "$dir/module.json" <<JSON
@@ -62,5 +67,11 @@ for n in Zebraa Zebrab; do
   grep -q "Modules.$n.csproj" src/App.slnx || fail "$n missing from App.slnx"
   grep -q "Modules.$n.csproj" src/Tests/TestHost/Modules.g.props || fail "$n missing from Modules.g.props"
   grep -q "Trislab.Modules.${n}.${n}Module).Assembly" src/Tests/TestHost/Modules.g.cs || fail "$n missing from Modules.g.cs"
+  grep -q "^| \`Trislab.Modules.$n\` .*| Make$n |" packages/framework-ui-prototype/BACKEND.md ||
+    fail "$n or its feature missing from BACKEND.md"
 done
+
+# 5. A new feature folder makes the backend index stale.
+mkdir -p src/Modules/Zebraa/Modules.Zebraa/Features/v1/Another
+python3 scripts/generate-modules.py --check >/dev/null && fail "a new feature passed the check"
 echo "generate-modules.test.sh: passed"

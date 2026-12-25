@@ -57,6 +57,8 @@ It copies the app's dependencies, package manager, `index.html` and `.npmrc`, an
 | `tsconfig.json` | `@/x` is the prototype's `src/x`, else the app's |
 | `src/styles/globals.css` (a webapp: `src/styles.css`) | The app's stylesheet, then the prototype's theme ([Restyle it](#restyle-it)) |
 | `src/styles/theme.css` (a webapp: `src/theme.css`) | The prototype's look, empty at first |
+| `INDEX.md` | The map of the prototype's files ([Keep the index](#keep-the-index)) |
+| `AGENTS.md`, `CLAUDE.md` | Tell AI agents to open the index before they search |
 
 What else it writes follows the app, so that a new prototype opens clean. Each file is yours to change or delete.
 
@@ -80,6 +82,12 @@ npm run dev
 ```
 
 `npm run build` builds it and `npm run typecheck` checks its types. GitHub Packages asks for a token, as for the app (the app's `docs/getting-started.md`).
+
+## Keep the index
+
+`INDEX.md` says which files to open for a task, so an AI agent does not read the whole repository. Add each new file to it, with what it is for. It links to [the framework's index](INDEX.md), shipped in this package, for what the framework already gives: add a new component, kit or module page of the framework there. `npm run check-index` (also part of `npm run typecheck`) fails when a source or test file under `src/` or `tests/` is not named in it, or a named `src/...` or `tests/...` path is gone. It does not check the descriptions.
+
+A prototype made before the command wrote the index adds `INDEX.md` by hand, and the script `"check-index": "framework-ui-prototype-check-index"`.
 
 ## Lay files over the app
 

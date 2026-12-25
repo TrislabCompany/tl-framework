@@ -152,6 +152,141 @@ ${sampleItems ? ITEMS_ROUTES : ""}  ...shellRoutes({
 `;
 }
 
+const WHAT = {
+  "src/main.tsx": "start of the app: installs the mock API, then loads the app underneath",
+  "src/prototype/handlers.ts": "the mock: the demo person, the product's routes and what they answer",
+  "src/prototype/install.ts": "puts the mock in front of `fetch` and the file uploads",
+  "src/realtime/realtime-provider.tsx": "over the app's: live connection that is connected and silent",
+  "src/sse/sse-provider.tsx": "over the app's: event stream that is connected and silent",
+  "src/styles/globals.css": "the app's styles, then this prototype's theme",
+  "src/styles/theme.css": "the prototype's colours and sizes",
+  "src/styles.css": "the app's styles, then this prototype's theme",
+  "src/theme.css": "the prototype's colours and sizes",
+};
+
+/** The map agents open before they search, and the instructions that send them to it. */
+function agentFiles(name, baseFromTarget, written) {
+  const theme = written.find((file) => file.endsWith("theme.css"));
+  const rows = (belongs) => written.filter(belongs).map((file) => `| \`${file}\` | ${WHAT[file]} |`).join("\n");
+  const isLook = (file) => file.endsWith(".css");
+  const isStart = (file) => file === "src/main.tsx";
+  const app = baseFromTarget;
+  return {
+    "INDEX.md": `# Index of the ${name} prototype
+
+A map for AI agents: which files to open, so nobody scans the whole repository.
+
+## How to use this index
+
+1. Find your task or screen below and open only those files.
+2. Not listed? Search, then add it here.
+3. \`npm run check-index\` (part of \`npm run typecheck\`) fails when a source or test file is missing here, or a listed
+   path is gone. It does not check the descriptions: correct them when you change a file.
+
+Paths starting with \`../\` are from this folder too; the check reads only the prototype's own files.
+
+## Shared functionality belongs in the framework
+
+**Shared functionality must be part of the framework (\`tl-framework\`), not of this repository.**
+
+1. Before any new module, feature, screen or component, follow "Before you build" in
+   [the framework's index](node_modules/${PACKAGE}/INDEX.md) (after \`npm install\`): list what is reused, then build
+   the rest.
+2. Never copy framework code here. A change or fix to it is made in \`tl-framework\` and arrives as a version bump.
+3. If what you need is generic and the framework lacks it, say so: a need a second product has too is a marked
+   candidate; at the third, stop and report what could be shared and what moving it affects.
+
+## The repository
+
+| Your task is about | Look in (from this folder) |
+| --- | --- |
+| The UI prototype on mock data | this index |
+| The real app underneath | \`${app}/\` |
+| Rules for agents | \`../../AGENTS.md\` |
+| Ports | \`../../ports.json\` |
+
+## The overlay: a file that is not here
+
+The prototype is \`${app}\` with the files of this folder laid over it. An import of \`@/…\` takes this folder's \`src\`
+file when it exists, else the one in \`${app}/src\`. What is not listed below comes from the app.
+
+## Where to change what
+
+| Task | Files |
+| --- | --- |
+| New screen | the app's routes and menu file, copied to the same path here; then the page, its mock, texts and tests |
+| Answer to an \`/api\` or \`/bff\` call | \`src/prototype/handlers.ts\` |
+| Data of a screen | the module's file, \`src/mocks/<module>.ts\` |
+| Permission, role | the demo person in \`src/prototype/handlers.ts\` |
+${theme ? `| Colour, look | \`${theme}\` |\n` : ""}| Start of the app | \`src/main.tsx\` |
+
+## What comes from the framework
+
+Every module, feature and component this product reuses. Add a row when you start using one.
+
+| What the product uses it for | From the framework | How much (whole module, part of it, component) |
+| --- | --- | --- |
+| Sign-in, session, profile and notifications of the mock | \`shellRoutes\` | component |
+| File uploads of the mock | \`fileRoutes\`, \`installMockUploads\` | component |
+
+## Modules and screens
+
+One table per module, a row per screen. The "Texts" column is the namespace of the screen's texts. "Framework" says
+what of the screen comes from the framework: the whole module, the named feature or components, or "no".
+
+| Route | Page | Mock | Texts | Framework |
+| --- | --- | --- | --- | --- |
+
+## The prototype's own shared parts
+
+Check here before writing a new one. These serve this product only: cross-product code belongs in the framework.
+
+### Components
+
+| File | What it gives |
+| --- | --- |
+
+### Shell and menu
+
+| File | What it gives |
+| --- | --- |
+${rows(isLook)}
+
+### Hooks and helpers
+
+| File | What it gives |
+| --- | --- |
+
+## Mock data and fake backend
+
+A module's mock stands with its screens above. A module file never imports another module's file: they follow each
+other through the bus (\`createBus\`).
+
+| File | What it does |
+| --- | --- |
+${rows((file) => !isLook(file) && !isStart(file))}
+
+## Start of the app
+
+| File | What it does |
+| --- | --- |
+${rows(isStart)}
+
+## Tests and docs
+
+| File | What it walks |
+| --- | --- |
+`,
+    "AGENTS.md": `# ${name} prototype: rules for AI agents
+
+Open [INDEX.md](INDEX.md) before you search, for every task here. Before you build anything new, list what of it the
+framework already has, as that index says. When you add, move or delete a file under \`src\` or
+\`tests\`, update it in the same change and run \`npm run check-index\`.
+`,
+    "CLAUDE.md": "@AGENTS.md\n",
+  };
+}
+
 const posix = (p) => p.split(path.sep).join("/");
 const relative = (from, to) => {
   const found = posix(path.relative(from, to));
@@ -204,7 +339,8 @@ export function createPrototype({ dir = ".", base, app } = {}) {
       dev: "vite",
       build: "vite build",
       preview: "vite preview",
-      typecheck: "tsc -p tsconfig.json",
+      typecheck: "tsc -p tsconfig.json && framework-ui-prototype-check-index",
+      "check-index": "framework-ui-prototype-check-index",
     },
     ...(pkg.packageManager ? { packageManager: pkg.packageManager } : {}),
     ...(pkg.engines ? { engines: pkg.engines } : {}),
@@ -281,6 +417,8 @@ npm run dev   # the port is "${portName}" of the repository's ports.json
 \`\`\`
 `,
   };
+
+  Object.assign(files, agentFiles(name, baseFromTarget, Object.keys(files).filter((file) => file.startsWith("src/")).sort()));
 
   for (const [file, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(target, file)), { recursive: true });

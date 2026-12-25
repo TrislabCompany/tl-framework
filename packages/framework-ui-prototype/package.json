@@ -18,6 +18,8 @@
   "files": [
     "dist",
     "cli",
+    "INDEX.md",
+    "BACKEND.md",
     "LICENSE"
   ],
   "main": "./dist/index.js",
@@ -34,6 +36,7 @@
     "./styles.css": "./dist/styles.css"
   },
   "bin": {
+    "framework-ui-prototype-check-index": "./cli/check-index.mjs",
     "framework-ui-prototype-create": "./cli/create.mjs"
   },
   "scripts": {
