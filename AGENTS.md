@@ -44,7 +44,7 @@ The same block starts the `AGENTS.md` of every Trislab repository, so an agent i
 | Task file | A `TASK.md` in your worktree is your scope. A change outside its allowed paths is a question to the lead who started you |
 | What a person owns | The spec (`docs/plan/`, the acceptance tests) and the gate files (`.factory/gates.yaml` lists them) wait for a person's approval. A builder never changes them |
 | Identity | An agent acts on GitHub as `trislab-factory`, not as the person: `factory session` sets a step's worktree up, `factory identity <folder>` any other. There, write with `factory gh pr\|issue\|label ...`; `gh` alone is for reading. `trislab-verifier` only judges: `factory verify` |
-| Releases | release-please tags what it releases, when its release pull request merges. A module without it gets its tag from `factory tag <repository> <module>/v<x.y.z>`, run in `tl-product-ideas`; never `git tag` and push |
+| Releases | release-please tags what it releases, when its release pull request merges. A module without it gets its tag from `factory tag <repository> <module>/v<x.y.z>`, run in the factory's headquarters; never `git tag` and push |
 | Merging | An agent never merges, approves or pushes to `main`. A pull request merges by itself once CI and the verifier are green; one that touches what a person owns waits for that person |
 | Roles | The lead plans and starts builders, a builder builds one step, the verifier judges it. Nobody judges their own work |
 | Refusals | When a hook, a rule or the permission mode refuses an action, report it; never try it another way |
