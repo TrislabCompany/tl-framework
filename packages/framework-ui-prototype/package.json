@@ -19,6 +19,7 @@
     "dist",
     "cli",
     "INDEX.md",
+    "BACKEND.md",
     "LICENSE"
   ],
   "main": "./dist/index.js",
