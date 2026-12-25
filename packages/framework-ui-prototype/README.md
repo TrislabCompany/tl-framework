@@ -7,7 +7,7 @@ It works for a SaaS product (the app is `clients/dashboard`) and for a webapp (t
 ## What a prototype is
 
 - **The real app with a few files laid over it.** `clients/<app>-prototype` holds only what you add or change. Everything else is read from the app in place, so the prototype follows the app.
-- **No backend.** The browser answers the calls to `/api/` and `/bff/`. A reload starts the example data over.
+- **No backend.** The browser answers the calls to `/api/` and `/bff/`. A reload starts the example data over. There are no live connections: the SignalR and server-sent event routes are refused, so an app's live providers are replaced by silent ones (below).
 - **Temporary, and not a feature.** It ships nowhere, and `docs/product/` does not change for it.
 - **Invented.** One demo story with made-up names, companies, addresses and prices, never a customer's data. Every text on screen is in English and Slovenian.
 - **Written to be copied.** Use the app's components, translations, colour variables and lint rules, so that moving an approved screen into the app is a copy.
@@ -48,6 +48,15 @@ It copies the app's dependencies, package manager, `index.html` and `.npmrc`, an
 | `src/prototype/install.ts` | Puts the mock in front of `fetch`, and the file uploads |
 | `tsconfig.json` | `@/x` is the prototype's `src/x`, else the app's |
 
+What else it writes follows the app, so that a new prototype opens clean. Each file is yours to change or delete.
+
+| When the app has | The prototype gets |
+| --- | --- |
+| `src/realtime/realtime-provider.tsx` | a provider over it that is connected and silent |
+| `src/sse/sse-provider.tsx` | a provider over it that is connected and silent |
+| `src/pages/overview.tsx` | a demo person who may view audits and billing |
+| `src/features/items/api.ts`, the webapp's sample | an example mock of the items in `handlers.ts`, and a demo person who may change them |
+
 The app must be on a framework release that has this package (the framework's packages share one version).
 
 ### 3. Run it
@@ -71,7 +80,7 @@ A file at `src/x` in the prototype replaces the app's `src/x`, for an import of 
 
 ## Mock the API
 
-`shellRoutes` answers the framework's own calls: the session and sign-in, `identity/me` and permissions, the profile and sessions, notifications, translation overrides, and the tenant's theme when you give one. `fileRoutes` answers the three steps of an upload. The product adds its own routes before them; the first match answers, and an unknown call under `/api/` or `/bff/` answers 404.
+`shellRoutes` answers the framework's own calls: the session and sign-in, `identity/me` and permissions, the profile and sessions, notifications, translation overrides, and the tenant's theme when you give one. It also answers what the dashboard's overview and shell read: an invented active subscription, and empty usage, limits, invoices, audits and chat channels. `fileRoutes` answers the three steps of an upload. The product adds its own routes before them; the first match answers, and an unknown call under `/api/` or `/bff/` answers 404.
 
 ```ts
 import { createBus, json, paged, shellRoutes, type Route } from "@trislabcompany/framework-ui-prototype";
