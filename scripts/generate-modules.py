@@ -149,7 +149,11 @@ def render_backend_index(root, modules):
     """The modules, their features and the building blocks: what a product reuses instead of building."""
     doc = root / "docs/modules.md"
     rows = re.findall(r"^\| (\w+) \| ([^|]+) \|", doc.read_text(encoding="utf-8"), re.M) if doc.is_file() else []
-    about = {name: re.split(r"(?<=\w)\. |: |, used ", text.strip())[0].rstrip(".") for name, text in rows}
+    about = {}
+    for name, text in rows:
+        first = re.split(r"(?<=\w)\. |: |, used ", text.strip())[0].rstrip(".")
+        # A single-tenant product cannot load such a module, so the cut must not lose it.
+        about[name] = f"{first} (multi-tenant mode only)" if "Multi-tenant mode only" in text else first
     out = [
         "# The framework's backend modules and building blocks",
         "",
