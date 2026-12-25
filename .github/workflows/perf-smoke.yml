@@ -7,11 +7,13 @@ name: perf-smoke
 
 on:
   pull_request:
+  # In the merge queue the check reports without running again: the pull request was tested.
+  merge_group:
 
 permissions: {}
 
 concurrency:
-  group: perf-smoke-${{ github.event.pull_request.number }}
+  group: perf-smoke-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -21,6 +23,7 @@ env:
 jobs:
   smoke:
     name: smoke
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

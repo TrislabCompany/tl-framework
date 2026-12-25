@@ -1,0 +1,15 @@
+name: verifier-rerun
+
+# Runs `verify-gate` again when a verdict arrives: a commit status starts no pull
+# request workflow. It decides nothing.
+
+on: status
+
+permissions: {}
+
+jobs:
+  rerun:
+    if: github.event.context == 'verifier' && github.event.state != 'pending'
+    permissions:
+      actions: write
+    uses: TrislabCompany/tl-platform/.github/workflows/verifier-rerun.yml@4b7f348d0ecf9f9d17eb3e0027a7d20714a3ce3c # main, 2026-12-25

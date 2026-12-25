@@ -1,0 +1,17 @@
+name: pr-title
+
+# The required check `pr-title / pr-title`: the title follows Conventional Commits,
+# because it becomes the squash commit that release-please reads.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  merge_group:
+
+permissions: {}
+
+jobs:
+  pr-title:
+    permissions:
+      pull-requests: read
+    uses: TrislabCompany/tl-platform/.github/workflows/pr-title.yml@4b7f348d0ecf9f9d17eb3e0027a7d20714a3ce3c # main, 2026-12-25

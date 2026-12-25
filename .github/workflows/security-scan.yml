@@ -4,17 +4,24 @@ name: security-scan
 # OpenAPI document of the host is the input (zap-api-scan.py -f openapi), signed in as the seeded
 # administrator, in safe mode (passive rules only: the scan sends the documented requests and reads the
 # answers, it does not attack). Findings of medium risk or higher fail the job unless they are accepted,
-# with a reason, in tests/security/zap-accepted.json (scripts/check-zap-report.ps1). Kept out of ci.yml,
-# which only calls the platform's reusable workflow. See tests/security/README.md.
-# The job is `zap`, so the check is `security-scan / zap`.
+# with a reason, in tests/security/zap-accepted.json (scripts/check-zap-report.ps1). Kept out of ci.yml.
+# See tests/security/README.md. The job is `zap`, so the check is `security-scan / zap`.
+#
+# The job `security-scan` is the factory's check `security-scan / security-scan`: secrets,
+# dependencies and static analysis, in the reusable workflow of tl-platform.
+#
+# In the merge queue both report without scanning again: the pull request was scanned.
 
 on:
   pull_request:
+  merge_group:
+  push:
+    branches: [main]
 
 permissions: {}
 
 concurrency:
-  group: security-scan-${{ github.event.pull_request.number }}
+  group: security-scan-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -22,8 +29,14 @@ env:
   ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.16.1@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab
 
 jobs:
+  security-scan:
+    permissions:
+      contents: read
+    uses: TrislabCompany/tl-platform/.github/workflows/security-scan.yml@4b7f348d0ecf9f9d17eb3e0027a7d20714a3ce3c # main, 2026-12-25
+
   zap:
     name: zap
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

@@ -1,0 +1,69 @@
+# The triggers of the .NET app kit. They follow the folder and file names of this repository and the starters.
+triggers:
+  - reviewer: security-reviewer
+    why: sign-in, sessions and permissions
+    high_risk: true
+    paths:
+      - "src/**/*Identity*/**"
+      - "src/**/Authentication/**"
+      - "src/**/Authorization/**"
+      - "src/**/Bff/**"
+      - "src/**/App.Web/**"
+      - "src/Web/**"
+      - "src/**/*Staff*"
+      - "src/**/Staff/**"
+      - "src/**/Security/**"
+      - "src/**/*Permission*"
+      - "src/**/*Auth*.cs"
+      - "src/**/*Token*.cs"
+
+  - reviewer: security-reviewer
+    why: what keeps one tenant's data from another
+    high_risk: true
+    paths:
+      - "src/**/*Tenan*/**"
+      - "src/**/*Tenan*.cs"
+      - "src/**/*DbContext.cs"
+
+  - reviewer: security-reviewer
+    why: what can be reached from outside, and what reaches out
+    high_risk: false
+    paths:
+      - "src/**/*Endpoint*.cs"
+      - "src/**/*Webhook*/**"
+      - "src/**/*Hub.cs"
+      - "src/**/Files/**"
+      - "src/**/Storage/**"
+      - "src/**/Program.cs"
+      - "src/**/Platform/**"
+      - "src/**/appsettings*.json"
+      - "platform.yaml"
+
+  - reviewer: security-reviewer
+    why: a change of the data that cannot be taken back
+    high_risk: false
+    paths:
+      - "src/**/Migrations/**"
+
+  - reviewer: perf-reviewer
+    why: queries, indexes and migrations
+    high_risk: false
+    paths:
+      - "src/**/*Query*.cs"
+      - "src/**/*Handler.cs"
+      - "src/**/*Specification*.cs"
+      - "src/**/*Service.cs"
+      - "src/**/*DbContext.cs"
+      - "src/**/Persistence/**"
+      - "src/**/Configurations/**"
+      - "src/**/Migrations/**"
+
+  - reviewer: perf-reviewer
+    why: caching, jobs and events
+    high_risk: false
+    paths:
+      - "src/**/Caching/**"
+      - "src/**/Jobs/**"
+      - "src/**/*Job.cs"
+      - "src/**/Eventing/**"
+      - "src/**/Outbox/**"

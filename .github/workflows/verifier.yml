@@ -1,0 +1,19 @@
+name: verifier
+
+# The required check `verify-gate / verify-gate`: the verdict of the independent
+# verifier. The steps live in tl-platform. Keep this file's name:
+# verifier-rerun.yml looks it up.
+
+on:
+  pull_request:
+  merge_group:
+
+permissions: {}
+
+jobs:
+  verify-gate:
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    uses: TrislabCompany/tl-platform/.github/workflows/verifier.yml@4b7f348d0ecf9f9d17eb3e0027a7d20714a3ce3c # main, 2026-12-25

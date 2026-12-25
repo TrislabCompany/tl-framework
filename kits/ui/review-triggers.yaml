@@ -1,0 +1,27 @@
+# The triggers of the UI kit. The front ends are in clients/ (SaaS), web/ (webapp) and packages/ (the framework).
+triggers:
+  - reviewer: ui-reviewer
+    why: what a user sees and reads
+    high_risk: false
+    paths:
+      - "clients/*/src/**/*.tsx"
+      - "clients/*/src/**/*.css"
+      - "clients/*/src/locales/**"
+      - "clients/*/index.html"
+      - "web/src/**/*.tsx"
+      - "web/src/**/*.css"
+      - "web/src/locales/**"
+      - "web/index.html"
+      - "packages/*/src/**/*.tsx"
+      - "packages/*/src/**/*.css"
+      - "packages/*/src/locales/**"
+
+  - reviewer: security-reviewer
+    why: sign-in and sessions in the browser
+    high_risk: true
+    paths:
+      - "clients/*/src/auth/**"
+      - "web/src/features/admin/**"
+      - "packages/*/src/bff/**"
+      - "packages/*/src/session/**"
+      - "packages/module-identity/src/**"
