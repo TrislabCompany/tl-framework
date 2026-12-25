@@ -55,6 +55,8 @@ It copies the app's dependencies, package manager, `index.html` and `.npmrc`, an
 | `src/prototype/handlers.ts` | Your mock: the demo person and the product's routes |
 | `src/prototype/install.ts` | Puts the mock in front of `fetch`, and the file uploads |
 | `tsconfig.json` | `@/x` is the prototype's `src/x`, else the app's |
+| `src/styles/globals.css` (a webapp: `src/styles.css`) | The app's stylesheet, then the prototype's theme ([Restyle it](#restyle-it)) |
+| `src/styles/theme.css` (a webapp: `src/theme.css`) | The prototype's look, empty at first |
 
 What else it writes follows the app, so that a new prototype opens clean. Each file is yours to change or delete.
 
@@ -84,7 +86,20 @@ npm run dev
 A file at `src/x` in the prototype replaces the app's `src/x`, for an import of `@/x` and for a relative import inside the app. Add the pages, the routes and the navigation you change; the rest stays the app's. A new file over an app file shows only after the dev server restarts.
 
 - Files of the app's `public/` are served until the prototype has its own `public/` folder, which then replaces it whole.
-- Tailwind reads the app's and the prototype's sources and the kits below. A prototype with its own global CSS that does not itself import `tailwindcss` adds `@source` for the app, and `@import "@trislabcompany/framework-ui-prototype/styles.css"`.
+- A CSS `@import` is not laid over: a file at a path the app's CSS imports, such as `theme.css`, is read only when the prototype's own stylesheet imports it.
+
+## Restyle it
+
+Set the variables you change in the prototype's `theme.css`. It is loaded after the app's own theme, so the rest stays the app's, and the app itself does not change.
+
+```css
+:root { --primary: #2563eb; --primary-foreground: #ffffff; --ring: #1d4ed8; }
+.dark { --primary: #3b82f6; --primary-foreground: #0f172a; --ring: #60a5fa; }
+```
+
+The variables are listed in [framework-ui's README](../framework-ui/README.md#theme). Another layout is not a setting: replace the app's file.
+
+The prototype's stylesheet makes this work: it imports the app's, then the package's `styles.css` and `./theme.css`, and tells Tailwind to read both sources. Keep those lines. A prototype made before the command wrote it adds that file by hand. When the screens are real, the variables move into the app's `theme.css`.
 
 ## Mock the API
 
