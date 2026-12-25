@@ -34,7 +34,7 @@ triggers:
       - "**/.trivyignore"
       - ".audit-accepted"
 
-  # dotnet: kits/dotnet/review-triggers.yaml in tl-product-ideas
+  # dotnet: kits/dotnet/review-triggers.yaml in tl-framework
   - reviewer: security-reviewer
     why: sign-in, sessions and permissions
     high_risk: true
@@ -103,7 +103,7 @@ triggers:
       - "src/**/Eventing/**"
       - "src/**/Outbox/**"
 
-  # ui: kits/ui/review-triggers.yaml in tl-product-ideas
+  # ui: kits/ui/review-triggers.yaml in tl-framework
   - reviewer: ui-reviewer
     why: what a user sees and reads
     high_risk: false
