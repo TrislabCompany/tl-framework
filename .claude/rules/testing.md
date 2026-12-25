@@ -41,7 +41,7 @@ dotnet test src/Tests/{Module}.Tests             # one project
 dotnet test --collect "XPlat Code Coverage" --settings coverage.runsettings
 ```
 
-`ci / ci` runs the same script on a PR, and everything after the merge to `main`. The script picks the test projects through `ProjectReference`, and the integration-test areas (the folders of `Integration.Tests/Tests`) through `src/Tests/affected-map.json`. A new module or building block gets an entry there with the areas it needs, and a new area is named by the projects it tests; `AffectedMapTests` fails until both are done.
+`ci / ci` runs the same script on a PR, and everything after the merge to `main`. The script picks the test projects through `ProjectReference`, and the integration-test areas (the folders of `Integration.Tests/Tests`) through `src/Tests/affected-map.json`. A new module or building block gets an entry there with the areas it needs, and a new area is named by the projects it tests and added to one group of `"shards"`; `AffectedMapTests` fails until all are done. CI runs the plan on four runners (`-Shard unit`, `1`, `2`, `3`): a shard is one group of areas, and `unit` is everything else. A local run needs no `-Shard`.
 
 ## How agents run tests (token and time cost)
 

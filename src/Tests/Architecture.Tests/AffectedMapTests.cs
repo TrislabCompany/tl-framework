@@ -54,6 +54,27 @@ public class AffectedMapTests
             "Name these Integration.Tests areas under the projects they test in src/Tests/affected-map.json");
     }
 
+    [Fact]
+    public void Every_Integration_Test_Area_Is_In_Exactly_One_Shard()
+    {
+        var sharded = ReadMap().Shards.SelectMany(s => s).ToList();
+
+        sharded.Order(StringComparer.Ordinal).ShouldBe(
+            AreaFolders().Order(StringComparer.Ordinal),
+            "Name every Integration.Tests area in exactly one of \"shards\" in src/Tests/affected-map.json, or CI skips it");
+    }
+
+    [Fact]
+    public void Ci_Runs_Every_Shard()
+    {
+        var workflow = File.ReadAllText(Path.Combine(SolutionRoot, ".github", "workflows", "ci.yml"));
+        var numbers = Enumerable.Range(1, ReadMap().Shards.Count).Select(n => $"'{n}'");
+
+        workflow.ShouldContain(
+            $"shard: [unit, {string.Join(", ", numbers)}]",
+            customMessage: "The matrix of ci.yml must name every group of \"shards\" in src/Tests/affected-map.json");
+    }
+
     private static HashSet<string> AreaFolders() =>
         Directory.GetDirectories(AreasRoot)
             .Select(Path.GetFileName)
@@ -80,8 +101,15 @@ public class AffectedMapTests
         var areas = doc.RootElement.GetProperty("areas").EnumerateObject()
             .ToDictionary(p => p.Name, p => p.Value.EnumerateArray().Select(a => a.GetString()!).ToList(), StringComparer.Ordinal);
 
-        return new AffectedMap(all, areas);
+        var shards = doc.RootElement.GetProperty("shards").EnumerateArray()
+            .Select(s => s.EnumerateArray().Select(a => a.GetString()!).ToList())
+            .ToList();
+
+        return new AffectedMap(all, areas, shards);
     }
 
-    private sealed record AffectedMap(HashSet<string> AllFolders, Dictionary<string, List<string>> Areas);
+    private sealed record AffectedMap(
+        HashSet<string> AllFolders,
+        Dictionary<string, List<string>> Areas,
+        List<List<string>> Shards);
 }

@@ -1,5 +1,10 @@
 {
-  "$comment": "Read by scripts/affected-tests.ps1, kept complete by Architecture.Tests/AffectedMapTests.cs. 'all': paths whose change runs every test. 'ignore': paths no test in ci / ci covers (their own workflows check them). 'areas': for each project under src/BuildingBlocks and src/Modules, the folders of src/Tests/Integration.Tests/Tests it needs; a project reached through a reference adds its own areas too. A path that matches nothing here and is not in a project runs everything.",
+  "$comment": "Read by scripts/affected-tests.ps1, kept complete by Architecture.Tests/AffectedMapTests.cs. 'all': paths whose change runs every test. 'ignore': paths no test in ci / ci covers (their own workflows check them). 'areas': for each project under src/BuildingBlocks and src/Modules, the folders of src/Tests/Integration.Tests/Tests it needs; a project reached through a reference adds its own areas too. A path that matches nothing here and is not in a project runs everything. 'shards': the areas in the groups that ci / ci runs on separate runners; every area is in exactly one, balanced by the time their tests take.",
+  "shards": [
+    ["Authentication"],
+    ["Auditing", "Authorization", "Bff", "Caching", "Eventing", "Health", "Idempotency", "InvoiceDocuments", "Multitenancy", "Notifications", "Realtime", "Sessions", "Tenancy"],
+    ["Billing", "Files", "Groups", "Impersonation", "Parties", "Roles", "Security", "Translations", "Users", "Webhooks"]
+  ],
   "all": [
     "global.json",
     "NuGet.config",
