@@ -7,6 +7,7 @@ Until C3.7 the commands act with the login of `gh`; the app's token then comes i
 import base64
 import functools
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -48,12 +49,13 @@ class NotFound(GitHubError):
     pass
 
 
-def _gh(*args):
+def _gh(*args, token=None):
     exe = shutil.which("gh")
     if not exe:
         raise GitHubError("gh is not installed")
+    env = dict(os.environ, GH_TOKEN=token) if token else None
     try:
-        r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", timeout=60, env=env)
     except subprocess.TimeoutExpired:
         raise GitHubError("GitHub did not answer in 60 seconds") from None
     if r.returncode:
@@ -92,15 +94,21 @@ def step_of(pull):
 
 
 class GitHub:
-    def __init__(self, gh=_gh):
-        self._gh = gh
+    def __init__(self, gh=_gh, app=None, git_options=()):
+        """`app(repo)` gives a token of the factory app: with it, pull requests, tags and issues are opened by the app
+        and not by the person. `git_options` does the same for a push that is made without a worktree."""
+        self._gh, self._app, self.git_options = gh, app, git_options
+
+    def _as_app(self, repo, *args):
+        token = self._app(repo) if self._app else None
+        return self._gh(*args, token=token) if token else self._gh(*args)
 
     def create_draft(self, repo, branch, title, body):
         """Opens a draft pull request to main and returns its address."""
         return self.create_pull(repo, branch, title, body, draft=True)
 
     def create_pull(self, repo, branch, title, body, draft):
-        return self._gh("api", f"repos/{ORG}/{repo}/pulls", "-f", f"title={title}", "-f", f"head={branch}", "-f",
+        return self._as_app(repo, "api", f"repos/{ORG}/{repo}/pulls", "-f", f"title={title}", "-f", f"head={branch}", "-f",
                         "base=main", "-f", f"body={body}", "-F", f"draft={'true' if draft else 'false'}")["html_url"]
 
     @functools.lru_cache(maxsize=None)
@@ -247,7 +255,43 @@ class GitHub:
         return got["sha"]
 
     def create_tag(self, repo, name, sha):
-        self._gh("api", f"repos/{ORG}/{repo}/git/refs", "-f", f"ref=refs/tags/{name}", "-f", f"sha={sha}")
+        try:
+            self._as_app(repo, "api", f"repos/{ORG}/{repo}/git/refs", "-f", f"ref=refs/tags/{name}", "-f", f"sha={sha}")
+        except GitHubError as e:
+            if "rule" not in str(e).lower():
+                raise
+            raise GitHubError(f"a tag ruleset of {repo} keeps {name} from the factory app: an owner adds "
+                              f"trislab-factory to the bypass list of its release-tag-creation ruleset ({e})") from None
+
+    def create_release_tag(self, repo, name, sha):
+        """An annotated tag, as release tags are."""
+        made = self._as_app(repo, "api", f"repos/{ORG}/{repo}/git/tags", "-f", f"tag={name}", "-f",
+                            f"message={name.replace('/', ' ')}", "-f", f"object={sha}", "-f", "type=commit")
+        self.create_tag(repo, name, made["sha"])
+
+    def commit_of(self, repo, ref):
+        return self._gh("api", f"repos/{ORG}/{repo}/commits/{ref}")["sha"]
+
+    def tag_names(self, repo):
+        out, page = set(), 1
+        while True:
+            got = self._gh("api", f"repos/{ORG}/{repo}/tags?per_page=100&page={page}")
+            out |= {t["name"] for t in got}
+            if len(got) < 100:
+                return out
+            page += 1
+
+    def merged_checks(self, repo, sha):
+        """[(name, conclusion)] of the pull request that was merged into main as the commit `sha`, or None."""
+        pulls = self._gh("api", f"repos/{ORG}/{repo}/commits/{sha}/pulls")
+        head = next((p["head"]["sha"] for p in pulls
+                     if p["merged_at"] and p["base"]["ref"] == "main" and p["merge_commit_sha"] == sha), None)
+        if not head:
+            return None
+        got = self._gh("api", f"repos/{ORG}/{repo}/commits/{head}/check-runs?per_page=100")
+        if got["total_count"] > len(got["check_runs"]):
+            raise GitHubError(f"{repo}: more than 100 checks on {head[:7]}")
+        return [(c["name"], c["conclusion"] if c["status"] == "completed" else None) for c in got["check_runs"]]
 
     def close_issue(self, repo, number, body, labels):
         """Closes an issue with a new text and exactly these labels, in one change: it is never closed without them."""
@@ -258,7 +302,7 @@ class GitHub:
 
     def open_issue(self, repo, title, body, labels):
         """Opens an issue and returns its address. GitHub creates a label that is not there yet."""
-        return self._gh("api", f"repos/{ORG}/{repo}/issues", "-f", f"title={title}", "-f", f"body={body}",
+        return self._as_app(repo, "api", f"repos/{ORG}/{repo}/issues", "-f", f"title={title}", "-f", f"body={body}",
                         *(x for name in labels for x in ("-f", f"labels[]={name}")))["html_url"]
 
     def set_variable(self, name, value, repo=None):
