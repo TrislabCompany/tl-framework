@@ -57,6 +57,31 @@ describe("creating a prototype", () => {
     expect(read("clients/web-prototype/src/main.tsx")).toContain(`import "../../../web/src/main";`);
   });
 
+  // A CSS @import does not go through the overlay: without its own stylesheet a prototype's theme.css is never read.
+  it.each([
+    ["clients/dashboard", "src/styles/globals.css", "src/styles/theme.css", "../../../dashboard/src", ".."],
+    ["web", "src/styles.css", "src/theme.css", "../../../web/src", "."],
+  ])("writes the stylesheet that loads the prototype's theme over %s", (base, sheet, theme, appSource, ownSource) => {
+    app(base, { dependencies: framework });
+    write(`${base}/${sheet}`, `@import "tailwindcss";\n`);
+    const { app: name } = createPrototype({ dir });
+    const css = read(`clients/${name}-prototype/${sheet}`);
+    expect(css.match(/@import "[^"]+";/g)).toEqual([
+      `@import "${appSource.slice(0, -"/src".length)}/${sheet}";`,
+      `@import "@trislabcompany/framework-ui-prototype/styles.css";`,
+      `@import "./theme.css";`,
+    ]);
+    expect(css).toContain(`@source "${appSource}";\n@source "${ownSource}";`);
+    expect(read(`clients/${name}-prototype/${theme}`)).toContain("--primary");
+  });
+
+  it("writes no stylesheet for an app that has none of the starters'", () => {
+    app("web", { dependencies: framework });
+    createPrototype({ dir });
+    expect(existsSync(path.join(dir, "clients/web-prototype/src/styles.css"))).toBe(false);
+    expect(existsSync(path.join(dir, "clients/web-prototype/src/theme.css"))).toBe(false);
+  });
+
   it("takes the base and the name it is given", () => {
     app("clients/admin", { dependencies: framework });
     expect(createPrototype({ dir, base: "clients/admin" })).toMatchObject({ app: "admin", port: 1235 });

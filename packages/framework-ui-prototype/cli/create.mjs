@@ -15,6 +15,36 @@ const DEFAULT_BASES = ["clients/dashboard", "web"];
 // What building the app needs; the base's own test and lint tools are not copied.
 const DEV_DEPENDENCIES = ["@tailwindcss/vite", "@types/node", "@types/react", "@types/react-dom", "@vitejs/plugin-react", "tailwindcss", "typescript", "vite"];
 
+// The stylesheet each starter's app loads, and the file beside it that holds the product's look: SaaS, then webapp.
+const STYLESHEETS = [
+  { sheet: "src/styles/globals.css", theme: "src/styles/theme.css" },
+  { sheet: "src/styles.css", theme: "src/theme.css" },
+];
+
+/**
+ * The prototype's stylesheet over the app's, and its own theme.css. A CSS @import does not go through the overlay, so a
+ * theme.css alone would never be read: the prototype takes the whole stylesheet's place and imports the app's.
+ */
+function styles(target, baseDir, { sheet, theme }) {
+  const from = path.dirname(path.join(target, sheet));
+  const look = relative(from, path.join(target, theme));
+  return {
+    [sheet]: `/* The app's styles, then this prototype's own look. */
+@import "${relative(from, path.join(baseDir, sheet))}";
+/* The form and list kits' classes and default sizes. */
+@import "${PACKAGE}/styles.css";
+@import "${look}";
+
+/* The app's source is not under this folder, so Tailwind is told to read it, and this one, for their classes. */
+@source "${relative(from, path.join(baseDir, "src"))}";
+@source "${posix(path.relative(from, path.join(target, "src"))) || "."}";
+`,
+    [theme]: `/* The prototype's look: override here only the variables you change, under :root for light and .dark for dark, for
+   example \`:root { --primary: #2563eb; }\`. Loaded after the app's own theme, so what is not set here stays the app's. */
+`,
+  };
+}
+
 // The app's live connections have no server here. The prototype lays these over the app's providers: connected, and
 // silent. Each is written only when the app has that provider.
 const SILENT_PROVIDERS = {
@@ -207,7 +237,10 @@ export function createPrototype({ dir = ".", base, app } = {}) {
     include: ["src"],
   };
 
+  const stylesheet = STYLESHEETS.find(({ sheet }) => existsSync(path.join(baseDir, sheet)));
+
   const files = {
+    ...(stylesheet ? styles(target, baseDir, stylesheet) : {}),
     "package.json": `${JSON.stringify(manifest, null, 2)}\n`,
     "tsconfig.json": `${JSON.stringify(tsconfig, null, 2)}\n`,
     ".gitignore": "node_modules/\ndist/\n",
