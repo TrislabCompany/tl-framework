@@ -57,7 +57,7 @@ Renovate keeps the versions current.
 | --- | --- |
 | `src/BuildingBlocks/` | The shared framework every module uses: persistence, caching, eventing, jobs, mail, storage, quotas, tenancy, web |
 | `src/Modules/` | One folder per module, each with a runtime project, its migrations, and a `.Contracts` project ([modules.md](docs/modules.md)) |
-| `packages/` | The npm packages, starting with `framework-ui` ([packages.md](docs/packages.md)) |
+| `packages/` | The npm packages, starting with `framework-ui` ([packages.md](docs/packages.md)); `framework-ui-prototype` builds a UI prototype of a product before its backend ([how](packages/framework-ui-prototype/README.md)) |
 | `src/Tests/` | `Architecture.Tests`, a test project per module and building block, `Integration.Tests`, and `TestHost`, the test-only host |
 | `.github/` | The `ci` and `packages` workflows, the PR template and the code owners |
 | `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, `.claude/` (rules, skill pointers, subagents, settings) | How coding agents work in this codebase |
