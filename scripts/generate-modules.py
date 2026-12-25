@@ -157,13 +157,21 @@ def web_packages(root, modules):
 
 
 def features_of(root, name):
-    """A module's operations: the innermost folders under Features/v*, grouped by the folder that holds them."""
+    """A module's operations: the innermost folders under Features/v*, grouped by the folder that holds them.
+
+    A folder that declares several endpoints is not one operation: its endpoints are listed instead.
+    """
     base = root / "src/Modules" / name / f"Modules.{name}/Features"
     groups = {}
     for folder in base.glob("v*/**/"):
         parts = folder.relative_to(base).parts[1:]
         if parts and "Internal" not in parts and not any(child.is_dir() for child in folder.iterdir()):
-            groups.setdefault("/".join(parts[:-1]), set()).add(parts[-1])
+            code = "".join(file.read_text(encoding="utf-8-sig") for file in folder.glob("*.cs"))
+            endpoints = re.findall(r"\bMap(\w+?)(?:Endpoint)?\s*\(\s*this IEndpointRouteBuilder", code)
+            if len(endpoints) < 2:
+                groups.setdefault("/".join(parts[:-1]), set()).add(parts[-1])
+            else:
+                groups.setdefault("/".join(parts[:-1]) or parts[-1], set()).update(endpoints)
     return "; ".join((f"{group}: " if group else "") + ", ".join(sorted(ops)) for group, ops in sorted(groups.items()))
 
 
@@ -184,6 +192,7 @@ def render_backend_index(root, modules):
         "",
         'Part of [the framework index](INDEX.md). "Features" are the operations a module already has: its folders in',
         "`src/Modules/<Name>/Modules.<Name>/Features`, after the group folder that holds them, where there is one.",
+        "A folder that declares several endpoints is listed by their names.",
         "",
         "| Module | What it does | Features | Web package |",
         "| --- | --- | --- | --- |",

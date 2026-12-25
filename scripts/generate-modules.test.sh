@@ -85,6 +85,12 @@ echo '{"name": "@trislabcompany/module-zebraa"}' > packages/module-zebraa/packag
 python3 scripts/generate-modules.py >/dev/null
 grep -q "^| \`Trislab.Modules.Zebraa\` .*; Stripes: PaintStripe | \`@trislabcompany/module-zebraa\` |" \
   packages/framework-ui-prototype/BACKEND.md || fail "a grouped operation or a web package is missing"
+flat=src/Modules/Zebraa/Modules.Zebraa/Features/v1/Manes
+mkdir -p "$flat"
+printf 'static void %s(this IEndpointRouteBuilder e) {}\n' MapBraidManeEndpoint MapCutManeEndpoint > "$flat/ManeEndpoints.cs"
+python3 scripts/generate-modules.py >/dev/null
+grep -q "^| \`Trislab.Modules.Zebraa\` .*Manes: BraidMane, CutMane" packages/framework-ui-prototype/BACKEND.md ||
+  fail "the endpoints of a flat folder are missing"
 mkdir -p packages/module-nothing
 echo '{"name": "@trislabcompany/module-nothing"}' > packages/module-nothing/package.json
 python3 scripts/generate-modules.py --check >/dev/null 2>&1 && fail "a web package of no module passed the check"
