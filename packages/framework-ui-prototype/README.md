@@ -26,11 +26,19 @@ Add it to the existing `ports` before you create the prototype: without it the c
 
 ### 2. Create it
 
-From the product repository's root, with the version the app has `framework-ui` at:
+From the app's folder, with the version the app has `framework-ui` at:
 
 ```bash
-npx --package @trislabcompany/framework-ui-prototype@<version> framework-ui-prototype-create
+# a SaaS product
+cd clients/dashboard
+npx --package @trislabcompany/framework-ui-prototype@<version> framework-ui-prototype-create --dir ../..
+
+# a webapp
+cd web
+npx --package @trislabcompany/framework-ui-prototype@<version> framework-ui-prototype-create --dir ..
 ```
+
+Run it there, not from the repository's root: the app's `.npmrc` names the registry that has the package, and the root has none, so `npx` answers 404. `--dir` points back at the root. npm still needs a token that can read GitHub Packages, set the way the product installs `framework-ui`.
 
 | Option | Default |
 | --- | --- |
