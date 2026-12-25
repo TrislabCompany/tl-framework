@@ -167,6 +167,10 @@ const WHAT = {
 /** The map agents open before they search, and the instructions that send them to it. */
 function agentFiles(name, baseFromTarget, written) {
   const theme = written.find((file) => file.endsWith("theme.css"));
+  const rows = (belongs) => written.filter(belongs).map((file) => `| \`${file}\` | ${WHAT[file]} |`).join("\n");
+  const isLook = (file) => file.endsWith(".css");
+  const isStart = (file) => file === "src/main.tsx";
+  const app = baseFromTarget;
   return {
     "INDEX.md": `# Index of the ${name} prototype
 
@@ -179,23 +183,88 @@ A map for AI agents: which files to open, so nobody scans the whole repository.
 3. \`npm run check-index\` (part of \`npm run typecheck\`) fails when a source or test file is missing here, or a listed
    path is gone. It does not check the descriptions: correct them when you change a file.
 
-Paths are relative to this folder. A file that is not here is the app's, under \`${baseFromTarget}/src\`: an import of
-\`@/…\` takes this folder's file when it exists, else the app's.
+Paths starting with \`../\` are from this folder too; the check reads only the prototype's own files.
+
+## Shared functionality belongs in the framework
+
+**Shared functionality must be part of the framework (\`tl-framework\`), not of this repository.**
+
+1. Look in [the framework's index](node_modules/${PACKAGE}/INDEX.md) before writing a component, helper, page or mock
+   (after \`npm install\`).
+2. Never copy framework code here. A change or fix to it is made in \`tl-framework\` and arrives as a version bump.
+3. If what you need is generic and the framework lacks it, say so: a need a second product has too is a marked
+   candidate; at the third, stop and report what could be shared and what moving it affects.
+
+## The repository
+
+| Your task is about | Look in (from this folder) |
+| --- | --- |
+| The UI prototype on mock data | this index |
+| The real app underneath | \`${app}/\` |
+| Rules for agents | \`../../AGENTS.md\` |
+| Ports | \`../../ports.json\` |
+
+## The overlay: a file that is not here
+
+The prototype is \`${app}\` with the files of this folder laid over it. An import of \`@/…\` takes this folder's \`src\`
+file when it exists, else the one in \`${app}/src\`. What is not listed below comes from the app.
 
 ## Where to change what
 
 | Task | Files |
 | --- | --- |
-| Screen, route, menu entry | the app's file, copied to the same path under this folder's \`src\` and changed there |
+| New screen | the app's routes and menu file, copied to the same path here; then the page, its mock, texts and tests |
 | Answer to an \`/api\` or \`/bff\` call | \`src/prototype/handlers.ts\` |
-| Example data of a module | \`src/mocks/<module>.ts\` |
-| Who may do what | the demo person in \`src/prototype/handlers.ts\` |
-${theme ? `| Colour, look | \`${theme}\` |\n` : ""}
-## Files
+| Data of a screen | the module's file, \`src/mocks/<module>.ts\` |
+| Permission, role | the demo person in \`src/prototype/handlers.ts\` |
+${theme ? `| Colour, look | \`${theme}\` |\n` : ""}| Start of the app | \`src/main.tsx\` |
 
-| File | What it is |
+## Modules and screens
+
+One table per module, a row per screen. The "Texts" column is the namespace of the screen's texts.
+
+| Route | Page | Mock | Texts |
+| --- | --- | --- | --- |
+
+## The prototype's own shared parts
+
+Check here before writing a new one. These serve this product only: cross-product code belongs in the framework.
+
+### Components
+
+| File | What it gives |
 | --- | --- |
-${written.map((file) => `| \`${file}\` | ${WHAT[file]} |`).join("\n")}
+
+### Shell and menu
+
+| File | What it gives |
+| --- | --- |
+${rows(isLook)}
+
+### Hooks and helpers
+
+| File | What it gives |
+| --- | --- |
+
+## Mock data and fake backend
+
+A module's mock stands with its screens above. A module file never imports another module's file: they follow each
+other through the bus (\`createBus\`).
+
+| File | What it does |
+| --- | --- |
+${rows((file) => !isLook(file) && !isStart(file))}
+
+## Start of the app
+
+| File | What it does |
+| --- | --- |
+${rows(isStart)}
+
+## Tests and docs
+
+| File | What it walks |
+| --- | --- |
 `,
     "AGENTS.md": `# ${name} prototype: rules for AI agents
 

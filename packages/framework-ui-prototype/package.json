@@ -18,6 +18,7 @@
   "files": [
     "dist",
     "cli",
+    "INDEX.md",
     "LICENSE"
   ],
   "main": "./dist/index.js",
