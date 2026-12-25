@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { checkIndex } from "../cli/check-index.mjs";
 import { createPrototype, main } from "../cli/create.mjs";
 
 let dir: string;
@@ -80,6 +81,20 @@ describe("creating a prototype", () => {
     createPrototype({ dir });
     expect(existsSync(path.join(dir, "clients/web-prototype/src/styles.css"))).toBe(false);
     expect(existsSync(path.join(dir, "clients/web-prototype/src/theme.css"))).toBe(false);
+  });
+
+  it.each([
+    ["without a stylesheet or providers", []],
+    ["with both", ["src/styles.css", "src/sse/sse-provider.tsx", "src/realtime/realtime-provider.tsx"]],
+  ])("writes an index that passes its own check, and sends agents to it, %s", (_, extra) => {
+    app("web", { dependencies: framework });
+    for (const file of extra) write(`web/${file}`, "");
+    createPrototype({ dir });
+    expect(checkIndex(path.join(dir, "clients/web-prototype"))).toMatchObject({ missing: [], stale: [] });
+    expect(read("clients/web-prototype/INDEX.md")).not.toContain("undefined");
+    expect(read("clients/web-prototype/AGENTS.md")).toContain("INDEX.md");
+    expect(read("clients/web-prototype/CLAUDE.md")).toBe("@AGENTS.md\n");
+    expect(JSON.parse(read("clients/web-prototype/package.json")).scripts.typecheck).toContain("check-index");
   });
 
   it("takes the base and the name it is given", () => {

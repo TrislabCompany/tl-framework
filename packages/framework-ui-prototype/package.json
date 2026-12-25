@@ -34,6 +34,7 @@
     "./styles.css": "./dist/styles.css"
   },
   "bin": {
+    "framework-ui-prototype-check-index": "./cli/check-index.mjs",
     "framework-ui-prototype-create": "./cli/create.mjs"
   },
   "scripts": {

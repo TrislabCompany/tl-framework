@@ -152,6 +152,60 @@ ${sampleItems ? ITEMS_ROUTES : ""}  ...shellRoutes({
 `;
 }
 
+const WHAT = {
+  "src/main.tsx": "start of the app: installs the mock API, then loads the app underneath",
+  "src/prototype/handlers.ts": "the mock: the demo person, the product's routes and what they answer",
+  "src/prototype/install.ts": "puts the mock in front of `fetch` and the file uploads",
+  "src/realtime/realtime-provider.tsx": "over the app's: live connection that is connected and silent",
+  "src/sse/sse-provider.tsx": "over the app's: event stream that is connected and silent",
+  "src/styles/globals.css": "the app's styles, then this prototype's theme",
+  "src/styles/theme.css": "the prototype's colours and sizes",
+  "src/styles.css": "the app's styles, then this prototype's theme",
+  "src/theme.css": "the prototype's colours and sizes",
+};
+
+/** The map agents open before they search, and the instructions that send them to it. */
+function agentFiles(name, baseFromTarget, written) {
+  const theme = written.find((file) => file.endsWith("theme.css"));
+  return {
+    "INDEX.md": `# Index of the ${name} prototype
+
+A map for AI agents: which files to open, so nobody scans the whole repository.
+
+## How to use this index
+
+1. Find your task or screen below and open only those files.
+2. Not listed? Search, then add it here.
+3. \`npm run check-index\` (part of \`npm run typecheck\`) fails when a source or test file is missing here, or a listed
+   path is gone. It does not check the descriptions: correct them when you change a file.
+
+Paths are relative to this folder. A file that is not here is the app's, under \`${baseFromTarget}/src\`: an import of
+\`@/…\` takes this folder's file when it exists, else the app's.
+
+## Where to change what
+
+| Task | Files |
+| --- | --- |
+| Screen, route, menu entry | the app's file, copied to the same path under this folder's \`src\` and changed there |
+| Answer to an \`/api\` or \`/bff\` call | \`src/prototype/handlers.ts\` |
+| Example data of a module | \`src/mocks/<module>.ts\` |
+| Who may do what | the demo person in \`src/prototype/handlers.ts\` |
+${theme ? `| Colour, look | \`${theme}\` |\n` : ""}
+## Files
+
+| File | What it is |
+| --- | --- |
+${written.map((file) => `| \`${file}\` | ${WHAT[file]} |`).join("\n")}
+`,
+    "AGENTS.md": `# ${name} prototype: rules for AI agents
+
+Open [INDEX.md](INDEX.md) before you search, for every task here. When you add, move or delete a file under \`src\` or
+\`tests\`, update it in the same change and run \`npm run check-index\`.
+`,
+    "CLAUDE.md": "@AGENTS.md\n",
+  };
+}
+
 const posix = (p) => p.split(path.sep).join("/");
 const relative = (from, to) => {
   const found = posix(path.relative(from, to));
@@ -204,7 +258,8 @@ export function createPrototype({ dir = ".", base, app } = {}) {
       dev: "vite",
       build: "vite build",
       preview: "vite preview",
-      typecheck: "tsc -p tsconfig.json",
+      typecheck: "tsc -p tsconfig.json && framework-ui-prototype-check-index",
+      "check-index": "framework-ui-prototype-check-index",
     },
     ...(pkg.packageManager ? { packageManager: pkg.packageManager } : {}),
     ...(pkg.engines ? { engines: pkg.engines } : {}),
@@ -281,6 +336,8 @@ npm run dev   # the port is "${portName}" of the repository's ports.json
 \`\`\`
 `,
   };
+
+  Object.assign(files, agentFiles(name, baseFromTarget, Object.keys(files).filter((file) => file.startsWith("src/")).sort()));
 
   for (const [file, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(target, file)), { recursive: true });
