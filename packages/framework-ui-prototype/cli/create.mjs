@@ -15,6 +15,113 @@ const DEFAULT_BASES = ["clients/dashboard", "web"];
 // What building the app needs; the base's own test and lint tools are not copied.
 const DEV_DEPENDENCIES = ["@tailwindcss/vite", "@types/node", "@types/react", "@types/react-dom", "@vitejs/plugin-react", "tailwindcss", "typescript", "vite"];
 
+// The app's live connections have no server here. The prototype lays these over the app's providers: connected, and
+// silent. Each is written only when the app has that provider.
+const SILENT_PROVIDERS = {
+  "src/realtime/realtime-provider.tsx": `import { useMemo, type ReactNode } from "react";
+import { RealtimeContext, type RealtimeContextValue } from "@/realtime/realtime-context";
+
+// The app's provider opens a SignalR hub. The prototype has no server: this one is connected and never sends an event.
+export function RealtimeProvider({ children }: { children: ReactNode }) {
+  const value = useMemo<RealtimeContextValue>(
+    () => ({ status: "connected", on: () => () => undefined, invoke: () => Promise.resolve() }),
+    [],
+  );
+  return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
+}
+`,
+  "src/sse/sse-provider.tsx": `import type { ReactNode } from "react";
+import { SseEventsContext, SseStatusContext, type SseEventsValue, type SseStatusValue } from "@/sse/sse-context";
+
+// The app's provider reads a server-sent event stream. The prototype has no server: this one is connected and silent.
+const status: SseStatusValue = { status: "connected", eventCount: 0 };
+const events: SseEventsValue = { events: [] };
+
+export function SseProvider({ children }: { children: ReactNode }) {
+  return (
+    <SseStatusContext.Provider value={status}>
+      <SseEventsContext.Provider value={events}>{children}</SseEventsContext.Provider>
+    </SseStatusContext.Provider>
+  );
+}
+`,
+};
+
+// The webapp starter's sample feature, and the example mock of it that a new prototype gets while the app has it.
+const SAMPLE_ITEMS = "src/features/items/api.ts";
+const ITEMS_DATA = `
+// The example: the app's items, kept in memory. Replace it with your product's routes, or delete it.
+let items: { id: number; name: LocalizedText; done: boolean }[] = [
+  { id: 1, name: { en: "Order the samples", "sl-SI": "Naroči vzorce" }, done: true },
+  { id: 2, name: { en: "Call the supplier", "sl-SI": "Pokliči dobavitelja" }, done: false },
+];
+const shown = (item: (typeof items)[number]) => ({ ...item, name: localized(item.name) });
+const sent = (body: unknown) => body as { name: string; done?: boolean };
+`;
+const ITEMS_ROUTES = `  { method: "GET", pattern: /^\\/api\\/items$/, handle: () => json(items.map(shown)) },
+  {
+    method: "POST",
+    pattern: /^\\/api\\/items$/,
+    handle: ({ body }) => {
+      const item = { id: Math.max(0, ...items.map((i) => i.id)) + 1, name: { en: sent(body).name }, done: false };
+      items = [...items, item];
+      return json(shown(item));
+    },
+  },
+  {
+    method: "PUT",
+    pattern: /^\\/api\\/items\\/\\d+$/,
+    handle: ({ url, body }) => {
+      const id = Number(idAt(url, 0));
+      const found = items.find((i) => i.id === id);
+      if (!found) return problem(404, "No such item.");
+      // An unchanged name keeps both languages.
+      const name = sent(body).name === localized(found.name) ? found.name : { en: sent(body).name };
+      const item = { id, name, done: sent(body).done ?? found.done };
+      items = items.map((i) => (i.id === id ? item : i));
+      return json(shown(item));
+    },
+  },
+  {
+    method: "DELETE",
+    pattern: /^\\/api\\/items\\/\\d+$/,
+    handle: ({ url }) => {
+      items = items.filter((i) => i.id !== Number(idAt(url, 0)));
+      return noContent();
+    },
+  },
+`;
+
+/** The prototype's first mock: the demo person, with what the app's first screen needs to open whole. */
+function handlers({ overview, sampleItems }) {
+  const permissions = [
+    // The overview's audit and usage cards say "No access" without these two.
+    ...(overview ? ["Permissions.AuditTrails.View", "Permissions.Billing.View"] : []),
+    ...(sampleItems ? ["Permissions.Items.Manage"] : []),
+  ];
+  const imports = sampleItems ? "idAt, json, localized, noContent, problem, shellRoutes, type LocalizedText, type Route" :"shellRoutes, type Route";
+  return `import { ${imports} } from "${PACKAGE}";
+
+// Your product's mock: add its routes before the shell's (the first match answers), and keep its example data in
+// src/mocks, one file per module. Everything is invented.
+${sampleItems ? ITEMS_DATA : ""}
+export const routes: Route[] = [
+${sampleItems ? ITEMS_ROUTES : ""}  ...shellRoutes({
+    user: {
+      id: "u-1",
+      email: "demo@example.com",
+      firstName: "Demo",
+      lastName: "User",
+      tenantId: "demo",
+      tenantName: "Demo",
+      // What this person sees follows these: copy the names from the app's permissions.
+      permissions: ${JSON.stringify(permissions).replaceAll('","', '", "')},
+    },
+  }),
+];
+`;
+}
+
 const posix = (p) => p.split(path.sep).join("/");
 const relative = (from, to) => {
   const found = posix(path.relative(from, to));
@@ -125,25 +232,11 @@ const files: MockFiles = new Map();
 installMockUploads(files);
 installMockApi({ routes: [...routes, ...fileRoutes(files)] });
 `,
-    "src/prototype/handlers.ts": `import { shellRoutes, type Route } from "${PACKAGE}";
-
-// Your product's mock: add its routes before the shell's (the first match answers), and keep its example data in
-// src/mocks, one file per module. Everything is invented.
-export const routes: Route[] = [
-  ...shellRoutes({
-    user: {
-      id: "u-1",
-      email: "demo@example.com",
-      firstName: "Demo",
-      lastName: "User",
-      tenantId: "demo",
-      tenantName: "Demo",
-      // What this person sees follows these: copy the names from the app's permissions.
-      permissions: [],
-    },
-  }),
-];
-`,
+    "src/prototype/handlers.ts": handlers({
+      overview: existsSync(path.join(baseDir, "src/pages/overview.tsx")),
+      sampleItems: existsSync(path.join(baseDir, SAMPLE_ITEMS)),
+    }),
+    ...Object.fromEntries(Object.entries(SILENT_PROVIDERS).filter(([file]) => existsSync(path.join(baseDir, file)))),
     "README.md": `# ${name} prototype
 
 The real app (\`${posix(path.relative(root, baseDir))}\`) with a few files laid over it, on example data in the browser. It is temporary and is

@@ -29,6 +29,38 @@ describe("the shell's routes", () => {
     expect(await get("/identity/permissions")).toEqual(["Permissions.Items.View"]);
   });
 
+  it("answer every call the dashboard's shell and overview make", async () => {
+    const { call, get } = api();
+    const calls = [
+      "/identity/me",
+      "/identity/permissions",
+      "/identity/profile",
+      "/identity/profile/tenants",
+      "/identity/impersonation/requests/mine",
+      "/tenants/me/status",
+      "/translations/overrides",
+      "/notifications?pageSize=30",
+      "/notifications/unread-count",
+      "/chat/channels?pageSize=100",
+      "/billing/subscriptions/me",
+      "/billing/usage",
+      "/audits?PageNumber=1&PageSize=5",
+    ];
+    for (const path of calls) expect((await call("GET", path)).status, path).toBe(200);
+    expect(await get("/billing/subscriptions/me")).toMatchObject({ tenantId: "t-1", planKey: "Prototype", status: "Active" });
+    expect(await get("/billing/usage")).toEqual([]);
+    expect(await get("/audits?PageSize=5")).toMatchObject({ items: [], totalCount: 0, pageSize: 5 });
+  });
+
+  it("answer the pages that billing and auditing permissions open, with nothing in them", async () => {
+    const { get } = api();
+    expect(await get("/billing/limits/me")).toEqual([]);
+    expect(await get("/billing/invoices/me")).toMatchObject({ items: [] });
+    expect(await get("/audits/mine")).toMatchObject({ items: [] });
+    expect(await get("/audits/summary")).toMatchObject({ eventsByType: {}, eventsBySeverity: {} });
+    expect(await get("/audits/by-correlation/abc")).toEqual([]);
+  });
+
   it("sign out, stay signed out, and sign in again with any password", async () => {
     const first = api();
     await first.mock("/bff/logout", { method: "POST" });

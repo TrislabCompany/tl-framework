@@ -1,7 +1,7 @@
 // The calls every app's shell makes to the framework's endpoints: the session and sign-in, who is signed in and what
-// they may do, the profile, the sessions, the notifications. The product says who the person is; its own endpoints are
-// its own routes.
-import { json, noContent, problem, type Route } from "./http.js";
+// they may do, the profile, the sessions, the notifications, and what the dashboard's overview reads. The product says
+// who the person is; its own endpoints are its own routes.
+import { json, noContent, paged, problem, type Route } from "./http.js";
 
 /** A text in the languages the product has, keyed by language ("en", "sl-SI", ...). English is the fallback. */
 export type LocalizedText = Record<string, string>;
@@ -238,6 +238,29 @@ export function shellRoutes(options: ShellOptions): Route[] {
           graceEndsUtc: new Date(Date.now() + 372 * 86_400_000).toISOString(),
         }),
     },
+    // What the dashboard's overview and shell ask of the billing, auditing and chat modules: an invented plan, and
+    // nothing used, billed, logged or written yet.
+    {
+      method: "GET",
+      pattern: /^\/api\/v1\/billing\/subscriptions\/me$/,
+      handle: () =>
+        json({
+          id: "subscription-1",
+          tenantId: user.tenantId,
+          planId: "plan-1",
+          planKey: "Prototype",
+          startUtc: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+          endUtc: new Date(Date.now() + 335 * 86_400_000).toISOString(),
+          status: "Active",
+        }),
+    },
+    { method: "GET", pattern: /^\/api\/v1\/billing\/usage$/, handle: () => json([]) },
+    { method: "GET", pattern: /^\/api\/v1\/billing\/limits\/me$/, handle: () => json([]) },
+    { method: "GET", pattern: /^\/api\/v1\/billing\/invoices\/me$/, handle: ({ url }) => json(paged([], url)) },
+    { method: "GET", pattern: /^\/api\/v1\/audits(\/mine)?$/, handle: ({ url }) => json(paged([], url)) },
+    { method: "GET", pattern: /^\/api\/v1\/audits\/summary$/, handle: () => json({ eventsByType: {}, eventsBySeverity: {}, eventsBySource: {}, eventsByTenant: {} }) },
+    { method: "GET", pattern: /^\/api\/v1\/audits\/by-correlation\/[^/]+$/, handle: () => json([]) },
+    { method: "GET", pattern: /^\/api\/v1\/chat\/channels$/, handle: () => json([]) },
     { method: "GET", pattern: /^\/api\/v1\/translations\/overrides/, handle: () => json({}) },
     { method: "GET", pattern: /^\/api\/v1\/notifications\/unread-count$/, handle: () => json(notifications.filter((n) => n.readAtUtc === null).length) },
     {
