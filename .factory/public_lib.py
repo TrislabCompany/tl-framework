@@ -20,6 +20,7 @@ PEOPLE = ("people.contact_name", "people.decision_maker", "people.content_owner"
 US = "trislab"
 MAIL = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
 MAIL_FINE = re.compile(r"(^|\.)(example(\.\w+)?|test|localhost|invalid)$")
+SSH_USERS = {"git@github.com"}  # an SSH remote, not a mailbox
 PHONE = re.compile(r"(?<![\w+])\+\d(?:[ ()/-]{0,2}\d){7,13}(?!\w)")
 NUMBER = r"\d+(?:[., \u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d+)?"
 MONEY = re.compile(rf"(?:€|\beur\b|\beuros?\b)\s*(?P<a>{NUMBER})(?![\w])|(?<![\w.,])(?P<b>{NUMBER})\s*(?:€|eur\b|euros?\b)", re.I)
@@ -122,7 +123,8 @@ def find(text, private):
         m = re.search(rf"(?<![^\W_]){pattern}(?![^\W_])", flat)
         if m:
             out.append((what, m.group(0)))
-    out += [("an e-mail address", m.group(0)) for m in MAIL.finditer(text) if not MAIL_FINE.search(m.group(1).lower())]
+    out += [("an e-mail address", m.group(0)) for m in MAIL.finditer(text)
+            if not MAIL_FINE.search(m.group(1).lower()) and m.group(0).lower() not in SSH_USERS]
     out += [("a phone number", m.group(0)) for m in PHONE.finditer(text)]
     out += [("one of our prices", m.group(0).strip()) for m in MONEY.finditer(text)
             if amount(m.group("a") or m.group("b")) in private["amounts"]]

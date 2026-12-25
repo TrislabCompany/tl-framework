@@ -75,12 +75,25 @@
       Prints a token of the trislab-factory app for one repository (this one when --repo is left out): write access to
       contents, pull requests and issues, for an hour. --workflows adds the workflow files, and is refused in
       tl-product-ideas. The verifier's token is never printed: only `verify` makes it.
+  python .factory/factory.py identity [<worktree>] [--workflows]
+      Makes a worktree (this folder when left out) act as trislab-factory: its commits carry the app's name, and each push
+      gets a fresh token. `session` does it by itself. --workflows lets its pushes change workflow files, and is refused
+      in tl-product-ideas. Refused for a main clone.
+  python .factory/factory.py gh <pr|issue|label> <action> ...
+      Runs one writing `gh` command as trislab-factory: pr create|edit|ready|comment|close, issue
+      create|edit|comment|close, label create. Reading stays with plain `gh`.
+  python .factory/factory.py credential get
+      git's credential helper of such a worktree. Not for a person.
+  python .factory/factory.py tag <repository> <module>/v<x.y.z>[-rc.<n>] [--sha <commit>] [--dry-run]
+      A module's release tag, made as trislab-factory on the merge commit of a merged pull request (main's head when --sha
+      is left out). Refused when the pull request's checks were not green, the version is not higher than the last one or
+      the tag is there, and for a module that release-please releases, which its release pull request tags.
   python .factory/factory.py update-from-template <repository> [--dry-run]
       Opens the next template update of one product repository as a pull request by trislab-factory: it makes a token with
       workflow rights for that repository only, clones it, runs its scripts/update-from-template.mjs (which waits for the
       canary), pushes the branch and opens the PR, with the label needs-agent when it has conflicts and with auto-merge
-      when it is clean. Nothing happens when a PR of that release exists. Replaces the template-update workflow, and a
-      person runs it; --dry-run only says what it would open. Refused for tl-product-ideas.
+      when it is clean. Nothing happens when a PR of that release exists. Replaces the template-update workflow. A
+      person or the factory lead runs it; --dry-run only says what it would open. Refused for tl-product-ideas.
   python .factory/factory.py verify <pr> [--repo <repository>]
       The independent check of a pull request, by the wave lead. Fills a folder outside the pull request, runs the verifier
       role in a session of its own, and after it has ended posts its verdict as the verifier app. After pass the factory app
@@ -102,6 +115,7 @@
 import argparse
 import datetime as dt
 import os
+import re
 import subprocess
 import sys
 
@@ -175,6 +189,100 @@ def cmd_read(args):
     sys.exit(1 if failed else 0)
 
 
+class App:
+    """The factory app's identity on this computer (D-59). Without its key everything goes on with the person's login,
+    and says so."""
+
+    def __init__(self):
+        import key_lib as K
+        import waves_lib as W
+        self.conf = W.settings(HERE)
+        repo, workspace = W.here(HERE)
+        script = os.path.join(workspace, repo, ".factory", "factory.py")  # the main clone outlives a worktree
+        main = os.path.exists(os.path.join(os.path.dirname(script), "identity_lib.py"))
+        self.script = script if main else os.path.abspath(__file__)
+        try:
+            self.there = bool(K.read("trislab-factory"))
+        except K.KeyStoreError:
+            self.there = False
+        if not self.there:
+            print("no key of trislab-factory on this computer: this acts with your own GitHub login", file=sys.stderr)
+        self._email = None
+
+    def token(self, repo, workflows=False):
+        import github_lib as G
+        import key_lib as K
+        import token_lib as T
+        try:
+            return T.mint(T.FACTORY, repo, self.conf, K.read, dt.datetime.now(dt.timezone.utc).timestamp(),
+                          workflows=workflows)[0]
+        except (T.TokenError, K.KeyStoreError) as e:
+            raise G.GitHubError(f"no token of the factory app for {repo}: {e}") from None
+
+    @property
+    def email(self):
+        import github_lib as G
+        import identity_lib as I
+        self._email = self._email or I.bot_email(G._gh)
+        return self._email
+
+    def github(self):
+        import github_lib as G
+        import identity_lib as I
+        if not self.there:
+            return G.GitHub()
+        return G.GitHub(app=self.token, git_options=I.options(self.script, self.email))
+
+    def setup(self, folder, workflows=False):
+        import identity_lib as I
+        I.setup(folder, self.script, self.email, workflows)
+
+
+def cmd_identity(args):
+    import github_lib as G
+    import identity_lib as I
+    import waves_lib as W
+    try:
+        app = App()
+        if not app.there:
+            sys.exit("identity: nothing changed")
+        top = W.git(os.path.abspath(args.folder), "rev-parse", "--show-toplevel")
+        if args.workflows and W.here(top)[0] == app.conf["headquarters"]:
+            sys.exit("identity: the app never changes a workflow file here: a person does")
+        app.setup(top, args.workflows)
+    except (I.IdentityError, G.GitHubError, OSError) as e:
+        sys.exit(f"identity: {e}")
+    print(f"{top}: commits and pushes are trislab-factory's")
+
+
+def cmd_credential(args):
+    import github_lib as G
+    import identity_lib as I
+    try:
+        workflows = subprocess.run(["git", "config", "--get", "factory.workflows"], capture_output=True,
+                                   text=True).stdout.strip() == "true"
+        asked = sys.stdin.read() if args.action == "get" else ""
+        sys.stdout.write(I.credential(args.action, asked, workflows, lambda repo, w: App().token(repo, w)))
+    except (G.GitHubError, OSError) as e:
+        print(f"credential: {e}", file=sys.stderr)
+        sys.stdout.write("quit=true\n")
+
+
+def cmd_gh(rest):
+    """Not through argparse: everything after `gh` is gh's."""
+    import github_lib as G
+    import identity_lib as I
+    import waves_lib as W
+    try:
+        origin = I.repo_of("/".join(re.split(r"[/:]", W.git(".", "remote", "get-url", "origin").rstrip("/"))[-2:]))
+        repo = I.gh_target(rest, origin)
+        app = App()
+        env = dict(os.environ, GH_TOKEN=app.token(repo)) if app.there else None
+    except (I.IdentityError, G.GitHubError, OSError) as e:
+        sys.exit(f"gh: {e}")
+    sys.exit(subprocess.run(["gh", *rest], env=env).returncode)
+
+
 def cmd_session(args):
     import budget_lib as U
     import builder_lib as B
@@ -182,8 +290,9 @@ def cmd_session(args):
     import run_lib as R
     import waves_lib as W
     repo, workspace = W.here(HERE)
-    conf, gh, used = W.settings(HERE), G.GitHub(), U.today()
+    conf, app, used = W.settings(HERE), App(), U.today()
     try:
+        gh = app.github()
         seen = W.waves(conf, repo, args.wave)
         wave = seen[0] if args.wave else next(w for w in seen if w["repo"] == repo)
         plan, state = W.read(wave, workspace, gh)
@@ -192,9 +301,13 @@ def cmd_session(args):
         held = None if args.resume else R.hold(workspace, conf, wave["name"], used)
         if held:
             sys.exit(f"session: nothing new starts: {held}")
+        def identify(folder, task):
+            paths = [line for line in task.splitlines() if "Allowed paths:" in line]
+            app.setup(folder, wave["repo"] != conf["headquarters"] and any(".github/workflows" in x for x in paths))
+
         folder, _ = B.run(plan, state, wave, workspace, gh, args.step, args.item, args.topic, args.resume, args.type,
-                          args.breaking)
-    except (B.SessionError, ValueError, OSError) as e:
+                          args.breaking, identify=identify if app.there else None)
+    except (B.SessionError, G.GitHubError, ValueError, OSError) as e:
         sys.exit(f"session: {e}")
     try:
         R.log_limits(workspace, conf, used)
@@ -248,6 +361,8 @@ def cmd_uat(args):
         sys.exit("uat: --reviews belongs to start, --fix to reject, and --dry-run to both of them")
     try:
         conf, workspace, gh, wave, plan, state = _wave(args)
+        if args.action != "approve" and not args.dry_run:  # what a person approves stays a person's
+            gh = App().github()
         if args.action == "start":
             text = ""
             if args.reviews:
@@ -324,7 +439,7 @@ def cmd_breaker(args):
     import run_lib as R
     import waves_lib as W
     repo, workspace = W.here(HERE)
-    conf, gh, failed = W.settings(HERE), G.GitHub(), False
+    conf, gh, failed = W.settings(HERE), G.GitHub() if args.dry_run else App().github(), False
     if bool(args.step) != bool(args.cause) or args.item and not args.step or args.step and not args.wave:
         sys.exit("breaker: to stop one item, give its wave, --step and --cause")
     try:
@@ -508,6 +623,19 @@ def cmd_token(args):
     print(token)
 
 
+def cmd_tag(args):
+    import github_lib as G
+    import tag_lib
+    try:
+        app = App()
+        if not app.there:
+            sys.exit("tag: not made. Only the factory app tags, never a person's login")
+        lines = tag_lib.make(args.repo, args.name, app.github(), args.sha, args.dry_run)
+    except (tag_lib.TagError, G.GitHubError, ValueError) as e:
+        sys.exit(f"tag: {e}")
+    print("\n".join(lines))
+
+
 def cmd_update_from_template(args):
     import key_lib as K
     import token_lib as T
@@ -675,6 +803,20 @@ def main(argv=None):
     o.add_argument("--repo")
     o.add_argument("--workflows", action="store_true")
     o.set_defaults(run=cmd_token)
+    i = commands.add_parser("identity", help="make a worktree act as the factory app")
+    i.add_argument("folder", nargs="?", default=".")
+    i.add_argument("--workflows", action="store_true")
+    i.set_defaults(run=cmd_identity)
+    c = commands.add_parser("credential", help="git's credential helper of such a worktree")
+    c.add_argument("action")
+    c.set_defaults(run=cmd_credential)
+    commands.add_parser("gh", help="a writing gh command as the factory app: gh pr|issue|label ...")
+    g = commands.add_parser("tag", help="a module's release tag, made by the factory app")
+    g.add_argument("repo")
+    g.add_argument("name")
+    g.add_argument("--sha")
+    g.add_argument("--dry-run", action="store_true")
+    g.set_defaults(run=cmd_tag)
     u2 = commands.add_parser("update-from-template", help="open the next template update of a product repository")
     u2.add_argument("repo")
     u2.add_argument("--dry-run", action="store_true")
@@ -696,6 +838,9 @@ def main(argv=None):
     t.add_argument("action", nargs="?", choices=("status", "take", "release"), default="status")
     t.add_argument("name", nargs="?")
     t.set_defaults(run=cmd_slot)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["gh"]:
+        cmd_gh(argv[1:])
     args = parser.parse_args(argv)
     args.run(args)
 

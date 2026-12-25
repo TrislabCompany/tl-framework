@@ -196,10 +196,11 @@ def fix_files(plan, m, fixes, tag, files):
     return out
 
 
-def push(clone, branch, files, message):
-    """One commit on top of origin/main as a new branch on GitHub, without touching any folder of the clone."""
+def push(clone, branch, files, message, options=()):
+    """One commit on top of origin/main as a new branch on GitHub, without touching any folder of the clone. `options`
+    are git's `-c` settings by which the commit and the push are the factory app's."""
     def git(*args, data=None, env=None):
-        r = subprocess.run(["git", "-C", clone, *args], input=data, capture_output=True, env=env, timeout=120)
+        r = subprocess.run(["git", "-C", clone, *options, *args], input=data, capture_output=True, env=env, timeout=120)
         if r.returncode:
             raise OSError(r.stderr.decode("utf-8", "replace").strip()[-200:])
         return r.stdout.decode("utf-8").strip()
@@ -223,7 +224,8 @@ def _draft_fixes(plan, wave, clone, m, fixes, number, gh):
         return there[0]
     if branch not in B.branches(clone)[1]:
         new = fix_files(plan, m, fixes, tag, P.read_ref(clone, "origin/main", wave["folder"]))
-        push(clone, branch, {f"{wave['folder']}/{p}": t for p, t in new.items()}, title)
+        push(clone, branch, {f"{wave['folder']}/{p}": t for p, t in new.items()}, title,
+             getattr(gh, "git_options", ()))
     return gh.create_draft(repo, branch, title, "\n".join([
         f"The fix steps of {m['id']} after its UAT was rejected:", "", *(f"- {text} (built in {sid})" for sid, text in fixes),
         "", "Before it is ready for review, the wave lead gives each step its acceptance test, its exact paths and its "

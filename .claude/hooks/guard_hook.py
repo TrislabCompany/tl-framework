@@ -15,7 +15,8 @@ A call that the hook cannot check, because it fails itself, is refused too.
 v3 (D-59, docs/v3/quality-gates.md) adds: a push to `main` is refused; `factory token verifier`, reading an app's key
 (`cmdkey`, the Credential Manager, `key_lib`) and any `gh auth` command are refused, as is `factory rollback` (a person's);
 a push in a repository with `.factory/factory.py` runs `check --public` first and is refused when it fails; an allowed
-path may hold `*` (one folder) and `**` (across folders); a write target that starts with a shell variable is judged by
+in a worktree that acts as the factory app (`factory identity`), a writing `gh pr|issue|label` without
+`factory gh` is refused; a lead, builder or worktree of the app pushes no tag with git (`factory tag` makes it); a path may hold `*` (one folder) and `**` (across folders); a write target that starts with a shell variable is judged by
 what the variable holds, and allowed when it cannot be known (a quoted target is missed as well).
 A teammate's calls carry the lead's cwd, so a Bash command's folder comes from its leading `cd <folder> &&` (a heavy
 run also from `-C <folder>`), else from cwd. A write outside any worktree with a TASK.md (/dev/null, temp folders) is
@@ -50,6 +51,25 @@ FORCE_REMOVE = re.compile(r"--force|-f")
 MAIN_PUSH = re.compile(r"(?:^|[:\s+])(?:refs/heads/)?main$")
 IDENTITY = re.compile(r"\bfactory(?:\.py)?\s+token\s+(?:\S+\s+)*verifier\b|\bgh\s+auth\b|\bcmdkey\b|\bkey_lib\b"
                       r"|tl-factory/trislab|Credential\s*Manager|\bCredRead|\bfactory(?:\.py)?\s+rollback\b")
+
+
+BARE_GH = re.compile(r"(?<!factory\.py )(?<![\w.-])gh\s+(?:pr\s+(?:create|edit|ready|comment|close)"
+                     r"|issue\s+(?:create|edit|comment|close)|label\s+create)\b")
+
+
+def acts_as_app(folder):
+    """Whether `factory identity` has made the worktree at folder act as the factory app."""
+    r = subprocess.run(["git", "-C", folder, "config", "--get", "factory.identity"], capture_output=True, text=True)
+    return r.returncode == 0 and bool(r.stdout.strip())
+
+
+TAG_REF = re.compile(r"refs/tags/|^--(?:tags|follow-tags|mirror)$|(?:^|[:/])v\d+\.\d+\.\d+(?:-rc\.\d+)?$")
+
+
+def pushes_tag(cmd):
+    """Whether a `git push` in cmd names a tag or a version."""
+    plain = code_of(cmd)
+    return any(TAG_REF.search(a) for m in PUSH.finditer(plain) for a in m.group(1).split())
 
 
 def code_of(cmd):
@@ -218,6 +238,12 @@ def decide(call, slots_held=None, public_check=None):
             return "An agent never pushes to main: push your branch and open a pull request."
         m = CD.match(cmd) or DASH_C.search(cmd)
         where = (_abs(m.group(1), cwd) if m else None) or cwd
+        if BARE_GH.search(code_of(cmd)) and acts_as_app(where):
+            return ("This worktree acts as the factory app: write to GitHub with `python .factory/factory.py gh ...`, "
+                    "or the pull request or comment is the person's.")
+        if pushes_tag(cmd) and (call.get("agent_type") or acts_as_app(where)):
+            return ("An agent never pushes a tag with git: `python .factory/factory.py tag <repository> "
+                    "<module>/v<x.y.z>` checks it and makes it.")
         folder = os.path.basename(_top(where)) or "<worktree folder>"
         if HEAVY.search(cmd) and slots_held is not None and folder not in slots_held:
             return (

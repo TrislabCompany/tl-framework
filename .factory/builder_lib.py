@@ -162,8 +162,9 @@ def _branch_of(unit, clone, topic):
 
 
 # ---------------------------------------------------------------- start and resume
-def run(plan, state, wave, workspace, gh, sid, item=None, topic=None, resume=False, kind="feat", breaking=False, say=print):
-    """Starts or continues one unit. Returns (worktree folder, pull request url)."""
+def run(plan, state, wave, workspace, gh, sid, item=None, topic=None, resume=False, kind="feat", breaking=False, say=print, identify=None):
+    """Starts or continues one unit. Returns (worktree folder, pull request url). `identify(folder, task)` makes the
+    worktree act as the factory app, before the first commit."""
     if state["error"]:
         raise SessionError(state["error"])
     if kind not in TYPES:
@@ -187,6 +188,8 @@ def run(plan, state, wave, workspace, gh, sid, item=None, topic=None, resume=Fal
         if not (resume and os.path.exists(os.path.join(folder, "TASK.md"))):
             _write_task(folder, task)
             say("TASK.md written (git ignores it)")
+        if identify:
+            identify(folder, task)
         if still:
             url = still[-1]["url"]
         else:
