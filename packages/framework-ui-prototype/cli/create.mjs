@@ -189,8 +189,9 @@ Paths starting with \`../\` are from this folder too; the check reads only the p
 
 **Shared functionality must be part of the framework (\`tl-framework\`), not of this repository.**
 
-1. Look in [the framework's index](node_modules/${PACKAGE}/INDEX.md) before writing a component, helper, page or mock
-   (after \`npm install\`).
+1. Before any new module, feature, screen or component, follow "Before you build" in
+   [the framework's index](node_modules/${PACKAGE}/INDEX.md) (after \`npm install\`): list what is reused, then build
+   the rest.
 2. Never copy framework code here. A change or fix to it is made in \`tl-framework\` and arrives as a version bump.
 3. If what you need is generic and the framework lacks it, say so: a need a second product has too is a marked
    candidate; at the third, stop and report what could be shared and what moving it affects.
@@ -219,12 +220,22 @@ file when it exists, else the one in \`${app}/src\`. What is not listed below co
 | Permission, role | the demo person in \`src/prototype/handlers.ts\` |
 ${theme ? `| Colour, look | \`${theme}\` |\n` : ""}| Start of the app | \`src/main.tsx\` |
 
+## What comes from the framework
+
+Every module, feature and component this product reuses. Add a row when you start using one.
+
+| What the product uses it for | From the framework | How much (whole module, part of it, component) |
+| --- | --- | --- |
+| Sign-in, session, profile and notifications of the mock | \`shellRoutes\` | component |
+| File uploads of the mock | \`fileRoutes\`, \`installMockUploads\` | component |
+
 ## Modules and screens
 
-One table per module, a row per screen. The "Texts" column is the namespace of the screen's texts.
+One table per module, a row per screen. The "Texts" column is the namespace of the screen's texts. "Framework" says
+what of the screen comes from the framework: the whole module, the named feature or components, or "no".
 
-| Route | Page | Mock | Texts |
-| --- | --- | --- | --- |
+| Route | Page | Mock | Texts | Framework |
+| --- | --- | --- | --- | --- |
 
 ## The prototype's own shared parts
 
@@ -268,7 +279,8 @@ ${rows(isStart)}
 `,
     "AGENTS.md": `# ${name} prototype: rules for AI agents
 
-Open [INDEX.md](INDEX.md) before you search, for every task here. When you add, move or delete a file under \`src\` or
+Open [INDEX.md](INDEX.md) before you search, for every task here. Before you build anything new, list what of it the
+framework already has, as that index says. When you add, move or delete a file under \`src\` or
 \`tests\`, update it in the same change and run \`npm run check-index\`.
 `,
     "CLAUDE.md": "@AGENTS.md\n",
