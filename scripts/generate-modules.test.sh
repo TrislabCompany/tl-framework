@@ -25,6 +25,10 @@ cp -r "$here/src/BuildingBlocks" "$repo/src/BuildingBlocks"
 mkdir -p "$repo/docs" "$repo/packages/framework-ui-prototype"
 cp "$here/docs/modules.md" "$repo/docs/"
 cp "$here/packages/framework-ui-prototype/BACKEND.md" "$repo/packages/framework-ui-prototype/"
+for manifest in "$here"/packages/module-*/package.json; do
+  dir="$repo/packages/$(basename "$(dirname "$manifest")")"
+  mkdir -p "$dir" && cp "$manifest" "$dir/"
+done
 cd "$repo"
 git init -q -b main
 git config user.email test@example.com
@@ -74,4 +78,20 @@ done
 # 5. A new feature folder makes the backend index stale.
 mkdir -p src/Modules/Zebraa/Modules.Zebraa/Features/v1/Another
 python3 scripts/generate-modules.py --check >/dev/null && fail "a new feature passed the check"
+
+# 6. An operation in a group folder is listed, and a new web package is found, or refused if it fits no module.
+mkdir -p src/Modules/Zebraa/Modules.Zebraa/Features/v1/Stripes/PaintStripe packages/module-zebraa
+echo '{"name": "@trislabcompany/module-zebraa"}' > packages/module-zebraa/package.json
+python3 scripts/generate-modules.py >/dev/null
+grep -q "^| \`Trislab.Modules.Zebraa\` .*; Stripes: PaintStripe | \`@trislabcompany/module-zebraa\` |" \
+  packages/framework-ui-prototype/BACKEND.md || fail "a grouped operation or a web package is missing"
+flat=src/Modules/Zebraa/Modules.Zebraa/Features/v1/Manes
+mkdir -p "$flat"
+printf 'static void %s(this IEndpointRouteBuilder e) {}\n' MapBraidManeEndpoint MapCutManeEndpoint > "$flat/ManeEndpoints.cs"
+python3 scripts/generate-modules.py >/dev/null
+grep -q "^| \`Trislab.Modules.Zebraa\` .*Manes: BraidMane, CutMane" packages/framework-ui-prototype/BACKEND.md ||
+  fail "the endpoints of a flat folder are missing"
+mkdir -p packages/module-nothing
+echo '{"name": "@trislabcompany/module-nothing"}' > packages/module-nothing/package.json
+python3 scripts/generate-modules.py --check >/dev/null 2>&1 && fail "a web package of no module passed the check"
 echo "generate-modules.test.sh: passed"

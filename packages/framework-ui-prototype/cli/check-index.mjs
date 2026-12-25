@@ -8,8 +8,8 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Every source file, and every test; a test's helpers need no line.
-const SOURCE = /^(src\/.*\.tsx?|tests\/.*\.(spec|test)\.tsx?)$/;
+// Every source file (code or stylesheet), and every test; a test's helpers need no line.
+const SOURCE = /^(src\/.*\.(tsx?|css)|tests\/.*\.(spec|test)\.tsx?)$/;
 
 const filesUnder = (root, folder) =>
   existsSync(path.join(root, folder))
