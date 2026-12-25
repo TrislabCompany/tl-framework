@@ -123,6 +123,12 @@ jobs:
         shell: pwsh
         run: ./scripts/check-ports.ps1
 
+      # The files that list every module, among them the list agents reuse from: also on a docs-only change, as that
+      # list reads docs/modules.md.
+      - name: Check the generated module files
+        if: matrix.shard == 'unit'
+        run: python3 scripts/generate-modules.py --check
+
       - name: Review the dependencies
         if: matrix.shard == 'unit' && github.event_name == 'pull_request' && steps.change.outputs.kind == 'code'
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
