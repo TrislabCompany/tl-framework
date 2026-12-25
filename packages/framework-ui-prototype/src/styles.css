@@ -1,0 +1,11 @@
+/* The form and list kits: Tailwind reads this package's files for their classes, and these are the default sizes. A
+   product changes them in its own theme; unlayered rules win over this layer. Import it after "tailwindcss". */
+@source ".";
+
+@layer base {
+  :root {
+    --control-h: 2.75rem;
+    --list-row-py: 0.75rem;
+    --type-row: 1rem;
+  }
+}
