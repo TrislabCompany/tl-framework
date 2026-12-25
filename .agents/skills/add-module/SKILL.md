@@ -165,7 +165,7 @@ dotnet test src/Tests/Architecture.Tests           # boundary (ModuleBoundaryTes
 dotnet test src/App.slnx
 ```
 
-Add both projects to `"areas"` in `src/Tests/affected-map.json`, with the `Integration.Tests` areas that test them (a new area folder is named there too); `AffectedMapTests` fails otherwise.
+Add both projects to `"areas"` in `src/Tests/affected-map.json`, with the `Integration.Tests` areas that test them (a new area folder is named there too, and added to one group of `"shards"`); `AffectedMapTests` fails otherwise.
 
 Then call one endpoint and confirm its handler runs: a missing Mediator marker compiles but leaves the handler undiscovered. Finish with the `architecture-guard` subagent.
 

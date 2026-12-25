@@ -2,6 +2,11 @@ name: ci
 
 # The `ci / ci` check, the required one, on every PR and every push to main.
 #
+# The tests run in the matrix job `test`, on a runner per shard: 'unit' (every
+# .NET test outside the areas of Integration.Tests, and the npm packages) and
+# three groups of those areas ("shards" in src/Tests/affected-map.json). The job
+# `ci` is the check: it passes when every shard did.
+#
 # Every run checks the local ports (scripts/check-ports.ps1, docs/local-ports.md).
 #
 # On a PR it first classifies the change. A PR that changes only documentation
@@ -41,8 +46,13 @@ env:
   MARKDOWNLINT_VERSION: 0.24.0
 
 jobs:
-  ci:
-    name: ci / ci
+  test:
+    name: test (${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # 'unit' and the groups of areas in "shards" of src/Tests/affected-map.json (AffectedMapTests).
+        shard: [unit, '1', '2', '3']
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -84,7 +94,7 @@ jobs:
       # Only the Markdown files the PR adds or changes, so an old file is fixed
       # when it is next touched.
       - name: Lint the changed Markdown
-        if: github.event_name == 'pull_request'
+        if: matrix.shard == 'unit' && github.event_name == 'pull_request'
         run: |
           # CHANGELOG.md is written by release-please, never by hand.
           mapfile -t files < <(git diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.md' ':!CHANGELOG.md' | sed 's|^|./|')
@@ -109,17 +119,18 @@ jobs:
 
       # ports.json, the places that repeat a port and no other fixed port (docs/local-ports.md).
       - name: Check the local ports
+        if: matrix.shard == 'unit'
         shell: pwsh
         run: ./scripts/check-ports.ps1
 
       - name: Review the dependencies
-        if: github.event_name == 'pull_request' && steps.change.outputs.kind == 'code'
+        if: matrix.shard == 'unit' && github.event_name == 'pull_request' && steps.change.outputs.kind == 'code'
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: high
           comment-summary-in-pr: never
 
-      - if: steps.change.outputs.kind != 'docs'
+      - if: matrix.shard == 'unit' && steps.change.outputs.kind != 'docs'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -136,9 +147,10 @@ jobs:
         env:
           KIND: ${{ steps.change.outputs.kind }}
           LIST: ${{ steps.change.outputs.list }}
+          SHARD: ${{ matrix.shard }}
         run: |
-          if ($env:KIND -eq 'all') { ./scripts/affected-tests.ps1 -All -Run }
-          else { ./scripts/affected-tests.ps1 -ChangedFiles $env:LIST -Run }
+          if ($env:KIND -eq 'all') { ./scripts/affected-tests.ps1 -All -Shard $env:SHARD -Run }
+          else { ./scripts/affected-tests.ps1 -ChangedFiles $env:LIST -Shard $env:SHARD -Run }
 
       # vitest writes the actual and diff images of a failed screenshot test here
       # (the paths are in its failure message), so a flaky one can be diagnosed.
@@ -151,6 +163,20 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
           retention-days: 7
+
+  # The required check. It always runs: a skipped required check would count as passed.
+  ci:
+    name: ci / ci
+    needs: [test]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every shard succeeded
+        env:
+          RESULT: ${{ needs.test.result }}
+        run: |
+          echo "Shards: $RESULT"
+          test "$RESULT" = success
 
   main-failure-issue:
     needs: [ci]

@@ -32,6 +32,11 @@ over -Base.
 .PARAMETER All
 Run everything.
 
+.PARAMETER Shard
+Keep only one of CI's parts of the plan, which run on runners of their own: 'unit' is the npm packages and
+every test except the areas of Integration.Tests, and 1, 2 or 3 is the group of areas with that number in
+the map's "shards". Without it, the whole plan.
+
 .PARAMETER Run
 Build and run the plan. Without it, only the plan is printed.
 
@@ -49,6 +54,8 @@ param(
     [string]$Base = 'origin/main',
     [string]$ChangedFiles,
     [switch]$All,
+    [ValidatePattern('^(unit|[1-9])$')]
+    [string]$Shard,
     [switch]$Run
 )
 
@@ -85,7 +92,13 @@ $paths = @($paths | ForEach-Object { $_ -replace '\\', '/' } | Sort-Object -Uniq
 $projects = @{}
 foreach ($file in Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.csproj) {
     $dir = ([IO.Path]::GetRelativePath($root, $file.DirectoryName)) -replace '\\', '/'
-    $refs = ([xml](Get-Content $file.FullName -Raw)).SelectNodes('//ProjectReference') |
+    # Also the references of the .props a project imports: TestHost lists its modules in Modules.g.props.
+    $xml = [xml](Get-Content $file.FullName -Raw)
+    $documents = @($xml) + @($xml.SelectNodes('//Import') |
+        ForEach-Object { Join-Path $file.DirectoryName ($_.Project -replace '\\', '/') } |
+        Where-Object { Test-Path -LiteralPath $_ } |
+        ForEach-Object { [xml](Get-Content -LiteralPath $_ -Raw) })
+    $refs = $documents | ForEach-Object { $_.SelectNodes('//ProjectReference') } |
         ForEach-Object { [IO.Path]::GetFileNameWithoutExtension(($_.Include -replace '\\', '/')) }
     $projects[$file.BaseName] = [pscustomobject]@{ Name = $file.BaseName; Dir = $dir; Refs = @($refs) }
 }
@@ -167,10 +180,24 @@ if (-not $everything) {
     }
 }
 
+# One of CI's shards. A numbered one is its group of areas and nothing else; 'unit' is all the rest.
+if ($Shard -and $Shard -ne 'unit') {
+    if ([int]$Shard -gt $map['shards'].Count) { throw "src/Tests/affected-map.json has no shard $Shard" }
+    $group = [string[]]$map['shards'][[int]$Shard - 1]
+    if ($everything) { $areas = [Collections.Generic.SortedSet[string]]::new($group) } else { $areas.IntersectWith($group) }
+    $everything = $false
+    $npm.Clear()
+    $testProjects.Clear()
+    if ($areas.Count -gt 0) { [void]$testProjects.Add('Integration.Tests') }
+} elseif ($Shard) {
+    [void]$testProjects.Remove('Integration.Tests')
+}
+
 # The plan
 $lines = [Collections.Generic.List[string]]::new()
 if ($everything) {
-    $lines.Add("Everything runs: $($why -join ', ')")
+    $except = if ($Shard) { ', except the areas of Integration.Tests (their own shards)' }
+    $lines.Add("Everything runs: $($why -join ', ')$except")
 } elseif ($testProjects.Count -eq 0 -and $npm.Count -eq 0) {
     $lines.Add('No tests are affected')
 } else {
@@ -193,12 +220,16 @@ function Invoke-Checked([string]$what, [scriptblock]$command) {
 
 $solution = Join-Path $root 'src/App.slnx'
 if ($everything) {
-    Invoke-Checked 'dotnet test' { dotnet test $solution }
+    # The unit shard excludes by name, so a test outside the areas' namespaces still runs, here.
+    if ($Shard) { Invoke-Checked 'dotnet test' { dotnet test $solution --filter 'FullyQualifiedName!~Integration.Tests.Tests.' } }
+    else { Invoke-Checked 'dotnet test' { dotnet test $solution } }
     $npm = [Collections.Generic.SortedSet[string]]::new([string[]]@(
         Get-ChildItem (Join-Path $root 'packages') -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'package.json') } |
             ForEach-Object Name))
 } elseif ($testProjects.Count -gt 0) {
-    Invoke-Checked 'dotnet build' { dotnet build $solution }
+    # A numbered shard runs only Integration.Tests, so it builds only that project and what it references.
+    $build = if ($Shard -and $Shard -ne 'unit') { Join-Path $root "$($projects['Integration.Tests'].Dir)/Integration.Tests.csproj" } else { $solution }
+    Invoke-Checked 'dotnet build' { dotnet build $build }
     foreach ($t in $testProjects) {
         $csproj = Join-Path $root "$($projects[$t].Dir)/$t.csproj"
         if ($t -eq 'Integration.Tests') {
