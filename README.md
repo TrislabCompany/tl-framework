@@ -59,15 +59,16 @@ Renovate keeps the versions current.
 | `src/Modules/` | One folder per module, each with a runtime project, its migrations, and a `.Contracts` project ([modules.md](docs/modules.md)) |
 | `packages/` | The npm packages, starting with `framework-ui` ([packages.md](docs/packages.md)); `framework-ui-prototype` builds a UI prototype of a product before its backend ([how](packages/framework-ui-prototype/README.md)) |
 | `src/Tests/` | `Architecture.Tests`, a test project per module and building block, `Integration.Tests`, and `TestHost`, the test-only host |
-| `.github/` | The `ci` and `packages` workflows, the PR template and the code owners |
+| `.github/` | The workflows of the checks and releases, the PR template and the code owners |
+| `.factory/`, `docs/plan/`, `kits/` | The factory's command line (a generated copy), this repository's backlog, and the .NET and UI kits that the starters and products get |
 | `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, `.claude/` (rules, skill pointers, subagents, settings) | How coding agents work in this codebase |
 | `docs/` | The detail behind this README |
 
 ## First steps
 
 1. **Build and test:** `dotnet test src/App.slnx` (Docker must run) and `npm test` in `packages/framework-ui`. [getting-started.md](docs/getting-started.md) has the details.
-2. **Open your first PR:** change something in `src/` or `packages/`, push a branch and open a PR. `ci / ci` must pass and a code owner must approve.
-3. **Release:** a tag `vX.Y.Z` on `main`, created by an organization owner, publishes every package ([packages.md](docs/packages.md#2-one-version-for-everything)).
+2. **Open your first PR:** change something in `src/` or `packages/`, push a branch and open a PR. The required checks must pass; a change of what a person owns (`.factory/gates.yaml`) also needs a code owner.
+3. **Release:** merging the release pull request of release-please tags `vX.Y.Z`, which publishes every package ([packages.md](docs/packages.md#2-one-version-for-everything)).
 4. **Add a module:** a runtime project and a `.Contracts` project in `src/Modules/`, registered in the test host ([modules.md](docs/modules.md#2-add-a-module)). The product registers it in its own host.
 5. **Add a migration:** change the module's model, then `dotnet ef migrations add <Name>` into the module's own `Migrations/` folder. Keep it backward compatible once products are in production; in development mode it may break (`AGENTS.md`).
 

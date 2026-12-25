@@ -1,0 +1,11 @@
+# The .NET app kit: what the starters and the products get for the backend. This repository owns it; the format is in
+# kits/README.md of tl-product-ideas. When one of these files changes, `agent-docs --write` there takes it to the starters.
+kit: dotnet
+owner: tl-framework
+repositories: [tl-framework, tl-product-saas, tl-product-webapp]
+from_starter: true  # every product has it from its starter, by update-from-template
+
+files:
+  - {from: ".claude/agents/perf-reviewer.md", to: ".claude/agents/"}
+
+triggers: kits/dotnet/review-triggers.yaml

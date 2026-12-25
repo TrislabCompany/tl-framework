@@ -1,0 +1,25 @@
+name: release-please
+
+# Releases the framework (docs/packages.md section 2). release-please keeps one
+# release pull request open with the next version and the changelog, read from the
+# Conventional Commits titles of the merged pull requests. Merging it tags vX.Y.Z and
+# creates the GitHub Release, and the tag runs packages.yml. All steps live in the
+# reusable workflow in tl-platform.
+#
+# The pull request and the tag are made with a token of the app trislab-release-please.
+# Its private key is the secret RELEASE_APP_KEY of the environment `release`, which
+# only `main` can use.
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  release:
+    permissions: {}
+    uses: TrislabCompany/tl-platform/.github/workflows/release.yml@4b7f348d0ecf9f9d17eb3e0027a7d20714a3ce3c # main, 2026-12-25
+    with:
+      client-id: Iv23liStd6mKTontgp0K
+    secrets: inherit

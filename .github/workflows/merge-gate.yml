@@ -1,0 +1,20 @@
+name: merge-gate
+
+# The required check `merge-gate / merge-gate`: nothing merges by itself while the
+# kill switch is off or main is red.
+
+on:
+  pull_request:
+  merge_group:
+
+permissions: {}
+
+jobs:
+  merge-gate:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: TrislabCompany/tl-platform/.github/workflows/merge-gate.yml@4b7f348d0ecf9f9d17eb3e0027a7d20714a3ce3c # main, 2026-12-25
+    with:
+      main-workflows: ci.yml acceptance.yml

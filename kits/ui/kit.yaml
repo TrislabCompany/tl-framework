@@ -1,0 +1,12 @@
+# The UI kit: what a repository with a front end gets. This repository owns it (framework-ui); the format is in
+# kits/README.md of tl-product-ideas.
+kit: ui
+owner: tl-framework
+repositories: [tl-framework, tl-product-saas, tl-product-webapp]
+from_starter: true  # every product with a front end has it from its starter, by update-from-template
+only_with: ["clients/**", "web/**", "packages/**"]
+
+files:
+  - {from: ".claude/agents/ui-reviewer.md", to: ".claude/agents/"}
+
+triggers: kits/ui/review-triggers.yaml

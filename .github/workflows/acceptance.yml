@@ -1,0 +1,23 @@
+name: acceptance
+
+# The required check `acceptance / acceptance`: runs the acceptance tests of
+# tests/acceptance/ that apply to the step.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "43 3 * * *"
+
+permissions: {}
+
+jobs:
+  acceptance:
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: read
+    uses: TrislabCompany/tl-platform/.github/workflows/acceptance.yml@4b7f348d0ecf9f9d17eb3e0027a7d20714a3ce3c # main, 2026-12-25

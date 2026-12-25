@@ -38,13 +38,13 @@ $files = @(git diff --name-only --diff-filter=d $since) + @(git ls-files --other
 if (-not $files) { 'precheck: nothing changed'; exit [int]$failed }
 "precheck: $($files.Count) changed files"
 
-$markdown = @($files | Where-Object { $_ -like '*.md' })
+$markdown = @($files | Where-Object { $_ -like '*.md' -and $_ -ne 'CHANGELOG.md' }) # written by release-please
 if (-not $markdown) { 'No Markdown changed, so there is nothing to lint'; exit [int]$failed }
 if (-not (Get-Command npx -ErrorAction SilentlyContinue)) { '  NOT RUN  markdown lint: npx is not installed'; exit [int]$failed }
 
 # ci.yml's config, written inside .git so that it is never committed.
 $config = Join-Path (git rev-parse --absolute-git-dir) '.markdownlint-cli2.jsonc'
-'{ "config": { "default": true, "MD013": false, "MD024": { "siblings_only": true }, "MD033": false, "MD041": false, "MD060": false } }' |
+'{ "config": { "default": true, "MD013": false, "MD024": { "siblings_only": true }, "MD025": { "front_matter_title": "" }, "MD033": false, "MD041": false, "MD060": false } }' |
     Set-Content -LiteralPath $config
 
 $output = npx --yes $markdownlint --config $config @($markdown | ForEach-Object { "./$_" }) 2>&1

@@ -1,0 +1,25 @@
+# The paths that a person owns. .github/CODEOWNERS is generated from this list:
+# `python .factory/factory.py gates --write`. A pull request that touches one of them waits for the team, and only a person
+# changes this file, because it is itself a gate file.
+team: factory-owners
+owned:
+  # The spec: a person decides what is built.
+  - {path: docs/plan/, kind: spec, why: "the plan and its milestones are what a person approved"}
+  - {path: tests/acceptance/, kind: spec, why: "an acceptance test is never edited by the builder it judges"}
+  # The gate files: an agent never weakens the checks that judge it.
+  - {path: .github/workflows/verifier.yml, kind: gate, why: "the verify-gate check"}
+  - {path: .github/workflows/verifier-rerun.yml, kind: gate, why: "re-runs verify-gate when the verdict arrives"}
+  - {path: .github/workflows/merge-gate.yml, kind: gate, why: "pauses auto-merge when main is red or the switch is off"}
+  - {path: .github/workflows/acceptance.yml, kind: gate, why: "runs the acceptance tests of a step"}
+  - {path: .github/workflows/security-scan.yml, kind: gate, why: "secrets, dependencies, static analysis and the ZAP scan"}
+  - {path: .github/workflows/ci.yml, kind: gate, why: "the ci / ci check"}
+  - {path: .github/workflows/perf-smoke.yml, kind: gate, why: "the smoke check"}
+  - {path: tests/security/zap-accepted.json, kind: gate, why: "the findings that the ZAP scan ignores"}
+  - {path: .security-accepted, kind: gate, why: "the findings that the static analysis ignores"}
+  - {path: .gitleaks.toml, kind: gate, why: "what the secret scan looks for"}
+  - {path: .gitleaksignore, kind: gate, why: "what the secret scan ignores"}
+  - {path: .github/CODEOWNERS, kind: gate, why: "generated from this list"}
+  - {path: .factory/, kind: gate, why: "the factory's commands, settings, review triggers and this list"}
+  - {path: .claude/hooks/, kind: gate, why: "refuses what a builder may not do"}
+  - {path: .claude/agents/, kind: gate, why: "the roles of the verifier and the reviewers"}
+  - {path: .claude/settings.json, kind: gate, why: "wires the guard hook"}

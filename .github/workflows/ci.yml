@@ -26,6 +26,8 @@ name: ci
 
 on:
   pull_request:
+  # The merge queue: the same tests as on the PR, on the commit that would land.
+  merge_group:
   push:
     branches: [main]
 
@@ -62,7 +64,7 @@ jobs:
         run: |
           list="$RUNNER_TEMP/changed-files.txt"
           : > "$list"
-          if [ "$EVENT" = pull_request ]; then
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ]; then
             git diff --name-only HEAD^1 HEAD > "$list"
             if grep -qvE '(\.md$|^docs/|^\.claude/|^\.agents/|^LICENSE$|^\.markdownlint-cli2\.jsonc$)' "$list"; then
               kind=code
@@ -84,7 +86,8 @@ jobs:
       - name: Lint the changed Markdown
         if: github.event_name == 'pull_request'
         run: |
-          mapfile -t files < <(git diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.md' | sed 's|^|./|')
+          # CHANGELOG.md is written by release-please, never by hand.
+          mapfile -t files < <(git diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.md' ':!CHANGELOG.md' | sed 's|^|./|')
           if [ "${#files[@]}" = 0 ]; then
             echo "No Markdown changed"
             exit 0
@@ -95,6 +98,7 @@ jobs:
               "default": true,
               "MD013": false,
               "MD024": { "siblings_only": true },
+              "MD025": { "front_matter_title": "" },
               "MD033": false,
               "MD041": false,
               "MD060": false
