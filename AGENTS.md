@@ -32,7 +32,17 @@ The same block starts the `AGENTS.md` of every Trislab repository, so an agent i
 
 **Before you change a file:** read this file, each file in `.claude/rules/` whose `paths:` match it, and the skill that fits the task. A rule that no longer matches is fixed in the same pull request.
 
-**Before you push:** run the precheck, `pwsh scripts/precheck.ps1`, and fix every failure, also an older one in a file you touched.
+**Before you push:** run the precheck, `pwsh scripts/precheck.ps1`, and fix every failure your change causes, also an older one in a file you touched.
+
+### Your own work only
+
+Other sessions work at the same time. **Yours** is what you, or the workers you started, made (worktrees, branches, pull requests, issues), and what your role, prompt or `TASK.md` gives you: an orchestrator or wave lead its wave, a lane agent its lane, a worker its one task. Everything else belongs to someone else, whatever its phase, step or author.
+
+- **Act only on yours.** Never edit, commit, push, comment on, label, close, rebase, clean up or resume anything else, also not to help.
+- **Change only the files your task needs.** A failure in a file you did not touch is not yours to fix, unless your task or role says so.
+- **Report only yours.** A report never lists or mentions other work: no other session, pull request, branch or failure, also not to say that you left it alone.
+- **Blocked by something that is not yours?** Say in one line what of yours is blocked and by what, do not review or repair it, and go on with what does not depend on it.
+- A person who asks about other work gets an answer. Answering is not taking it over.
 
 `factory` below is short for `python .factory/factory.py`.
 

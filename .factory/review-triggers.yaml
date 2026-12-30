@@ -31,6 +31,7 @@ triggers:
       - ".claude/agents/**"
       - ".claude/hooks/**"
       - ".claude/settings.json"
+      - ".mcp.json"
       - "scripts/guard_hook.py"
       - "**/CODEOWNERS"
 

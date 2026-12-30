@@ -23,10 +23,12 @@ DECISIONS = "docs/v3/decisions"
 HEAD = """# Decisions digest
 
 The decisions that bind this repository, each in one or two sentences. `factory digest` writes this file: never edit it.
-The full texts are in the private repository `tl-product-ideas`, in `docs/v3/decisions/`.
+The full texts are with the factory's headquarters, which is private.
 """
 TITLE = re.compile(r"^# (ADR-\d{3}): (.+?)[ \t]*$", re.M)
 ENTRY = re.compile(r"^## ((?:ADR|D)-\d+): (.+)\n\n(.+)$", re.M)  # D-n: a digest from before the new numbers
+NOT_IN_STARTERS = re.compile(r"^\|[ \t]*\*\*In starters\*\*[ \t]*\|[ \t]*`?no\b", re.M | re.I)
+OURS = "trislab"  # the company, not a product: its site has this id
 MOVED = re.compile(r"^\| (D-\d+) \| (\[ADR-\d{3}\].*)$", re.M)
 
 
@@ -62,6 +64,37 @@ def decisions(files, denied):
     if not out:
         raise DigestError("there are no decisions")
     return out
+
+
+def _names(product, text):
+    words = "[- ]".join(map(re.escape, product.split("-")))
+    return re.search(rf"(?<![\w-])(?:trislab-(?:saas|webapp)-)?{words}(?![\w-])", text, re.I)
+
+
+def for_starter(files, entries, ids):
+    """The entries of a starter, which every new product is copied from: without the decisions marked `In starters: no`, and
+    none of the rest holds a product's id, also with spaces for hyphens, with capitals or as `trislab-saas-<id>`. That
+    check is a net for a forgotten mark, not a proof: a repository or working name that differs from the id passes it."""
+    skip = {t.group(1) for t in (TITLE.search(text) for text in files.values() if NOT_IN_STARTERS.search(text)) if t}
+    out = {n: entry for n, entry in entries.items() if n not in skip}
+    bad = [f"{n}: names the product {i}" for n, (title, words) in sorted(out.items()) for i in sorted(ids)
+           if i != OURS and _names(i, f"{title}\n{words}")]
+    if bad:
+        raise DigestError("\n  ".join(["nothing is written, a starter's digest names products (change the summary, or "
+                                       "mark the decision `In starters: no`):", *bad]))
+    return out
+
+
+def per_repository(files, entries, repos, starters, product_ids):
+    """{repo: its entries}. A starter gets those of for_starter, every other repository all of them. `product_ids` is called
+    only when a starter is among the repos."""
+    if not set(repos) & set(starters):
+        return dict.fromkeys(repos, entries)
+    ids = product_ids()
+    if not ids:
+        raise DigestError("the catalogs name no product, so a starter's digest cannot be checked")
+    clean = for_starter(files, entries, ids)
+    return {repo: clean if repo in starters else entries for repo in repos}
 
 
 def _id(number):

@@ -24,7 +24,9 @@ The commands are `python .factory/factory.py <command>`, shown here as `factory 
 
 Never give a lane to a second lane agent while its first one runs. Before you start many, run `factory resources`.
 
-**Stop**, and report why in one line, when the wave has no approved work left, everything left waits for a person, a person stopped it, or the subscription's window is used up. `factory inbox` shows what waits for a person: it must be an open issue there, or say in your report that it is not. Your last command is then `factory end <wave> --cause "<why, in one line>"`: it logs the stop and ends your session, so that the terminal closes by itself. Never while a lane agent or a worker still runs. The next orchestrator goes on from git and GitHub.
+**Stop**, and report why in one line, when the wave has no approved work left, everything left waits for a person, a person stopped it, or the subscription's window is used up. `factory inbox` shows what waits for a person: it must be an open issue there. For one that is missing, write its text with Write to `<workspace>/.uat/issue.md`, the folder next to the clones, and run `factory gh issue create --label needs-human --title "<one line>" --body-file <that file>`. A `--body` of more than one line is refused.
+
+Your last command is then `factory end <wave> --cause "<why, in one line>"`: it logs the stop and ends your session, so that the terminal closes by itself. **Run it every time,** also when an issue could not be opened: the cause then says so, and what a person has to do. Never leave the session open for somebody to read your report. Never run it while a lane agent or a worker still runs. The next orchestrator goes on from git and GitHub.
 
 ## A repository's own backlog (the wave lead)
 

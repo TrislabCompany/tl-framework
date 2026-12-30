@@ -86,7 +86,11 @@
   python .factory/factory.py tick [<wave>] [--dry-run]
       In tl-product-ideas only. Does everything that is due: verifications, merges, records, releases, release windows,
       the circuit breaker and the alarm of a red main. Then lists the builders to start, resume or fix, and the phases
-      ready for UAT. It keeps no memory: run it again after anything, also a restart.
+      ready for UAT. It keeps no memory: run it again after anything, also a restart. Without a wave it also starts
+      `repair` for a factory pull request of no task that has conflicted with main for 30 minutes.
+  python .factory/factory.py repair <repository> <pr>
+      In tl-product-ideas only. Merges main into the pull request's branch in a worktree of its own, has a session resolve
+      the conflicts and push, and removes the worktree. A person's pull request and a draft are left alone.
   python .factory/factory.py timer install|remove|status [--minutes 5]
       Linux: a systemd user timer that runs `tick` from the headquarters' main clone. A person runs it.
 
@@ -589,6 +593,23 @@ def cmd_orchestrate(args):
     sys.exit(code)
 
 
+def cmd_repair(args):
+    """Repairs the merge conflict of one pull request that is no task's, in a worktree of its own."""
+    import repair_lib
+    conf, workspace, _ = _headquarters("repair")
+    try:
+        app = App()
+        if not app.there:
+            sys.exit("repair: not run. Without the factory app's key it would push under your own name")
+        line = repair_lib.run(workspace, conf, app.github(), args.repository, args.pr,
+                              lambda folder: app.setup(folder, False))
+    except (*_errors(), RuntimeError) as e:  # RuntimeError: the identity could not be set
+        sys.exit(f"repair: {e}")
+    if line is None:
+        sys.exit(f"repair: {args.repository}#{args.pr} is being repaired already")
+    print(line)
+
+
 def _central(args, repo, workspace, conf, gh):
     """(plan, state) of the central plan, for a command about one of its tasks."""
     import waves_lib as W
@@ -1063,9 +1084,14 @@ def cmd_tick(args):
                             K.read, held=lambda target, pull: "`factory tick` hands it to the merge queue")[0]
 
         import work_lib
+        import repair_lib
+
+        def repair(repo, number):
+            work_lib.apart(top, repair_lib.unit(repo, number), ["repair", repo, str(number)],
+                           f"run `factory repair {repo} {number}`")
         do = tick_lib.Actions(verify, lambda repo, number: A.hand_over(repo, number, conf, gh, hold)[0],
                               lambda: _records(conf, top, gh, False), lambda wave: work_lib.alive(workspace, wave),
-                              lambda wave: work_lib.start_apart(top, wave))
+                              lambda wave: work_lib.start_apart(top, wave), repair)
         used = U.today()
         held = Run.hold(conf, gh, W.CENTRAL, used)
         print("\n".join(tick_lib.tick(entries, plan, state, conf, workspace, gh, do, held, args.wave, args.dry_run,
@@ -1345,8 +1371,12 @@ def cmd_digest(args):
         W.git(top, "fetch", "-q", "origin", "main")
         files = P.read_ref(top, "origin/main", D.DECISIONS)
         entries, names = D.decisions(files, _denied(top)), D.moved(files.get("map.md"))
-        lines = D.write(waves[args.write], workspace, gh, entries, names, conf, App().github()) if args.write else \
-            D.show(waves.values(), workspace, gh, entries, names)
+        mine = D.per_repository(files, entries, [args.write] if args.write else list(waves), conf.get("starters", []),
+                                gh.product_ids)
+        if args.write:
+            lines = D.write(waves[args.write], workspace, gh, mine[args.write], names, conf, App().github())
+        else:
+            lines = [line for repo, seen in mine.items() for line in D.show([waves[repo]], workspace, gh, seen, names)]
     except (D.DigestError, F.FinishError, ValueError, OSError, subprocess.TimeoutExpired, G.GitHubError) as e:
         sys.exit(f"digest: {e}")
     print("\n".join(lines))
@@ -1614,6 +1644,10 @@ def main(argv=None):
     o.add_argument("wave", type=int)
     o.add_argument("--headless", action="store_true")
     o.set_defaults(run=cmd_orchestrate)
+    rp = commands.add_parser("repair", help="repair the merge conflict of one pull request that is no task's")
+    rp.add_argument("repository")
+    rp.add_argument("pr", type=int)
+    rp.set_defaults(run=cmd_repair)
     n = commands.add_parser("end", help="an orchestrator's last command: log why it stops and close its session")
     n.add_argument("wave", type=int)
     n.add_argument("--cause", required=True)

@@ -578,7 +578,8 @@ def answers_uat(cmd, base="."):
 
 
 # who may start whom (docs/v3/software-factory/roles.md). A role that is not listed, and a plain session, may start any.
-BUILDERS = ("builder", "builder-backend", "builder-frontend", "builder-infra", "builder-docs", "builder-upgrade")
+BUILDERS = ("builder", "builder-backend", "builder-frontend", "builder-infra", "builder-docs", "builder-upgrade",
+            "builder-repair")
 REVIEWERS = ("security-reviewer", "data-reviewer", "perf-reviewer", "ui-reviewer", "accessibility-reviewer",
              "architecture-guard", "iac-reviewer", "code-reviewer", "starter-guard")
 MAY_START = {
@@ -989,7 +990,7 @@ def decide(call, slots_held=None, public_check=None):
                     if by_hand == "merge" else
                     "An agent never makes a tag or a release by itself: `factory release` or `factory tag` do.")
         if caller in BUILDERS and factory_command(cmd) & {"merge", "release", "tick", "timer", "work", "orchestrate",
-                                                          "start"}:
+                                                          "repair", "start"}:
             return "A builder never merges, releases or runs the factory: end with your report."
         if caller and "timer" in factory_command(cmd):
             return "Only a person installs or removes the factory's timer."

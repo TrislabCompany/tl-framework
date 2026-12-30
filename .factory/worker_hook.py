@@ -19,6 +19,8 @@ PRECHECKS = (("scripts/precheck.ps1", ("pwsh", "scripts/precheck.ps1")),
              ("scripts/precheck.mjs", ("node", "scripts/precheck.mjs")),
              (".github/scripts/precheck.py", (sys.executable, ".github/scripts/precheck.py")),
              ("scripts/product.py", (sys.executable, "scripts/product.py", "precheck")))
+# a link to a run, not only the word: a pull request template can bring an empty `Evidence:` line
+EVIDENCE = re.compile(r"^Evidence:[ \t]*https://\S+/actions/runs/\d+", re.M)
 PRETTIER = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".astro", ".css", ".scss", ".json", ".html")
 PRETTIER_CONFIG = (".prettierrc", ".prettierrc.json", ".prettierrc.yaml", ".prettierrc.yml", ".prettierrc.js",
                    ".prettierrc.mjs", ".prettierrc.cjs", "prettier.config.js", "prettier.config.mjs",
@@ -79,7 +81,7 @@ def ending(event, run=_run):
                         + tail)
         view = run(["gh", "pr", "view", "--json", "isDraft,body"], folder, 60)
         pull = json.loads(view.stdout) if not view.returncode else None
-        if pull and not pull["isDraft"] and "Evidence:" not in pull["body"]:
+        if pull and not pull["isDraft"] and not EVIDENCE.search(pull["body"]):
             return "Your pull request is ready and has no `Evidence: <link to the CI run>` line: add it with `python .factory/factory.py evidence <pr> <link>`."
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError):
         return None

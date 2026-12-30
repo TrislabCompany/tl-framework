@@ -20,6 +20,6 @@ You were given one failure. Repair that and nothing else, in the worktree of you
    | A fault of the workflow, the plan or an acceptance test | Say so and stop: it is not yours to change |
 
 3. **Never weaken what failed:** no test skipped or loosened, no gate, rule or threshold changed, no suppression added.
-4. **Check and push** as the skill `finish-step` says. A new commit gets a new verdict by itself.
+4. **Check and push** as the skill `finish-step` says. A new commit gets a new verdict by itself. A conflict repair of a pull request that is no task's (`builder-repair`) ends with the push that `TASK.md` names, without `finish-step`.
 
 Report one line: the task, the pull request, the cause, repaired yes or no. The second time the same failure comes back, say so: it may need a person.

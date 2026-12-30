@@ -20,6 +20,7 @@ import github_lib as G
 import notify_lib as N
 import plan_lib as P
 import release_lib as R
+import repair_lib
 import resource_lib as Q
 import run_lib
 import state_lib as S
@@ -34,12 +35,13 @@ VERIFY_TRIES = 3
 class Actions:
     """What a tick does that changes something. The command gives the real ones, a test gives its own."""
 
-    def __init__(self, verify, merge, records, alive=None, orchestrate=None):
+    def __init__(self, verify, merge, records, alive=None, orchestrate=None, repair=None):
         self.verify = verify    # (repo, number) -> [lines]; raises when the verification did not finish
         self.merge = merge      # (repo, number) -> line
         self.records = records  # () -> [lines]
         self.alive = alive      # (wave) -> whether its orchestrator runs
         self.orchestrate = orchestrate  # (wave) starts one, apart from this process
+        self.repair = repair    # (repo, number) starts a conflict repair, apart from this process
 
 
 # ---------------------------------------------------------------- is a builder alive
@@ -434,6 +436,11 @@ def tick(entries, plan, state, conf, ws, gh, do, held=None, wave=None, dry=False
             found = safely(f"phase {pid}", lambda: F.uat_issues_of(pid, conf, gh))
             if found is not None and not any(i["open"] for i in found):
                 todo.append(f"phase {pid} is merged: review it, walk through it and run `uat start {pid}`")
+    if do.repair and wave is None and not held and not limited:  # pull requests of no task are no wave's
+        tasked = {(u["repo"], p["number"]) for u in state["units"] for p in u["pulls"] if not p["merged"]}
+        for repo in sorted({*repos, conf["headquarters"]} - red):
+            done += safely(f"{repo} conflicts", lambda: repair_lib.due(
+                ws, conf, gh, [repo], tasked, do.repair, dry, now)) or []
     finished = {u["step"] for u in units if u["state"] == S.DONE}
     for unit in dict.fromkeys(F.unit_of(entries, n) for n in plan["steps"]):  # a phase, or a task with `release: alone`
         tasks = F.tasks_of(entries, unit)

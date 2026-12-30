@@ -284,20 +284,25 @@ def orchestrate(ws, clone, wave, headless=False, run=subprocess.run, exe=None, s
         return until_ended(command, ws, wave, start, cwd=clone, env=environment())
 
 
-def unit_command(clone, wave, env, python=sys.executable):
-    """Starts the orchestrator apart from whoever asks: what a timer's service starts inside itself ends with it."""
+def unit_command(clone, name, args, env, python=sys.executable):
+    """Starts a factory command apart from whoever asks: what a timer's service starts inside itself ends with it."""
     keep = [f"--setenv={k}={env[k]}" for k in ("PATH", "CLAUDE_CONFIG_DIR") if env.get(k)]
-    return ["systemd-run", "--user", "--collect", "--quiet", f"--unit={unit(wave)}", f"--working-directory={clone}",
-            *keep, python, os.path.join(clone, ".factory", "factory.py"), "orchestrate", str(wave), "--headless"]
+    return ["systemd-run", "--user", "--collect", "--quiet", f"--unit={name}", f"--working-directory={clone}",
+            *keep, python, os.path.join(clone, ".factory", "factory.py"), *args]
 
 
-def start_apart(clone, wave, run=subprocess.run, env=None, platform=sys.platform):
+def apart(clone, name, args, by_hand, run=subprocess.run, env=None, platform=sys.platform):
     env = os.environ if env is None else env
     if not platform.startswith("linux"):
-        raise OSError(f"only Linux starts one by itself: `factory start {wave}` opens it in a terminal")
+        raise OSError(f"only Linux starts one by itself: {by_hand}")
     if not env.get("CLAUDE_CONFIG_DIR"):
         raise OSError("CLAUDE_CONFIG_DIR is not set: set it to the Claude profile the factory works with, and run "
                       "`factory timer install` again")
-    r = run(unit_command(clone, wave, env), capture_output=True, text=True, timeout=60)
+    r = run(unit_command(clone, name, args, env), capture_output=True, text=True, timeout=60)
     if r.returncode:
         raise OSError(f"systemd-run: {_last(r.stderr, 200)}")
+
+
+def start_apart(clone, wave, run=subprocess.run, env=None, platform=sys.platform):
+    apart(clone, unit(wave), ["orchestrate", str(wave), "--headless"], f"`factory start {wave}` opens it in a terminal",
+          run, env, platform)
