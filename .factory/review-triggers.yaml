@@ -2,6 +2,18 @@
 # This repository's own triggers are written in .factory/review-triggers.own.yaml.
 triggers:
 
+  # browser: kits/browser/review-triggers.yaml in tl-product-ideas
+  - reviewer: accessibility-reviewer
+    why: a screen that some people cannot use
+    high_risk: false
+    paths:
+      - "**/*.tsx"
+      - "**/*.jsx"
+      - "**/*.razor"
+      - "**/*.astro"
+      - "**/*.css"
+      - "**/*.html"
+
   # core: kits/core/review-triggers.yaml in tl-product-ideas
   - reviewer: security-reviewer
     why: code that runs in CI with rights or secrets
@@ -33,6 +45,16 @@ triggers:
       - "**/.npmrc"
       - "**/.trivyignore"
       - ".audit-accepted"
+
+  - reviewer: data-reviewer
+    why: stored data can be lost or cross tenants
+    high_risk: true
+    paths:
+      - "**/Migrations/**"
+      - "**/migrations/**"
+      - "**/*.sql"
+      - "**/*DbContext.cs"
+      - "**/data-models/**"
 
   # dotnet: kits/dotnet/review-triggers.yaml in tl-framework
   - reviewer: security-reviewer

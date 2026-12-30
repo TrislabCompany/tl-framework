@@ -1,11 +1,12 @@
 # Generated from `tl-product-ideas` (.factory/verify_lib.py), do not edit here.
-"""`factory verify <pr>`: the independent check of one pull request (docs/v3/way-of-working.md section 4, D-59).
+"""`factory verify <pr>`: the independent check of one pull request (docs/v3/way-of-working.md section 4, ADR-034).
 
 The wave lead runs it, never a builder. It fills a folder outside the pull request's files, runs the `verifier` role in a
 session of its own, and only after that session has ended makes the verifier's token and posts the verdict as the
 `trislab-verifier` app. The session never holds a token, has no shell and runs no code. After a green verdict the factory
 app turns on auto-merge, in a repository where the merge queue merges.
 """
+import contextlib
 import fnmatch
 import json
 import os
@@ -16,6 +17,7 @@ import tempfile
 
 import gates_lib
 import github_lib as G
+import log_lib as L
 import token_lib as T
 import yaml
 
@@ -65,8 +67,38 @@ def describe(verdict, findings):
     return " ".join(text.split())[:140]
 
 
-def fill(folder, repo, pull, files, diff, workspace, triggers, ids=None):
-    """The folder that the verifier reads. `head/` and `spec/` come from git, never from the working tree."""
+TASK_NUMBER = re.compile(r"\d+(\.\d+){3}")  # a task of the central plan
+CENTRAL_PLAN = "docs/v3/plan"
+
+
+def step_of(pull):
+    """The step or task that a pull request builds, or None."""
+    return G.step_of({"number": pull["number"], "branch": pull.get("branch", ""), "title": pull.get("title") or "",
+                      "body": pull.get("body") or ""})[0]
+
+
+def _spec(folder, clone, paths):
+    """These paths of the clone's origin/main, into the folder. One that is not there is left out."""
+    ref = "origin/main"
+    listed = subprocess.run(["git", "-C", clone, "ls-tree", "--name-only", ref, "--", *paths],
+                            capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if listed.returncode:
+        raise VerifyError(f"{ref} cannot be read from {clone}: fetch it first")
+    if listed.stdout.splitlines():  # git archive fails as a whole on a path that is not there
+        _unpack(folder, clone, ref, listed.stdout.splitlines())
+
+
+def _unpack(folder, clone, ref, paths):
+    archive = subprocess.run(["git", "-C", clone, "archive", "--format=tar", ref, *paths], capture_output=True,
+                             timeout=300)
+    if archive.returncode:
+        raise VerifyError(f"{ref} cannot be read from {clone}: fetch it first")
+    subprocess.run(["tar", "-x", "-C", folder], input=archive.stdout, check=True, timeout=300)
+
+
+def fill(folder, repo, pull, files, diff, workspace, triggers, ids=None, headquarters=None):
+    """The folder that the verifier reads. `head/` and `spec/` come from git, never from the working tree. The plan of a
+    task of the central plan is in the headquarters, in whatever repository it is built."""
     os.makedirs(folder)
     meta = (f"# #{pull['number']}\n\n- head: {pull['head']}\n- author: {pull['author']}\n- title: {pull['title']}\n"
             f"- labels: {', '.join(pull['labels']) or 'none'}\n\n{pull['body'] or ''}\n")
@@ -78,14 +110,13 @@ def fill(folder, repo, pull, files, diff, workspace, triggers, ids=None):
         with open(os.path.join(folder, "product-ids.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(ids) + "\n")
     clone = os.path.join(workspace, repo)
-    for name, ref, paths in (("head", pull["head"], []), ("spec", "origin/main", ["docs/plan", "tests/acceptance"])):
-        os.makedirs(os.path.join(folder, name))
-        archive = subprocess.run(["git", "-C", clone, "archive", "--format=tar", ref, *paths], capture_output=True,
-                                 timeout=300)
-        if archive.returncode and name == "head":
-            raise VerifyError(f"the head commit cannot be read from {clone}: fetch it first")
-        if not archive.returncode:
-            subprocess.run(["tar", "-x", "-C", os.path.join(folder, name)], input=archive.stdout, check=True, timeout=300)
+    head, spec = os.path.join(folder, "head"), os.path.join(folder, "spec")
+    os.makedirs(head)
+    os.makedirs(spec)
+    _unpack(head, clone, pull["head"], [])
+    _spec(spec, clone, ["docs/plan", "tests/acceptance"])
+    if headquarters:
+        _spec(spec, os.path.join(workspace, headquarters), [CENTRAL_PLAN])
     roles = os.path.join(folder, ".claude", "agents")  # the roles come from main, never from the pull request
     os.makedirs(roles)
     names = subprocess.run(["git", "-C", clone, "ls-tree", "--name-only", "origin/main", ".claude/agents/"],
@@ -107,7 +138,9 @@ def session(folder, high, run=subprocess.run):
     try:
         r = run(cmd, cwd=folder, env=env, capture_output=True, text=True, encoding="utf-8", timeout=3600)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise VerifyError(f"the verifier session did not finish: {type(e).__name__}") from None
+        error = VerifyError(f"the verifier session did not finish: {type(e).__name__}")
+        error.not_started = isinstance(e, OSError)  # no `claude` here: that says nothing about the pull request
+        raise error from None
     if r.returncode:
         raise VerifyError("the verifier session failed: " + " ".join((r.stderr or "").split())[-200:])
     try:
@@ -132,8 +165,9 @@ def auto_merge(node_id, token, request=T._request):
     request("POST", f"{T.API}/graphql", _headers(token), {"query": AUTO, "variables": {"id": node_id}})
 
 
-def verify(repo, number, conf, gh, workspace, now, find_key, session_run=session, request=T._request, work=tempfile.mkdtemp):
-    """Checks one pull request. Returns (lines, ok)."""
+def verify(repo, number, conf, gh, workspace, now, find_key, session_run=session, request=T._request, work=tempfile.mkdtemp,
+           held=None):
+    """Checks one pull request. Returns (lines, ok). `held(repo, pull)` says why a release window holds its merge."""
     pull = gh.verify_pull(repo, number)
     if pull["draft"]:
         return [f"#{number} is a draft: the builder is not done"], False
@@ -148,28 +182,53 @@ def verify(repo, number, conf, gh, workspace, now, find_key, session_run=session
     folder = work(prefix="verify-")
     shutil.rmtree(folder)
     try:
-        fill(folder, repo, pull, files, diff, workspace, triggers, ids)
+        central = TASK_NUMBER.fullmatch(step_of(pull) or "")
+        fill(folder, repo, pull, files, diff, workspace, triggers, ids, conf["headquarters"] if central else None)
         answer = session_run(folder, high)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    verdict, findings = parse(answer, pull["head"])
-    if gh.verify_pull(repo, number)["head"] != pull["head"]:
-        return [f"#{number} has a new head commit since the check: nothing is posted, run verify again"], False
-    token, _ = T.mint(T.VERIFIER, repo, conf, find_key, now, internal=True, request=request)
-    post(repo, pull["head"], verdict, findings, token, request)
-    out = [f"#{number}: {verdict} on {pull['head'][:10]}" + (f", reviewers: {', '.join(reviewers)}" if reviewers else "")]
-    out += [f"  {f.get('severity')}: {f.get('file')}:{f.get('line')} {f.get('problem')}" for f in findings]
-    if verdict == "pass":
-        lane = [l for l in pull["labels"] if l in LANES]
-        if repo in conf["person_merges"] or repo == conf["headquarters"]:
-            out.append("a person merges here, or the repository's own auto-merge does; nothing is turned on")
-        elif gates_lib.owned(*_gates(gh, repo), files):
-            out.append("it touches a path that a person owns: it waits for that person's approval")
-        else:
-            factory, _ = T.mint(T.FACTORY, repo, conf, find_key, now, request=request)
-            auto_merge(pull["id"], factory, request)
-            out.append("auto-merge is on" + (f" (lane {lane[0]})" if lane else ""))
+    with spent():
+        verdict, findings = parse(answer, pull["head"])
+        if gh.verify_pull(repo, number)["head"] != pull["head"]:
+            return [f"#{number} has a new head commit since the check: nothing is posted, run verify again"], False
+        token, _ = T.mint(T.VERIFIER, repo, conf, find_key, now, internal=True, request=request)
+        post(repo, pull["head"], verdict, findings, token, request)
+        note(workspace, conf, repo, pull, verdict)
+        out = [f"#{number}: {verdict} on {pull['head'][:10]}"
+               + (f", reviewers: {', '.join(reviewers)}" if reviewers else "")]
+        out += [f"  {f.get('severity')}: {f.get('file')}:{f.get('line')} {f.get('problem')}" for f in findings]
+        if verdict == "pass":
+            lane = [l for l in pull["labels"] if l in LANES]
+            if repo in conf["person_merges"] or repo == conf["headquarters"]:
+                out.append("a person merges here, or the repository's own auto-merge does; nothing is turned on")
+            elif gates_lib.owned(*_gates(gh, repo), files):
+                out.append("it touches a path that a person owns: it waits for that person's approval")
+            elif held and held(repo, pull):
+                out.append(f"auto-merge is not turned on: {held(repo, pull)}")
+            else:
+                factory, _ = T.mint(T.FACTORY, repo, conf, find_key, now, request=request)
+                auto_merge(pull["id"], factory, request)
+                out.append("auto-merge is on" + (f" (lane {lane[0]})" if lane else ""))
     return out, verdict == "pass"
+
+
+@contextlib.contextmanager
+def spent():
+    """Marks what fails once the verifier's session has run: it was paid for, so the attempt counts, whatever failed."""
+    try:
+        yield
+    except Exception as e:
+        e.after_session = True
+        raise
+
+
+def note(workspace, conf, repo, pull, verdict):
+    """The verdict in the factory log. It is posted on GitHub already, so a log that cannot be written stops nothing."""
+    step = step_of(pull)
+    try:
+        L.write(workspace, conf, "verdict", repo, step, f"#{pull['number']}: {verdict}")
+    except (OSError, KeyError):
+        pass
 
 
 def _gates(gh, repo):

@@ -3,6 +3,9 @@
 
 A plan is {"schema", "wave", "shared", "finished_before", "steps": {id: step}, "milestones": {id: milestone}, "errors"}.
 A plan with errors is never worked from: the caller shows them and starts nothing.
+
+central() gives the plan of docs/v3/plan/ the same shape: a task (four-part number) takes the place of a step and its
+phase (three-part) that of a milestone. plan_schema_lib.py reads and checks its files.
 """
 import os
 import re
@@ -16,11 +19,15 @@ MAX_STEPS = 8
 STEP = re.compile(r"^\d+\.\d+\.\d+$")
 MILESTONE = re.compile(r"^m[1-9]\d*$")
 ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-DECISION = re.compile(r"^D-\d+$")
+DECISION = re.compile(r"^(ADR-\d{3}|D-\d+)$")  # D-nn until step 9 of the build plan has reached every repository
 NEEDS = {"step": re.compile(r"^(?P<step>\d+\.\d+\.\d+)$"),
          "remote": re.compile(r"^(?P<repo>[\w.-]+)#(?P<step>\d+\.\d+\.\d+)$"),
          "version": re.compile(r"^(?P<repo>[\w.-]+?)(/(?P<component>[\w.-]+))?>=(?P<version>\d+(\.\d+){0,2})$"),
          "contract": re.compile(r"^contract:(?P<repo>[\w.-]+)/(?P<name>[a-z0-9-]+)$")}
+# In the central plan three parts are a phase, not a step.
+CENTRAL_NEEDS = {"task": re.compile(r"^(?P<task>\d+\.\d+\.\d+\.\d+)$"),
+                 "phase": re.compile(r"^(?P<phase>\d+\.\d+\.\d+)$"),
+                 "version": NEEDS["version"], "contract": NEEDS["contract"]}
 
 
 def step_key(sid):
@@ -32,13 +39,18 @@ def milestone_key(mid):
     return int(mid[1:])
 
 
-def need(text):
+def need(text, forms=NEEDS):
     """("step" | "remote" | "version" | "contract", its parts), or (None, {})."""
-    for kind, pattern in NEEDS.items():
+    for kind, pattern in forms.items():
         m = pattern.match(text)
         if m:
             return kind, m.groupdict()
     return None, {}
+
+
+def central_need(text):
+    """("task" | "phase" | "version" | "contract", its parts) of a need in the central plan, or (None, {})."""
+    return need(text, CENTRAL_NEEDS)
 
 
 # ---------------------------------------------------------------- files
@@ -197,7 +209,7 @@ def _milestone(rel, fields, body):
         errs.append(f"{rel}: no steps")
     if len(lists["steps"]) > MAX_STEPS:
         errs.append(f"{rel}: {len(lists['steps'])} steps, at most {MAX_STEPS} can be reviewed in one sitting")
-    errs += [f"{rel}: {d} is not a decision such as D-51" for d in lists["decisions"] if not DECISION.match(d)]
+    errs += [f"{rel}: {d} is not a decision such as ADR-032" for d in lists["decisions"] if not DECISION.match(d)]
     if not fields.get("title"):
         errs.append(f"{rel}: no title")
     return {"id": mid, "title": str(fields.get("title") or ""), **lists, "body": body, "file": rel}, errs
@@ -270,3 +282,38 @@ def load(files):
     return {"schema": schema, "wave": wave, "shared": shared if isinstance(shared, list) else [],
             "finished_before": set(before or []), "steps": steps, "milestones": milestones,
             "errors": errs + _circles(steps)}
+
+
+# ---------------------------------------------------------------- the central plan
+def central(entries):
+    """The plan of the entries of a central plan without errors (plan_schema_lib.entries()). A task keeps its repository,
+    the files of its wave that every task there may change, and `after`: the tasks that it waits for."""
+    ordered = sorted(entries, key=step_key)
+    phases = {n: {"id": n, "title": entries[n]["fields"]["title"], "needs": entries[n]["fields"]["needs"], "steps": [],
+                  "fixes": [], "decisions": entries[n]["fields"].get("decisions", []), "body": entries[n]["body"],
+                  "file": entries[n]["path"]}
+              for n in ordered if entries[n]["level"] == "phase"}
+    tasks = {}
+    for number in (n for n in ordered if entries[n]["level"] == "task"):
+        entry, fields = entries[number], entries[number]["fields"]
+        wave, phase = entries[number.split(".")[0]]["fields"], number.rsplit(".", 1)[0]
+        phases[phase]["steps"].append(number)
+        tasks[number] = {"id": number, "title": fields["title"], "milestone": phase, "repo": fields["repo"],
+                         "type": fields["type"], "priority": fields["priority"],
+                         "shared": wave.get("shared", []) if fields["repo"] == wave["repo"] else [],
+                         "needs": list(dict.fromkeys([*phases[phase]["needs"], *fields["needs"]])),
+                         "condition": fields.get("condition", ""), "paths": fields["paths"],
+                         "acceptance": fields["acceptance"], "items": [], "approved": fields.get("approved"),
+                         "tested": fields.get("tested"), "body": entry["body"], "file": entry["path"],
+                         "done_when": re.findall(r"^- \[[ xX]\] (.+?)\s*$", section(entry["body"], "Done when"), re.M)}
+    for task in tasks.values():
+        task["after"] = []
+        for text in task["needs"]:
+            kind, parts = central_need(text)
+            if kind == "task":
+                phase = tasks[parts["task"]]["milestone"]  # of another phase, it means that whole phase
+                task["after"] += [text] if phase == task["milestone"] else phases[phase]["steps"]
+            elif kind == "phase":
+                task["after"] += phases[text]["steps"]
+    return {"schema": 2, "wave": None, "shared": [], "finished_before": set(), "steps": tasks, "milestones": phases,
+            "errors": []}

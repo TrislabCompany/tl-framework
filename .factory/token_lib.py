@@ -1,5 +1,5 @@
 # Generated from `tl-product-ideas` (.factory/token_lib.py), do not edit here.
-"""Short-lived tokens of the two GitHub Apps (D-59, docs/v3/way-of-working.md section 4).
+"""Short-lived tokens of the two GitHub Apps (ADR-034, docs/v3/way-of-working.md section 4).
 
 A token is made for one repository and lives an hour. `trislab-factory` gets write access to contents, pull requests and
 issues; `--workflows` adds the workflow files, and is refused in the headquarters, so the app cannot switch the alarm off

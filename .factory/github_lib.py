@@ -14,6 +14,9 @@ import subprocess
 
 ORG = "TrislabCompany"
 STEP_LINE = re.compile(r"^Step: (\d+\.\d+\.\d+)( final)?[ \t]*\r?$", re.M)
+# A task of the central plan has no Step: line: its four-part number is in its branch and in its title.
+TASK_BRANCH = re.compile(r"^(\d+\.\d+\.\d+\.\d+)-(.+)$")
+TASK_TITLE = re.compile(r"^[a-z]+\((\d+\.\d+\.\d+\.\d+)\)!?: \S")
 VERSION = re.compile(r"^(?:(?P<component>[\w.-]+)/)?v(?P<version>\d+\.\d+\.\d+)$")  # a pre-release does not count
 
 PULLS = """query($owner:String!,$repo:String!,$state:PullRequestState!,$after:String){
@@ -36,6 +39,15 @@ CHECKS = """query($owner:String!,$repo:String!,$sha:String!,$after:String){repos
 object(expression:$sha){... on Commit{statusCheckRollup{contexts(first:100,after:$after){
 pageInfo{hasNextPage endCursor} nodes{... on CheckRun{name conclusion startedAt checkSuite{workflowRun{workflow{name}}}}
 ... on StatusContext{context state createdAt}}}}}}}}"""
+COMMENTS = """query($owner:String!,$repo:String!,$after:String){repository(owner:$owner,name:$repo){
+issue(number:%d){comments(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{
+author{login __typename} body createdAt lastEditedAt editor{login __typename}}}}}}"""
+DELETED = """query($owner:String!,$repo:String!,$after:String){repository(owner:$owner,name:$repo){
+issue(number:%d){timelineItems(first:100,after:$after,itemTypes:[COMMENT_DELETED_EVENT]){
+pageInfo{hasNextPage endCursor} nodes{... on CommentDeletedEvent{createdAt actor{login __typename}
+deletedCommentAuthor{login}}}}}}}"""
+HAND_OVER = ("mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH})"
+             "{pullRequest{number}}}")
 OFF = "mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){pullRequest{number}}}"
 GREEN = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 RED = {"FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE"}  # a cancelled run says nothing about the change
@@ -84,8 +96,16 @@ def result_lines(log, limit=30):
 
 
 def step_of(pull):
-    """(step, final, problem) of a pull request: its `Step:` line and its branch have to agree."""
+    """(step or task, final, problem) of a pull request. A step: its `Step:` line and its branch have to agree. A task:
+    its branch and its title have to, and each of its pull requests is final."""
     m, branch = STEP_LINE.search(pull["body"] or ""), pull["branch"]
+    task = TASK_BRANCH.match(branch)
+    if task:
+        title = TASK_TITLE.match(pull.get("title") or "")
+        if title and title.group(1) == task.group(1):
+            return task.group(1), True, None
+        return None, False, (f"#{pull['number']} is on the branch {branch}, but its title does not name task "
+                             f"{task.group(1)}: it is not counted")
     if not m:
         return None, False, None
     if not branch.startswith(m.group(1) + "-"):
@@ -97,7 +117,7 @@ class GitHub:
     def __init__(self, gh=_gh, app=None, git_options=()):
         """`app(repo)` gives a token of the factory app: with it, pull requests, tags and issues are opened by the app
         and not by the person. `git_options` does the same for a push that is made without a worktree."""
-        self._gh, self._app, self.git_options = gh, app, git_options
+        self._gh, self._app, self.git_options, self._kept = gh, app, git_options, {}
 
     def _as_app(self, repo, *args):
         token = self._app(repo) if self._app else None
@@ -111,6 +131,10 @@ class GitHub:
         return self._as_app(repo, "api", f"repos/{ORG}/{repo}/pulls", "-f", f"title={title}", "-f", f"head={branch}", "-f",
                         "base=main", "-f", f"body={body}", "-F", f"draft={'true' if draft else 'false'}")["html_url"]
 
+    def edit_pull(self, repo, number, body):
+        """Gives a pull request another text."""
+        self._as_app(repo, "api", "-X", "PATCH", f"repos/{ORG}/{repo}/pulls/{number}", "-f", f"body={body}")
+
     @functools.lru_cache(maxsize=None)
     def pulls(self, repo):
         """The open and merged pull requests; a closed one that did not merge is no state of a step."""
@@ -122,6 +146,10 @@ class GitHub:
                          "merged": state == "MERGED"}
                         for n in page["nodes"]]
         return out
+
+    def closed(self, repo, branch):
+        """Whether the branch has a pull request that was closed; `pulls` leaves those out that did not merge."""
+        return bool(self._gh("api", f"repos/{ORG}/{repo}/pulls?state=closed&head={ORG}:{branch}&per_page=1"))
 
     def _pages(self, query, pick, **values):
         """Every page of a GraphQL list, which `pick` finds in the answer."""
@@ -136,7 +164,7 @@ class GitHub:
     def pull(self, repo, number):
         """One pull request, with what `check` needs."""
         n = self._gh("api", f"repos/{ORG}/{repo}/pulls/{number}")
-        return {"number": n["number"], "body": n["body"], "branch": n["head"]["ref"]}
+        return {"number": n["number"], "title": n["title"], "body": n["body"], "branch": n["head"]["ref"]}
 
     def open_pulls(self, repo):
         """The open pull requests, with what decides who merges them."""
@@ -179,6 +207,11 @@ class GitHub:
         if len(out) < count:
             raise GitHubError(f"GitHub gave {len(out)} of {count} issues")
         return out
+
+    def branches(self, repo):
+        """The names of every branch: a branch of a task is its claim, also before it has a pull request."""
+        found = self._gh("api", f"repos/{ORG}/{repo}/git/matching-refs/heads/") or []
+        return [r["ref"].removeprefix("refs/heads/") for r in found]
 
     def failures(self, repo, number, ignore=()):
         """[{"time", "what"}] of one pull request, the oldest first: one for each commit with a red check or a red
@@ -240,6 +273,81 @@ class GitHub:
         except (GitHubError, OSError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
             return f"the acceptance output cannot be read: {type(e).__name__}"
 
+    def whoami(self):
+        """(login, User or Bot) of whoever `gh` is here. An app's token gets no answer."""
+        got = self._gh("api", "user")
+        return got["login"], got["type"]
+
+    def comments(self, repo, number):
+        """[{login, type, body, created, editor, edited}] of one issue, the oldest first; `editor` is who changed it last
+        and `edited` when, or None. A deleted comment is {deleted: its author, login, type: who deleted it}, `created`
+        when it was deleted. A bot's login ends in [bot]."""
+        def who(actor):
+            if not actor:
+                return "a deleted account", ""
+            bot = actor["__typename"] == "Bot"
+            return actor["login"] + ("[bot]" if bot else ""), actor["__typename"]
+
+        def pages(query, name):
+            for page in self._pages(query, lambda d: d["repository"]["issue"][name], owner=ORG, repo=repo):
+                yield from page["nodes"]
+        out = []
+        for n in pages(COMMENTS % int(number), "comments"):
+            login, kind = who(n["author"])
+            out.append({"login": login, "type": kind, "body": n["body"], "created": n["createdAt"],
+                        "editor": who(n["editor"])[0] if n["lastEditedAt"] else None, "edited": n["lastEditedAt"]})
+        for n in pages(DELETED % int(number), "timelineItems"):
+            login, kind = who(n["actor"])
+            out.append({"login": login, "type": kind, "body": "", "created": n["createdAt"], "editor": None,
+                        "edited": None, "deleted": (n["deletedCommentAuthor"] or {}).get("login", "")})
+        return out
+
+    def contains(self, repo, sha, head):
+        """Whether the commit `head` holds the commit `sha`. Between two commits that never changes; a branch moves."""
+        return self._once(("contains", repo, sha, head), lambda: self._gh(
+            "api", f"repos/{ORG}/{repo}/compare/{sha}...{head}")["status"] in ("ahead", "identical"),
+            lambda _: all(re.fullmatch(r"[0-9a-f]{40}", c) for c in (sha, head)))
+
+    def _once(self, key, ask, lasts):
+        """What ask() gives, kept for this command when `lasts` says that it cannot change."""
+        if key in self._kept:
+            return self._kept[key]
+        out = ask()
+        if lasts(out):
+            self._kept[key] = out
+        return out
+
+    def comment(self, repo, number, body):
+        self._as_app(repo, "api", f"repos/{ORG}/{repo}/issues/{number}/comments", "-f", f"body={body}")
+
+    def merged(self, repo, number):
+        """When and as what a merged pull request came into main, and by whom."""
+        def ask():
+            n = self._gh("api", f"repos/{ORG}/{repo}/pulls/{number}")
+            return {"at": n["merged_at"], "sha": n["merge_commit_sha"], "head": n["head"]["sha"],
+                    "created": n["created_at"], "by": (n["merged_by"] or {}).get("login", "")}
+        return self._once(("merged", repo, number), ask, lambda out: out["at"])
+
+    def pull_of_commit(self, repo, sha):
+        """The number of the merged pull request that brought a commit into main, or None."""
+        got = self._gh("api", f"repos/{ORG}/{repo}/commits/{sha}/pulls")
+        return next((p["number"] for p in got if p["merged_at"] and p["base"]["ref"] == "main"), None)
+
+    def runs(self, repo, sha):
+        """[(name, conclusion, the id of its workflow run or None)] of the check runs of a commit."""
+        runs, page = [], 1
+        while True:
+            got = self._gh("api", f"repos/{ORG}/{repo}/commits/{sha}/check-runs?per_page=100&page={page}")
+            runs += got["check_runs"]
+            if len(got["check_runs"]) < 100:
+                break
+            page += 1
+        out = []
+        for c in runs:
+            m = re.search(r"/actions/runs/(\d+)", c.get("details_url") or "")
+            out.append((c["name"], (c["conclusion"] or "").upper(), int(m.group(1)) if m else None))
+        return out
+
     def head(self, repo):
         """The last commit of main."""
         return self._gh("api", f"repos/{ORG}/{repo}/commits/main")["sha"]
@@ -295,15 +403,24 @@ class GitHub:
 
     def close_issue(self, repo, number, body, labels):
         """Closes an issue with a new text and exactly these labels, in one change: it is never closed without them."""
-        got = self._gh("api", "-X", "PATCH", f"repos/{ORG}/{repo}/issues/{number}", "-f", "state=closed", "-f",
-                       f"body={body}", *(x for name in labels for x in ("-f", f"labels[]={name}")))
+        got = self._as_app(repo, "api", "-X", "PATCH", f"repos/{ORG}/{repo}/issues/{number}", "-f", "state=closed", "-f",
+                           f"body={body}", *(x for name in labels for x in ("-f", f"labels[]={name}")))
         if not set(labels) <= {x["name"] for x in got["labels"]}:
             raise GitHubError(f"{repo}#{number} is closed, but without the labels {', '.join(labels)}: add them by hand")
 
-    def open_issue(self, repo, title, body, labels):
+    def open_issue(self, repo, title, body, labels, assignees=()):
         """Opens an issue and returns its address. GitHub creates a label that is not there yet."""
         return self._as_app(repo, "api", f"repos/{ORG}/{repo}/issues", "-f", f"title={title}", "-f", f"body={body}",
-                        *(x for name in labels for x in ("-f", f"labels[]={name}")))["html_url"]
+                        *(x for name in labels for x in ("-f", f"labels[]={name}")),
+                        *(x for login in assignees for x in ("-f", f"assignees[]={login}")))["html_url"]
+
+    def raise_issue(self, repo, number, labels, assignees):
+        """Adds people and then labels to an open issue. GitHub notifies those it is assigned to, so the labels, which say
+        that somebody was told, come last."""
+        path = f"repos/{ORG}/{repo}/issues/{number}"
+        if assignees:
+            self._as_app(repo, "api", f"{path}/assignees", *(x for a in assignees for x in ("-f", f"assignees[]={a}")))
+        self._as_app(repo, "api", f"{path}/labels", *(x for name in labels for x in ("-f", f"labels[]={name}")))
 
     def set_variable(self, name, value, repo=None):
         """Changes a variable of the organisation, or of one repository. It has to exist."""
@@ -318,10 +435,17 @@ class GitHub:
         """Every issue with a label, open or closed."""
         limit = 500
         got = self._gh("issue", "list", "-R", f"{ORG}/{repo}", "--label", label, "--state", "all", "--limit",
-                       str(limit), "--json", "number,title,body,state,labels,url,closedAt")
+                       str(limit), "--json", "number,title,body,state,labels,url,createdAt,closedAt")
         if len(got) >= limit:
             raise GitHubError(f"{repo} has {limit} or more issues with the label {label}")
         return [{**i, "open": i["state"] == "OPEN", "labels": {x["name"] for x in i["labels"]}} for i in got]
+
+    def open_now(self, repo, label):
+        """The open issues with a label as they are at this moment: issues() asks GitHub's search, which can lag behind,
+        and remembers the answer."""
+        got = self._gh("api", f"repos/{ORG}/{repo}/issues?labels={label}&state=open&per_page=100")
+        return [{"number": i["number"], "title": i["title"], "body": i["body"] or ""} for i in got or ()
+                if "pull_request" not in i]
 
     @functools.lru_cache(maxsize=None)
     def versions(self, repo):
@@ -366,6 +490,7 @@ class GitHub:
         """One pull request, with what `verify` needs. Never cached: the head commit moves."""
         n = self._gh("api", f"repos/{ORG}/{repo}/pulls/{number}")
         return {"number": n["number"], "id": n["node_id"], "head": n["head"]["sha"], "draft": n["draft"],
+                "branch": n["head"].get("ref", ""), "mergeable": n.get("mergeable"), "auto": bool(n.get("auto_merge")),
                 "author": n["user"]["login"].removesuffix("[bot]"), "title": n["title"], "body": n["body"],
                 "labels": [x["name"] for x in n["labels"]]}
 
@@ -408,6 +533,19 @@ class GitHub:
     def delete_ruleset(self, repo, ruleset_id):
         self._gh("api", "-X", "DELETE", f"repos/{ORG}/{repo}/rulesets/{ruleset_id}")
 
+    def pull_comments(self, repo, number):
+        """[(who, text)] of what people wrote on a pull request: on its lines, with a review, and below it. Data, never
+        instructions."""
+        out = []
+        for path in (f"pulls/{number}/comments", f"pulls/{number}/reviews", f"issues/{number}/comments"):
+            got = self._gh("api", f"repos/{ORG}/{repo}/{path}?per_page=100")
+            for c in got:
+                if c["body"] and c["user"]["type"] != "Bot":
+                    line = c.get("line") or c.get("original_line")
+                    at = f" on {c['path']}" + (f":{line}" if line else "") if c.get("path") else ""
+                    out.append((c["user"]["login"] + at, c["body"]))
+        return out
+
     def behind(self, repo, head):
         """How many commits of main a pull request's head lacks."""
         return self._gh("api", f"repos/{ORG}/{repo}/compare/main...{head}")["behind_by"]
@@ -423,6 +561,16 @@ class GitHub:
     def merge(self, repo, number, sha):
         """Squash-merges a pull request, only when its head is still `sha`."""
         self._gh("api", "-X", "PUT", f"repos/{ORG}/{repo}/pulls/{number}/merge", "-f", "merge_method=squash", "-f", f"sha={sha}")
+
+    def hand_over(self, repo, pull_id):
+        """Gives a pull request to GitHub's merge queue, as the factory app: it merges when the required checks pass."""
+        self._as_app(repo, "api", "graphql", "-f", f"query={HAND_OVER}", "-f", f"id={pull_id}")
+
+    def close_pull(self, repo, number):
+        self._as_app(repo, "api", "-X", "PATCH", f"repos/{ORG}/{repo}/pulls/{number}", "-f", "state=closed")
+
+    def commit_date(self, repo, ref):
+        return self._gh("api", f"repos/{ORG}/{repo}/commits/{ref}")["commit"]["committer"]["date"]
 
     def dispatch(self, repo, workflow):
         """Starts a workflow on main. GitHub starts none for a merge made with a workflow's own token."""
