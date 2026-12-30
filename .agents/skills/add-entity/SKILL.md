@@ -9,7 +9,7 @@ argument-hint: "[ModuleName] [EntityName]"
 Rich domain model: `sealed` aggregate, private EF ctor, static factory, behavior via methods, domain
 events. DB conventions: `.claude/rules/database.md`.
 
-## Step 0 — Data model first (D-51)
+## Step 0 — Data model first (ADR-032)
 
 Before any code, add the entity to the module's `data-model.md` (sections in `docs/modules.md`, "The data model file"; create the file if the module is on `data-model-allowlist.txt`, and remove the module from the list): its fields with shared name, kind of value, meaning, required or not, and demo data. Reuse a name from `docs/field-names.md`. Ask the person only what is unclear, show the draft, and build after a yes.
 

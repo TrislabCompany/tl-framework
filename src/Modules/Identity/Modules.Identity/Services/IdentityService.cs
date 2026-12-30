@@ -122,7 +122,7 @@ public sealed class IdentityService : IIdentityService
         }
 
         // Roles and permissions are never in the token: the server reads them from the database (cached), the front
-        // ends from /identity/me and /identity/permissions (D-46 of tl-product-ideas).
+        // ends from /identity/me and /identity/permissions (ADR-015 of tl-product-ideas).
         return new UserTokenClaims(
             user.Id,
             CreateBasicClaims(user, tenantId),
@@ -219,7 +219,7 @@ public sealed class IdentityService : IIdentityService
     /// <summary>
     /// The claims every access token starts with: its id, the user, the tenant and the security stamp. The session
     /// (<see cref="SessionClaim"/>) and, while impersonating, the actor are added by the caller. Nothing a person
-    /// reads (e-mail, name, phone, image, language) and no role is in the token (D-46 of tl-product-ideas): the
+    /// reads (e-mail, name, phone, image, language) and no role is in the token (ADR-015 of tl-product-ideas): the
     /// server reads them from the user store, cached, and the front ends from <c>GET /identity/me</c>.
     /// </summary>
     internal static List<Claim> CreateBasicClaims(TrislabUser user, string tenantId) =>

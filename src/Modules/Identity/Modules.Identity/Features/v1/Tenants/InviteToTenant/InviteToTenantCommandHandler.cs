@@ -29,7 +29,7 @@ public sealed class InviteToTenantCommandValidator : AbstractValidator<InviteToT
 }
 
 /// <summary>
-/// The product admin's invitation in a tenant's name (D-46 of tl-product-ideas). Runs in the target tenant's own
+/// The product admin's invitation in a tenant's name (ADR-015 of tl-product-ideas). Runs in the target tenant's own
 /// scope, so the invitation is the tenant's and its rules apply (an active member or a pending invitation is refused).
 /// </summary>
 public sealed class InviteToTenantCommandHandler(

@@ -59,7 +59,7 @@ public sealed class InvoiceDocumentsModule : IModule
         builder.Services.AddTrislabDbContext<InvoiceDocumentsDbContext>(InvoiceDocumentsDbContext.Schema);
         builder.Services.AddScoped<IDbInitializer, InvoiceDocumentsDbInitializer>();
 
-        // A deleted party takes its customer profile with it (D-45).
+        // A deleted party takes its customer profile with it (ADR-012).
         builder.Services.AddIntegrationEventHandlers(typeof(InvoiceDocumentsModule).Assembly);
 
         // The packs are registered by their own packages; the resolver sees every one of them.

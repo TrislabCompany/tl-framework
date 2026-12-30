@@ -25,7 +25,7 @@ public sealed class RoleService(RoleManager<TrislabRole> roleManager,
     IUserPermissionService userPermissionService,
     IdentityAuditor auditor) : IRoleService
 {
-    // Every change to a role is a security event (D-46): audited in the tenant, with the role as the subject.
+    // Every change to a role is a security event (ADR-015): audited in the tenant, with the role as the subject.
     private ValueTask AuditAsync(SecurityAction action, TrislabRole role, Dictionary<string, object?> data, CancellationToken cancellationToken)
     {
         data["roleName"] = role.Name;

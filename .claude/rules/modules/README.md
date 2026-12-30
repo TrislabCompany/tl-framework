@@ -6,7 +6,7 @@ paths:
 
 # The shape of a module
 
-Every module is built the same way, on the server and in the browser (D-45, tl-product-ideas). Use this list when you add a module or change what one offers; the per-module files next to this one hold each module's own quirks. A new module needs three products that use it (`architecture.md`, "the rule of three").
+Every module is built the same way, on the server and in the browser (ADR-012, tl-product-ideas). Use this list when you add a module or change what one offers; the per-module files next to this one hold each module's own quirks. A new module needs three products that use it (`architecture.md`, "the rule of three").
 
 ## Server
 
@@ -19,7 +19,7 @@ Every module is built the same way, on the server and in the browser (D-45, tl-p
 - [ ] Translations: one JSON file per language and feature (`localization.md`).
 - [ ] People or organizations come from the party module through `PartyId`; the module's own data about them is a profile (`architecture.md`, "Shared cores").
 - [ ] Tests (`testing.md`), an entry in `src/Tests/affected-map.json`, registration in the test host (`architecture.md`, the four places), demo data a starter can seed.
-- [ ] `src/Modules/<Name>/data-model.md`, drafted in business terms and agreed with the person before the code (D-51; `docs/modules.md`, "The data model file"). `Architecture.Tests` fails a module without it.
+- [ ] `src/Modules/<Name>/data-model.md`, drafted in business terms and agreed with the person before the code (ADR-032; `docs/modules.md`, "The data model file"). `Architecture.Tests` fails a module without it.
 - [ ] `docs/modules.md` lists it.
 
 ## Browser (from step 38b; until then the pages live in the starters)

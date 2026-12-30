@@ -10,7 +10,7 @@ using UserDto = Trislab.Modules.Identity.Contracts.DTOs.UserDto;
 namespace Integration.Tests.Tests.Multitenancy;
 
 /// <summary>
-/// D-46 of tl-product-ideas: the product admin's two audited actions from root. Locking a global account ends its
+/// ADR-015 of tl-product-ideas: the product admin's two audited actions from root. Locking a global account ends its
 /// sessions, stops its access tokens and refuses its sign-ins in every tenant until it is unlocked; an invitation
 /// in a customer tenant's name is the tenant's own and is recorded in its audit trail. Only root may do either.
 /// </summary>

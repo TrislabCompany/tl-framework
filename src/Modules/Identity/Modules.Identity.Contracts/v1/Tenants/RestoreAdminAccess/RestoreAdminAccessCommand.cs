@@ -4,7 +4,7 @@ using Mediator;
 namespace Trislab.Modules.Identity.Contracts.v1.Tenants.RestoreAdminAccess;
 
 /// <summary>
-/// A platform operator gives a tenant an Admin again, after checking with the customer (D-44): an active member with
+/// A platform operator gives a tenant an Admin again, after checking with the customer (ADR-015): an active member with
 /// that address becomes Admin, or the address is invited and becomes Admin when it accepts. Nothing else changes; the
 /// tenant's active Admins are told by e-mail, and it is audited.
 /// </summary>

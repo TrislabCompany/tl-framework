@@ -13,7 +13,7 @@ using Trislab.Modules.Identity.Data;
 namespace Integration.Tests.Tests.Impersonation;
 
 /// <summary>
-/// D-46: an impersonation reaches another app (the admin console's to the dashboard) with a one-time code, never with
+/// ADR-015: an impersonation reaches another app (the admin console's to the dashboard) with a one-time code, never with
 /// a token in the browser. The code works once, within a minute, for the app it names and for as long as the
 /// impersonation lasts.
 /// </summary>

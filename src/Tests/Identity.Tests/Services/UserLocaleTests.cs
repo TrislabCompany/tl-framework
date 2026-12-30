@@ -66,7 +66,7 @@ public sealed class UserLocaleTests
     [Fact]
     public async Task UpdateAsync_clears_the_cached_user_info()
     {
-        // The language and the name are read from the cached user info (/identity/me), not the token (D-46).
+        // The language and the name are read from the cached user info (/identity/me), not the token (ADR-015).
         var user = new TrislabUser { Id = "u1", Email = "u@codefi.com.br", UserName = "u" };
         _userManager.FindByIdAsync("u1").Returns(user);
         _userManager.UpdateAsync(user).Returns(IdentityResult.Success);

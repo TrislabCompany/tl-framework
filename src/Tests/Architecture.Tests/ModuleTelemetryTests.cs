@@ -8,7 +8,7 @@ using Xunit;
 namespace Architecture.Tests;
 
 /// <summary>
-/// D-48: every module has a meter and a trace source named <c>Trislab.Modules.&lt;Name&gt;</c>, made and registered by
+/// ADR-017: every module has a meter and a trace source named <c>Trislab.Modules.&lt;Name&gt;</c>, made and registered by
 /// the module loader, never by hand. A module's own meter keeps the same naming.
 /// </summary>
 public sealed class ModuleTelemetryTests
@@ -31,7 +31,7 @@ public sealed class ModuleTelemetryTests
             $"{ModuleTelemetry.Prefix}{ModuleLoader.TelemetryNameOf(type)}".ShouldBe(
                 type.Assembly.GetName().Name,
                 $"{type.Name} must be named <Name>Module in the assembly Trislab.Modules.<Name>: " +
-                "its meter and trace source are Trislab.Modules.<Name> (D-48)");
+                "its meter and trace source are Trislab.Modules.<Name> (ADR-017)");
         }
     }
 
@@ -97,7 +97,7 @@ public sealed class ModuleTelemetryTests
         constants.ShouldNotBeEmpty();
         foreach (var (field, value) in constants)
         {
-            names.ShouldContain(value, $"{field.DeclaringType!.FullName}.{field.Name} = \"{value}\" must be Trislab.Modules.<Name> of a module (D-48)");
+            names.ShouldContain(value, $"{field.DeclaringType!.FullName}.{field.Name} = \"{value}\" must be Trislab.Modules.<Name> of a module (ADR-017)");
         }
     }
 

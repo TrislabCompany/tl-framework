@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Trislab.Framework.Core.Common;
 
 /// <summary>
-/// The redaction policy of D-48: a log line, a metric or a trace never holds an e-mail address, a name, a phone number
+/// The redaction policy of ADR-017: a log line, a metric or a trace never holds an e-mail address, a name, a phone number
 /// or an IP address. Two checks: a <b>property name</b> that says it is personal data (<c>Email</c>, <c>PhoneNumber</c>,
 /// <c>IpAddress</c>, <c>Password</c>) has its value replaced, and an <b>e-mail address inside any text</b> is replaced
 /// whatever the property is called. Used by the logging pipeline (<c>AddTrislabLogging</c>) and by the BFF's

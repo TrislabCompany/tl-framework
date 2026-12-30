@@ -16,7 +16,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 namespace Trislab.Framework.Bff;
 
 /// <summary>
-/// Single sign-on through the BFF (D-46 of tl-product-ideas): the OpenID Connect code flow with PKCE runs between
+/// Single sign-on through the BFF (ADR-015 of tl-product-ideas): the OpenID Connect code flow with PKCE runs between
 /// the BFF and the identity provider, and the provider's ID token goes to the API's <c>/token/sso</c>, which signs
 /// the user in. Only the BFF calls that route; the browser only follows redirects and never sees a token.
 /// </summary>

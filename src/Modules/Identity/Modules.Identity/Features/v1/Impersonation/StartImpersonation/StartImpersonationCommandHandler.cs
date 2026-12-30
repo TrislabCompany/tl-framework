@@ -79,7 +79,7 @@ public sealed class StartImpersonationCommandHandler
                 .Localized<IdentityResources>("Identity.EndImpersonationFirst");
         }
 
-        // Only the caller's own request, approved by its user and not expired, starts an impersonation (D-44).
+        // Only the caller's own request, approved by its user and not expired, starts an impersonation (ADR-015).
         // Another operator's request is a 404, so it can't be used or probed.
         var approval = await _db.ImpersonationRequests
             .AsNoTracking()

@@ -5,7 +5,7 @@ using Trislab.Framework.Core.Domain;
 namespace Trislab.Modules.Identity.Domain;
 
 /// <summary>
-/// An API key of a service account (D-46 of tl-product-ideas). The secret is shown once and only its SHA-256 hash is
+/// An API key of a service account (ADR-015 of tl-product-ideas). The secret is shown once and only its SHA-256 hash is
 /// stored: a key is 32 random bytes, so a hash can't be reversed or guessed and needs no salt. The public prefix
 /// finds the row and names the key on screen.
 /// </summary>

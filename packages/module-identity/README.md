@@ -5,7 +5,7 @@ The pages of the framework's Identity module, for every product that runs it: th
 | Page (`IDENTITY_ROUTES`) | Path | Needs | What it does |
 | --- | --- | --- | --- |
 | `users` | `users` | `Permissions.Users.View` | The members: search, filter by status and role, invite by e-mail, the open invitations |
-| `user` | `users/:userId` | `Permissions.Users.View` | One member: roles, activate or deactivate, sessions, a product admin's request to look in (D-44) and, once the user approved it, its start |
+| `user` | `users/:userId` | `Permissions.Users.View` | One member: roles, activate or deactivate, sessions, a product admin's request to look in (ADR-015) and, once the user approved it, its start |
 | `roles`, `role` | `roles`, `roles/:roleId` | `Permissions.Roles.Update` | The tenant's roles and the permissions of each, grouped as the server's catalog lists them |
 | `groups`, `group` | `groups`, `groups/:groupId` | `Permissions.Groups.Update` | Groups with their roles and members |
 | `sessions` | `sessions` | `Permissions.Sessions.ViewAll` | Every signed-in session of the tenant; end one or all of a user's |
@@ -87,7 +87,7 @@ Both at the same framework release: this package's peer range is its own release
    );
    ```
 
-**Impersonation (D-44, D-46).** The user page asks a user for read-only access (a reason, recorded in the audit log); the user approves or denies it on their own page; the approved request shows "Approved: start looking in", which starts it once. No token reaches the page: the product's BFF keeps it (`.claude/rules/security.md` in tl-framework). Put `<ImpersonationBanner />` at the top of every layout, inside `IdentityProvider`: while someone looks in it says who looks in as whom and ends it (`identityApi.endImpersonation`), after which the page reloads. The BFF side is the product's `Bff:Impersonation` settings: the admin console lists `Targets:dashboard:RedeemUrl` (the dashboard's `/bff/impersonation/redeem`), and the dashboard lists the admin console's origin in `AllowedOrigins`.
+**Impersonation (ADR-015).** The user page asks a user for read-only access (a reason, recorded in the audit log); the user approves or denies it on their own page; the approved request shows "Approved: start looking in", which starts it once. No token reaches the page: the product's BFF keeps it (`.claude/rules/security.md` in tl-framework). Put `<ImpersonationBanner />` at the top of every layout, inside `IdentityProvider`: while someone looks in it says who looks in as whom and ends it (`identityApi.endImpersonation`), after which the page reloads. The BFF side is the product's `Bff:Impersonation` settings: the admin console lists `Targets:dashboard:RedeemUrl` (the dashboard's `/bff/impersonation/redeem`), and the dashboard lists the admin console's origin in `AllowedOrigins`.
 
 The API's calls are also exported (`identityApi`, `sessionsApi`, `auditsApi`, `signInPolicyApi`, `ssoLinksApi`) with the DTO types, for a product's own pages that need a user list or the roles.
 

@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Trislab.Modules.Identity.Features.v1.ServiceAccounts;
 
-/// <summary>Lists the tenant's service accounts (D-46 of tl-product-ideas) with their roles and keys.</summary>
+/// <summary>Lists the tenant's service accounts (ADR-015 of tl-product-ideas) with their roles and keys.</summary>
 public static class GetServiceAccountsEndpoint
 {
     public static RouteHandlerBuilder MapGetServiceAccountsEndpoint(this IEndpointRouteBuilder endpoints) =>

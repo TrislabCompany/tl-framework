@@ -19,7 +19,7 @@ using Trislab.Modules.Webhooks;
 namespace Integration.Tests.Tests.Health;
 
 /// <summary>
-/// D-47: a migrator or worker sends no links, so it turns <c>EnableFrontendOrigins</c> off and needs no
+/// ADR-016: a migrator or worker sends no links, so it turns <c>EnableFrontendOrigins</c> off and needs no
 /// <c>FrontendOptions</c>. It still registers every module, including Identity, which takes
 /// <c>IFrontendOriginResolver</c>: the container must build with every check on, and the resolver fails only when a link
 /// is actually built.

@@ -79,6 +79,9 @@ apps built from them (the hosts, the React apps, the samples) live in `tl-produc
 
 ## Repo map
 
+The constraints every change stays within (security, privacy, cost, budgets, accessibility, versions) are on one page:
+[`docs/constraints.md`](docs/constraints.md).
+
 | Path | What |
 |------|------|
 | `src/BuildingBlocks/` | Shared framework libraries (Core, Persistence, Web, Caching, Eventing, Storage, Quota, Tenancy, Bff, Testing…). Every module depends on them: test every module a change touches. |
@@ -165,7 +168,7 @@ The apps are built in the starters, but they rely on what the packages do, so ke
 7. **Propagate `CancellationToken`** into every EF/IO call; add as `= default` on public service methods.
 8. **Every command handler + paginated query handler needs a validator** (`{Name}Validator`). Enforced by `Architecture.Tests`.
 9. **Docs travel with the change** — a change to a setting, a module, an endpoint or a package isn't done until `README.md` and `docs/` match it.
-10. **Reuse before you write; share at three** — a new module or building block needs three products that use it (D-45). Never move a product's code here without a yes; report what would be shared and what it affects (`architecture.md`).
+10. **Reuse before you write; share at three** — a new module or building block needs three products that use it (ADR-012). Never move a product's code here without a yes; report what would be shared and what it affects (`architecture.md`).
 11. **Run tests sparingly** — the affected tests once before the push, only the failing project after a fix, never a re-run without an edit, never the whole suite locally, at most two heavy runs at once on the machine: .NET integration tests, Playwright suites, image builds, `docker compose up --build`; unit tests, lint and type checks run freely (`testing.md`).
 
 ## Rules index — read the relevant file before you work

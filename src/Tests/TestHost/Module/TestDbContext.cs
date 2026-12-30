@@ -34,7 +34,7 @@ internal sealed class TestDbContext : BaseDbContext
             b.Ignore(x => x.DomainEvents);
         });
 
-        // A profile keyed by PartyId, the way a module extends a party (D-45): no foreign key across modules.
+        // A profile keyed by PartyId, the way a module extends a party (ADR-012): no foreign key across modules.
         modelBuilder.Entity<TestPartyProfile>(b =>
         {
             b.ToTable("PartyProfiles");

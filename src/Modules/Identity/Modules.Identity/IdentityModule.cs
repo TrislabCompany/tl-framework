@@ -149,7 +149,7 @@ public class IdentityModule : IModule
         services.AddScoped<SsoAccountLinks>();
         services.AddScoped<SsoLinkRules>();
 
-        // Single sign-on (D-46): the providers whose ID tokens the API accepts; none until one is configured.
+        // Single sign-on (ADR-015): the providers whose ID tokens the API accepts; none until one is configured.
         services.AddOptions<SsoOptions>()
             .BindConfiguration(nameof(SsoOptions))
             .ValidateDataAnnotations()
@@ -224,7 +224,7 @@ public class IdentityModule : IModule
 
         services.ConfigureJwtAuth();
 
-        // Impersonation only reads over the realtime hub as well (D-44).
+        // Impersonation only reads over the realtime hub as well (ADR-015).
         services.Configure<Microsoft.AspNetCore.SignalR.HubOptions>(o =>
             Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter<ImpersonationHubFilter>(o));
     }
@@ -233,7 +233,7 @@ public class IdentityModule : IModule
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        // ── Impersonation only reads (D-44) ─────────────────────────────
+        // ── Impersonation only reads (ADR-015) ─────────────────────────────
         // A token with act_sub sees what its user sees and changes nothing: every write is refused
         // (403 Identity.ImpersonationReadOnly), except ending the impersonation and the SSE stream token.
         app.Use(async (ctx, next) =>
@@ -286,14 +286,14 @@ public class IdentityModule : IModule
         // filtered to the caller's tenant context (root vs admin set)
         group.MapGetPermissionCatalogEndpoint();
 
-        // service accounts and API keys (D-46)
+        // service accounts and API keys (ADR-015)
         group.MapGetServiceAccountsEndpoint();
         group.MapCreateServiceAccountEndpoint();
         group.MapDeleteServiceAccountEndpoint();
         group.MapCreateApiKeyEndpoint();
         group.MapRevokeApiKeyEndpoint();
 
-        // sign-in policy: a tenant that requires single sign-on (D-46)
+        // sign-in policy: a tenant that requires single sign-on (ADR-015)
         group.MapGetSignInPolicyEndpoint();
         group.MapSetSignInPolicyEndpoint();
 
@@ -365,7 +365,7 @@ public class IdentityModule : IModule
         group.MapApproveImpersonationRequestEndpoint();
         group.MapDenyImpersonationRequestEndpoint();
 
-        // the product admin's actions on a tenant and on accounts (D-44, D-46 of tl-product-ideas)
+        // the product admin's actions on a tenant and on accounts (ADR-015 of tl-product-ideas)
         group.MapRestoreAdminAccessEndpoint();
         group.MapInviteToTenantEndpoint();
         group.MapLockAccountEndpoint();

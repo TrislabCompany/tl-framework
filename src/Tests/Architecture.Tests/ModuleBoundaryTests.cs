@@ -4,7 +4,7 @@ using Xunit;
 namespace Architecture.Tests;
 
 /// <summary>
-/// The module boundary rules of D-45, run with the checks a product runs too (<see cref="ModuleBoundaryChecks"/>
+/// The module boundary rules of ADR-012, run with the checks a product runs too (<see cref="ModuleBoundaryChecks"/>
 /// of the Trislab.Framework.Testing package): a module uses another only through its Contracts, and no module
 /// queries another module's schema.
 /// </summary>

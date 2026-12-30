@@ -527,7 +527,7 @@ public sealed partial class GlobalUserSignInTests
         request.StatusCode.ShouldBe(HttpStatusCode.OK, await request.Content.ReadAsStringAsync());
         var requestId = (await request.Content.ReadFromJsonAsync<JsonElement>(JsonOptions)).GetProperty("id").GetGuid();
 
-        // The user approves in tenant B (D-44), then the operator starts.
+        // The user approves in tenant B (ADR-015), then the operator starts.
         using var target = Bearer((await SignInAsync(user.Email, user.Password, tenantB)).AccessToken!);
         using var approve = await target.PostAsync($"{TestConstants.IdentityBasePath}/impersonation/requests/{requestId}/approve", content: null);
         approve.StatusCode.ShouldBe(HttpStatusCode.OK, await approve.Content.ReadAsStringAsync());

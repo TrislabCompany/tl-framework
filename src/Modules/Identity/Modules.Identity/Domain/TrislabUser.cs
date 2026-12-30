@@ -28,13 +28,13 @@ public class TrislabUser : IdentityUser, IHasDomainEvents
     public string? ObjectId { get; set; }
 
     /// <summary>
-    /// A tenant's machine identity, not a person (D-46 of tl-product-ideas): it has no password and an address that
+    /// A tenant's machine identity, not a person (ADR-015 of tl-product-ideas): it has no password and an address that
     /// receives no mail, belongs to one tenant, signs in only with an API key, and is left out of the people lists.
     /// </summary>
     public bool IsServiceAccount { get; set; }
 
     /// <summary>
-    /// When the product admin locked the account (D-46 of tl-product-ideas), or null. A locked account can't sign in
+    /// When the product admin locked the account (ADR-015 of tl-product-ideas), or null. A locked account can't sign in
     /// or get a token in any tenant and has no permissions. Unlike the lockout after failed sign-ins, it has no end
     /// and a password reset doesn't clear it: only the product admin's unlock does.
     /// </summary>

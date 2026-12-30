@@ -27,7 +27,7 @@ public class MembershipInvitation
     public DateTime? RevokedOnUtc { get; private set; }
     public string? RevokedBy { get; private set; }
 
-    /// <summary>Accepting makes the member an Admin too: the operator's "restore admin access" (D-44).</summary>
+    /// <summary>Accepting makes the member an Admin too: the operator's "restore admin access" (ADR-015).</summary>
     public bool GrantsAdmin { get; private set; }
 
     private MembershipInvitation() { } // EF Core

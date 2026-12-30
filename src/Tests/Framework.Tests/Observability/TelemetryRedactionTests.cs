@@ -7,7 +7,7 @@ using Trislab.Framework.Web.Observability.OpenTelemetry;
 
 namespace Framework.Tests.Observability;
 
-/// <summary>D-48: a span and the OTLP log export never carry an address, an e-mail or a secret.</summary>
+/// <summary>ADR-017: a span and the OTLP log export never carry an address, an e-mail or a secret.</summary>
 public sealed class TelemetryRedactionTests
 {
     [Fact]

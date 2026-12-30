@@ -29,11 +29,11 @@ Modules.Identity.Contracts/  ← public: ICommand/IQuery types, DTOs, events, se
 
 Cross-module communication: through Contracts service interfaces or integration events only. A module owns its schema (the `Schema` constant of its DbContext) and never names another module's. `ModuleBoundaryChecks` in `Trislab.Framework.Testing` enforces both, for the framework and for every product (`docs/modules.md`, "Module boundary checks in a product").
 
-## When code belongs here: the rule of three (D-45)
+## When code belongs here: the rule of three (ADR-012)
 
 A module or building block is added here when three products need it, or when a proposal from tl-product-ideas (`propose-shared-capability`) names three. A need of one or two products stays in each product; the product marks a second use as a candidate. Never move a product's code here on your own: an agent that finds a third use reports what can be shared, what stays in each product as a profile, and what moving it affects (products and their migrations, the `.Contracts` and package API, breaking changes and the version, demo data, translations, `init-product` choices), and waits for a yes.
 
-## The client side of a module (D-45)
+## The client side of a module (ADR-012)
 
 A module's pages are a package too, `@trislabcompany/module-<name>`, built from `packages/` like `framework-ui`. The first are `packages/module-identity` and `packages/module-parties`; Chat and Tickets follow in step 39. Until a module has its package, its pages live in the starters, and the same rules hold there.
 
@@ -46,7 +46,7 @@ A module's pages are a package too, `@trislabcompany/module-<name>`, built from 
 
 Each module package's `src/boundary.test.ts` enforces the imports and that no token is touched; step 42 adds the boundary tests in the starters. A module package also follows `docs/packages.md` (framework-ui as a `file:` link and a peer at the same version).
 
-## Shared cores: a party with profiles (D-45)
+## Shared cores: a party with profiles (ADR-012)
 
 People and organizations that several modules need live in one party module (the `contacts` capability, the `Parties` module: `modules/parties.md`). Other modules keep only a `PartyId` and read the party through `Parties.Contracts`. What a product or module adds (an employee, a member, a client) is a 1:1 profile table keyed by `PartyId` in its own module: never an extra column in the party table and never inheritance. An issued document keeps its own copy of the party, as InvoiceDocuments does with its customer. Changes travel as `PartyUpdated` and `PartyDeleted` integration events (`eventing.md`). Every shared core with product-specific data follows the same pattern.
 
@@ -132,5 +132,5 @@ How to add a setting or a secret, step by step: `configuration.md`.
 - Validate critical options via `IValidatableObject` — `JwtOptions` requires `SigningKey` ≥32 chars for HS256 (an RSA key of ≥2048 bits and a `KeyId` for RS256) and **rejects placeholder strings containing `"replace-with"`**; `DatabaseOptions` rejects empty connection strings.
 - **Tenancy mode** is an option, not a platform setting: `TenancyOptions:Mode` (`Multitenant` default, `SingleTenant`) and `TenancyOptions:SingleTenant:{Id,Name,Country,AdminEmail}`, read by `AddTrislabTenancy()` (`docs/architecture.md`). Code that must read the mode before the host is built uses `TenancyOptions.ReadMode(configuration)`; at run time it reads `IOptions<TenancyOptions>`.
 - **Platform settings** (`DATABASE_URL`, `REDIS_URL`, `MESSAGING_URL`, `S3_*`, the secrets) are mapped onto the options by a product's host, in the starter (`tl-product-saas`, `Platform/PlatformConfiguration.cs`). No package reads those names; a package reads only its options. The test host reads plain configuration.
-- **Fail-fast in every environment** (D-47): every options class validates itself at start (`ValidateOnStart()`), and a missing `DatabaseOptions:ConnectionString`, `JwtOptions:SigningKey` or `FrontendOptions:DefaultOrigin` stops the app and names the key, in Development as in Production. A host registers only what it uses (`TrislabPlatformOptions.EnableFrontendOrigins`; `FrontendOptions` also needs https outside Development).
+- **Fail-fast in every environment** (ADR-016): every options class validates itself at start (`ValidateOnStart()`), and a missing `DatabaseOptions:ConnectionString`, `JwtOptions:SigningKey` or `FrontendOptions:DefaultOrigin` stops the app and names the key, in Development as in Production. A host registers only what it uses (`TrislabPlatformOptions.EnableFrontendOrigins`; `FrontendOptions` also needs https outside Development).
 - Platform composition is one call each: `builder.AddTrislabPlatform(o => { o.Enable... })` (DI) and `app.UseTrislabPlatform(...)` (middleware). Feature flags toggle Caching/Jobs/Mailing/Quotas/Sse/Realtime/OpenTelemetry/CORS/Idempotency.

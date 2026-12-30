@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace Trislab.Framework.Testing;
 
 /// <summary>
-/// The module boundary checks (D-45) a product runs in its architecture tests, on its own modules and on the
+/// The module boundary checks (ADR-012) a product runs in its architecture tests, on its own modules and on the
 /// framework's modules it references: a module uses another module only through its <c>.Contracts</c>, and no
 /// module queries another module's schema. Each check returns one line per problem; the <c>Assert</c> methods
 /// throw a <see cref="ModuleBoundaryException"/> listing all of them.

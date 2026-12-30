@@ -118,7 +118,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const baseUrl = (options.baseUrl ?? "/api/v1").replace(/\/$/, "");
   if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(baseUrl)) {
     // Another origin would get no cookie and would bypass the BFF; a token would then be needed, which the
-    // browser never holds (D-46).
+    // browser never holds (ADR-015).
     throw new Error("The API client calls its own origin only: pass a path such as /api/v1.");
   }
 

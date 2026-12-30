@@ -8,7 +8,7 @@ using Trislab.Framework.Bff;
 namespace Integration.Tests.Tests.Bff;
 
 /// <summary>
-/// D-48: the front end reports its errors to the BFF (<c>POST /bff/client-errors</c>), which logs them. The endpoint
+/// ADR-017: the front end reports its errors to the BFF (<c>POST /bff/client-errors</c>), which logs them. The endpoint
 /// needs the CSRF header, a small JSON body and a rate limit, and a report never puts an e-mail address, a query
 /// string or a forged line into the log. These tests run a BFF alone in memory (no API behind it).
 /// </summary>

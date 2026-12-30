@@ -6,7 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace Trislab.Modules.Identity.Authorization.Jwt;
 
 /// <summary>
-/// The keys that sign and validate access tokens, from <see cref="JwtOptions"/> (D-46 of tl-product-ideas):
+/// The keys that sign and validate access tokens, from <see cref="JwtOptions"/> (ADR-015 of tl-product-ideas):
 /// <list type="bullet">
 /// <item><b>HS256</b> (the default): one shared secret, <see cref="JwtOptions.SigningKey"/>. Enough while only this
 /// API validates its own tokens.</item>

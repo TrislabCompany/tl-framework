@@ -8,7 +8,7 @@ paths:
 
 # Module: Parties
 
-The register of the people and organizations a tenant deals with (the capability `contacts`, D-45): a **party** is a natural person or a legal person, with a name, e-mail, phone, tax number, address and language. Module `Order = 510` (before InvoiceDocuments, which depends on it); routes `/api/v1/parties`; schema `parties`. `TenancyModes.All`.
+The register of the people and organizations a tenant deals with (the capability `contacts`, ADR-012): a **party** is a natural person or a legal person, with a name, e-mail, phone, tax number, address and language. Module `Order = 510` (before InvoiceDocuments, which depends on it); routes `/api/v1/parties`; schema `parties`. `TenancyModes.All`.
 
 **Entities / DbContext:** `Party` (`ISoftDeletable`), `PartiesDbContext : BaseDbContext`, so every row is stamped and filtered by tenant in both modes. Enums are stored as strings. `EmailKey` and `TaxNumberKey` are the e-mail upper-cased and the tax number upper-cased without spaces or dashes: the duplicate check compares them. Changes are audited by the Auditing entity interceptor.
 **Areas:** list and search, get, create, update, delete, duplicates, settings, marketing, do-not-contact, link to a user. Full list: `Features/v1/` or `/scalar`.

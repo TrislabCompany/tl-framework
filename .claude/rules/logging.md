@@ -41,11 +41,11 @@ Build runs with `TreatWarningsAsErrors` — interpolated log calls won't even co
 
 ## Never logged
 
-Secrets, tokens, keys, connection strings, passwords; request and response bodies; e-mail addresses, names, phone numbers, IP addresses. Log the id instead (`{UserId}`, not `{Email}`). The token carries no e-mail, so nothing can add one by accident (D-46). When in doubt, leave it out: a missing field costs a query, a leaked one is a data-protection incident.
+Secrets, tokens, keys, connection strings, passwords; request and response bodies; e-mail addresses, names, phone numbers, IP addresses. Log the id instead (`{UserId}`, not `{Email}`). The token carries no e-mail, so nothing can add one by accident (ADR-015). When in doubt, leave it out: a missing field costs a query, a leaked one is a data-protection incident.
 
 **The redaction policy is the safety net, not the rule** (`PersonalDataRedactor` in `Core/Common`, applied by `AddTrislabLogging`): a property named like personal data (`Email`, `UserEmail`, `Phone`, `IpAddress`, `FirstName`, `DisplayName`, `Password`, `Token`, `ConnectionString`) has its value replaced with `[redacted]`, and an e-mail address inside any text (a value, a path, an exception message) with `[email]`, and the user and password of an address (`https://user:pw@host`) with `[redacted]@`. The same applies to a metric tag or a span tag: **a meter or trace tag never holds an e-mail, a name or an address** (`PersonalDataTraceProcessor` enforces it on every span before an exporter sees it: `client.address` and the peer address are dropped, a query string keeps its parameter names and loses its values, a fragment is cut, a tag named like personal data is dropped, and an e-mail, bearer token or JWT in a text tag is replaced; a metric tag is the code's own rule, pinned for Identity) (`IdentityMetrics` had a `user.email` tag; it has none now). A new personal-data name goes in `PersonalDataRedactor` with a test.
 
-## The log contract in deployed environments (D-48)
+## The log contract in deployed environments (ADR-017)
 
 Every deployed environment writes JSON lines to the console, which the platform collects. `AddTrislabLogging` owns the console sink: **JSON lines** (Serilog's rendered compact format: `@t`, `@m`, `@l` unless Information, `@x`, `@tr`, `@sp` and one field per property) when the platform sets `PLATFORM_ENVIRONMENT`, readable text otherwise (a developer's machine). Each line carries:
 
@@ -60,7 +60,7 @@ Every deployed environment writes JSON lines to the console, which the platform 
 - **A host does not configure the console.** It lists no `Console` sink under `Serilog:WriteTo` (every line would be written twice); its `Serilog` section only sets levels, enrichers and other sinks.
 - The whole console line goes through the redaction policy, so an e-mail in an exception message is replaced too. The OTLP log export sits behind `ExceptionRedactingSink`, which replaces an exception whose text holds an e-mail or a secret with one that carries the redacted text, keeping the original type in its message ("System.InvalidOperationException: ...") and in the property `exception.original_type`; its properties are redacted by the same enricher.
 
-## Metrics and traces per module (D-48)
+## Metrics and traces per module (ADR-017)
 
 Every module has a `Meter` and an `ActivitySource` named `Trislab.Modules.<Name>`, where `<Name>` is the module type's name without `Module` (`IdentityModule` is `Identity`, in the assembly `Trislab.Modules.Identity`; `ModuleTelemetryTests` pins both). **The module loader makes and registers them** (`ModuleLoader.AddModules` registers `ModuleTelemetryRegistry`; `AddTrislabOpenTelemetry` listens to exactly its names): a module never lists its meter in `OpenTelemetryOptions` or in a host's config, and never calls `AddMeter` or `AddSource` itself.
 
@@ -68,7 +68,7 @@ Every module has a `Meter` and an `ActivitySource` named `Trislab.Modules.<Name>
 - A module that creates its meter by hand (a static `Meter`, or `IMeterFactory`) names it `Trislab.Modules.<Name>` too, with a `MeterName` constant; `ModuleTelemetryTests` fails on any other name.
 - A module counts what it does (documents issued, messages sent, jobs run), tagged by tenant where that is safe. Instrument names are `tl.<module>.<what>` in lower case; a counter's tags are a few ids or enums, never a user, an e-mail or an address.
 
-## Audit or log (D-48)
+## Audit or log (ADR-017)
 
 - **Audit** (`modules/auditing.md`): who changed what, for the customer, readable in the app and kept as the product's retention says. Every security event is audited; so is every change a tenant admin needs to account for.
 - **Log:** what the system did, for running it. A log line is never the only record of a change a customer may ask about.

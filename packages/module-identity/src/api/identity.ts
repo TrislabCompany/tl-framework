@@ -114,7 +114,7 @@ export async function setProfileImage(imageUrl: string | null): Promise<void> {
  */
 export type MeDto = Schemas.MeDto;
 
-/** Who the signed-in user is in the token's tenant; the access token carries only ids (D-46). */
+/** Who the signed-in user is in the token's tenant; the access token carries only ids (ADR-015). */
 export async function getMe(): Promise<MeDto> {
   return apiFetch<MeDto>(`/identity/me`);
 }
@@ -358,7 +358,7 @@ export async function removeUserFromGroup(groupId: string, userId: string): Prom
 
 // The API's types come from its OpenAPI document (src/api/generated/schema.d.ts, scripts/api-contract.mjs).
 
-// Impersonation only reads and needs the user's approval (the framework's D-44 rule): the actor requests access
+// Impersonation only reads and needs the user's approval (the framework's ADR-015 rule): the actor requests access
 // with a reason, the user approves or denies it here, and only an approved request starts, once. The user can
 // deny it at any time, which also ends the impersonation it started.
 

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Trislab.Framework.Bff;
 
 /// <summary>
-/// The backend-for-frontend of one front end (D-46 of tl-product-ideas), bound from the <c>Bff</c> section.
+/// The backend-for-frontend of one front end (ADR-015 of tl-product-ideas), bound from the <c>Bff</c> section.
 /// </summary>
 public sealed class BffOptions : IValidatableObject
 {
@@ -42,12 +42,12 @@ public sealed class BffOptions : IValidatableObject
     ];
 
     /// <summary>
-    /// Impersonation (D-44, D-46): the BFF keeps an impersonation's token in the session and hands it to another
+    /// Impersonation (ADR-015): the BFF keeps an impersonation's token in the session and hands it to another
     /// app with a one-time code. The routes of the start and the end are recognised, not just forwarded.
     /// </summary>
     public BffImpersonationOptions Impersonation { get; } = new();
 
-    /// <summary>The endpoint that takes the front end's errors (<c>POST /bff/client-errors</c>), D-48.</summary>
+    /// <summary>The endpoint that takes the front end's errors (<c>POST /bff/client-errors</c>), ADR-017.</summary>
     public BffClientErrorOptions ClientErrors { get; } = new();
 
     /// <summary>The API's refresh route: the BFF refreshes, so a browser session never calls it.</summary>
@@ -145,7 +145,7 @@ public sealed class BffOptions : IValidatableObject
 }
 
 /// <summary>
-/// The front end's error reports (D-48): the browser posts an error to the BFF, which logs it with the app's name. The
+/// The front end's error reports (ADR-017): the browser posts an error to the BFF, which logs it with the app's name. The
 /// endpoint is anonymous (a page that fails before sign-in is worth knowing about), so it needs the CSRF header, takes a
 /// small body only, and is rate limited per client and in total.
 /// </summary>

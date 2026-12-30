@@ -18,7 +18,7 @@ public sealed class IdentityMetrics : IDisposable
             description: "Number of tokens generated");
     }
 
-    /// <summary>Counts a token issued. No tag: a metric never carries a user, an e-mail or an address (D-48).</summary>
+    /// <summary>Counts a token issued. No tag: a metric never carries a user, an e-mail or an address (ADR-017).</summary>
     public void TokenGenerated()
     {
         _tokensGenerated.Add(1);

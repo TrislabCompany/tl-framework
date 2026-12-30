@@ -15,7 +15,7 @@ using Trislab.Framework.Web.Cors;
 namespace Integration.Tests.Tests.Health;
 
 /// <summary>
-/// D-47: options that only some hosts register (a message broker, S3, the BFF, Turnstile) are validated at start too.
+/// ADR-016: options that only some hosts register (a message broker, S3, the BFF, Turnstile) are validated at start too.
 /// The test host does not enable them, so each registration path is built here. A guard scans the sources for every
 /// <c>AddOptions&lt;XxxOptions&gt;</c> and fails on one that neither the test host nor a path below covers.
 /// </summary>

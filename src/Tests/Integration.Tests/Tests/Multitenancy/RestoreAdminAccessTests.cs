@@ -8,7 +8,7 @@ using Integration.Tests.Infrastructure;
 namespace Integration.Tests.Tests.Multitenancy;
 
 /// <summary>
-/// D-44: a platform operator gives a tenant an Admin again, after checking with the customer. An active member
+/// ADR-015: a platform operator gives a tenant an Admin again, after checking with the customer. An active member
 /// becomes Admin, or the address is invited as Admin; the tenant's active Admins are told by e-mail. Nothing
 /// else changes, and only root may do it.
 /// </summary>

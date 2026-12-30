@@ -4,7 +4,7 @@ using System.Diagnostics.Metrics;
 namespace Trislab.Framework.Web.Modules;
 
 /// <summary>
-/// The meter and the trace source of one module (D-48), both named <c>Trislab.Modules.&lt;Name&gt;</c>. The module
+/// The meter and the trace source of one module (ADR-017), both named <c>Trislab.Modules.&lt;Name&gt;</c>. The module
 /// loader creates and registers one per module, so a module never registers its own by hand; a module asks for it
 /// through <see cref="ModuleTelemetryRegistry"/> and adds its own counters to <see cref="Meter"/>. A counter never
 /// carries personal data: no e-mail, no name, no address (<c>PersonalDataRedactor</c>); a tenant id is allowed.

@@ -8,7 +8,7 @@ using Trislab.Modules.Identity.Contracts.DTOs;
 namespace Integration.Tests.Tests.Authentication;
 
 /// <summary>
-/// The access token carries only ids (D-46 of tl-product-ideas): no e-mail, name, language or role. A front end
+/// The access token carries only ids (ADR-015 of tl-product-ideas): no e-mail, name, language or role. A front end
 /// reads who the user is from <c>GET /identity/me</c>, which follows a role change at once and is announced by the
 /// realtime event <c>UserInfoChanged</c>.
 /// </summary>
@@ -70,7 +70,7 @@ public sealed class SlimTokenTests
         var user = await TestUsers.InviteAndAcceptAsync(_factory, admin, "slimtoken", "Slim", "Token");
         var roleName = $"SlimRole-{Guid.NewGuid().ToString("N")[..8]}";
         using var role = await admin.PostAsJsonAsync($"{TestConstants.IdentityBasePath}/roles",
-            new { id = string.Empty, name = roleName, description = "D-46" });
+            new { id = string.Empty, name = roleName, description = "ADR-015" });
         role.IsSuccessStatusCode.ShouldBeTrue(await role.Content.ReadAsStringAsync());
 
         var token = await _auth.GetTokenAsync(user.Email, user.Password, _factory.TenantId);
@@ -99,7 +99,7 @@ public sealed class SlimTokenTests
 
     internal static void AssertSlim(string accessToken)
     {
-        accessToken.Length.ShouldBeLessThanOrEqualTo(MaxTokenLength, "the access token grew; keep it to ids (D-46)");
+        accessToken.Length.ShouldBeLessThanOrEqualTo(MaxTokenLength, "the access token grew; keep it to ids (ADR-015)");
         var types = new JwtSecurityTokenHandler().ReadJwtToken(accessToken).Claims.Select(c => c.Type).ToList();
         types.ShouldBeSubsetOf(AllowedClaims);
         types.ShouldBeUnique();

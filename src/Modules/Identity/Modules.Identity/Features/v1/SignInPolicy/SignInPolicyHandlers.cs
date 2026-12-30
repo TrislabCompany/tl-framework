@@ -30,7 +30,7 @@ public sealed class GetSignInPolicyQueryHandler(
 }
 
 /// <summary>
-/// Sets the current tenant's sign-in policy (D-46 of tl-product-ideas). Requiring a provider needs a session signed in
+/// Sets the current tenant's sign-in policy (ADR-015 of tl-product-ideas). Requiring a provider needs a session signed in
 /// by it: an administrator never locks the tenant against themselves, and the provider is known to work. Then every
 /// session of the tenant signed in otherwise is revoked, and ends at its next refresh. The change is audited.
 /// </summary>

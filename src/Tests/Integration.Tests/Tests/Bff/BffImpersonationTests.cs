@@ -14,7 +14,7 @@ using Trislab.Modules.Identity.Data;
 namespace Integration.Tests.Tests.Bff;
 
 /// <summary>
-/// D-46 of tl-product-ideas: an impersonation never puts a token in the browser. The admin console's BFF keeps it in
+/// ADR-015 of tl-product-ideas: an impersonation never puts a token in the browser. The admin console's BFF keeps it in
 /// its session, hands it to the dashboard's BFF with a one-time code, and ending it ends both. These tests run two
 /// real BFFs in memory in front of the test API.
 /// </summary>

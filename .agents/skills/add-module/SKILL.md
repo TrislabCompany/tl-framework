@@ -13,7 +13,7 @@ High-ceremony. The part people get wrong is **registration — a module must be 
 
 A new module has its own domain entities and is a distinct bounded context. An operation in an existing domain is a feature: use `add-feature` instead.
 
-## Step 0 — Data model first (D-51)
+## Step 0 — Data model first (ADR-032)
 
 Before any code, draft `src/Modules/{Name}/data-model.md` in business terms (sections in `docs/modules.md`, "The data model file"): the entities, and for each field its shared name, kind of value, meaning, whether it is required, and the demo data. Use the shared field names (`docs/field-names.md`) and reuse a name that already exists. Ask the person only what is unclear, then show the draft and build after a yes. `Architecture.Tests` fails a module without the file. Never add a new module to `data-model-allowlist.txt`.
 

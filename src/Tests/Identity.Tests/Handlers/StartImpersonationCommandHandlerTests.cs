@@ -18,7 +18,7 @@ public sealed class StartImpersonationCommandHandlerTests
     [Fact]
     public void ImpersonationClaims_keeps_the_targets_ids_and_injects_the_actor()
     {
-        // Arrange — the target's token claims: only ids (D-46). The product admin's language comes from no claim:
+        // Arrange — the target's token claims: only ids (ADR-015). The product admin's language comes from no claim:
         // the locale source skips an impersonated request.
         var actorUserId = Guid.NewGuid().ToString();
         var targetClaims = new List<Claim>

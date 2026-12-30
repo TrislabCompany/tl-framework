@@ -4,7 +4,7 @@ using Xunit;
 namespace Architecture.Tests;
 
 /// <summary>
-/// D-51: every module has a data model file, agreed before it was built, run with the check a product runs too
+/// ADR-032: every module has a data model file, agreed before it was built, run with the check a product runs too
 /// (<see cref="ModuleDataModelChecks"/> of the Trislab.Framework.Testing package). Today's modules without the
 /// file are on <c>data-model-allowlist.txt</c>, which only shrinks.
 /// </summary>

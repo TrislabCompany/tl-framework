@@ -18,7 +18,7 @@ using NSubstitute;
 namespace Identity.Tests.Authorization;
 
 /// <summary>
-/// The signer setting (D-46 of tl-product-ideas): HS256 with one secret by default, RS256 with a key id when
+/// The signer setting (ADR-015 of tl-product-ideas): HS256 with one secret by default, RS256 with a key id when
 /// another service has to validate tokens, earlier keys kept for rotation, and only the configured algorithm
 /// accepted. Tokens are validated with the parameters the API itself uses.
 /// </summary>

@@ -11,7 +11,7 @@ using Trislab.Modules.Identity.Data;
 namespace Integration.Tests.Tests.Authentication;
 
 /// <summary>
-/// D-46 of tl-product-ideas: a tenant can require single sign-on. Then a password opens it no more (sign-in, tenant
+/// ADR-015 of tl-product-ideas: a tenant can require single sign-on. Then a password opens it no more (sign-in, tenant
 /// choice, refresh), and a new member accepts the invitation with the provider's sign-in instead of a password. Only a
 /// session signed in by the provider can require it, so an administrator never locks the tenant against themselves.
 /// Each test has tenants of its own: requiring SSO in the shared root tenant would close it to every other test.

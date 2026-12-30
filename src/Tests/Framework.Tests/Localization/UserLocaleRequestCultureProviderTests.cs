@@ -128,7 +128,7 @@ public sealed class UserLocaleRequestCultureProviderTests
                 + "number and date rendering for every endpoint in the request.");
     }
 
-    // The user's chosen locale comes from the user store (cached), never from the token (D-46).
+    // The user's chosen locale comes from the user store (cached), never from the token (ADR-015).
     private sealed class FixedLocale(string locale) : IUserLocaleSource
     {
         public ValueTask<string?> GetLocaleAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>

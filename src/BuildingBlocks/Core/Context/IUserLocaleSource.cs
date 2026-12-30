@@ -4,7 +4,7 @@ namespace Trislab.Framework.Core.Context;
 
 /// <summary>
 /// The language the signed-in user chose, read from the user store (cached), never from the access token: the
-/// token carries only ids (D-46 of tl-product-ideas). The Identity module implements it; a host without it falls
+/// token carries only ids (ADR-015 of tl-product-ideas). The Identity module implements it; a host without it falls
 /// through to the browser's language.
 /// </summary>
 public interface IUserLocaleSource

@@ -29,7 +29,7 @@ using Trislab.Modules.Parties.Services;
 namespace Trislab.Modules.Parties;
 
 /// <summary>
-/// The register of the people and organizations a tenant deals with (D-45). Other modules keep only a
+/// The register of the people and organizations a tenant deals with (ADR-012). Other modules keep only a
 /// <c>PartyId</c> and read the party through <see cref="IPartyReader"/>; what they know about a party is a 1:1
 /// profile keyed by <c>PartyId</c> in their own tables. Loads before the modules that depend on it.
 /// </summary>

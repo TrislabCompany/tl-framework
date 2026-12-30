@@ -4,7 +4,7 @@ using Trislab.Modules.Identity.Services;
 namespace Identity.Tests.Services;
 
 /// <summary>
-/// The access token carries only ids (D-46 of tl-product-ideas): the token id, the user, the tenant and the
+/// The access token carries only ids (ADR-015 of tl-product-ideas): the token id, the user, the tenant and the
 /// security stamp. The e-mail, the names, the phone, the image and the language stay in the user store.
 /// </summary>
 public sealed class CreateBasicClaimsTests

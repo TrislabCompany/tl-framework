@@ -1,6 +1,6 @@
 # Shared field names
 
-D-51 (tl-product-ideas): the same thing has the same name in the framework, the starters and every product. Before a data model uses a field, look here; reuse the name and kind of value, or add a row in the same pull request that adds the field. A field that is specific to one product stays in that product's `data-model.md` and is added here only when a second module needs it.
+ADR-032 (tl-product-ideas): the same thing has the same name in the framework, the starters and every product. Before a data model uses a field, look here; reuse the name and kind of value, or add a row in the same pull request that adds the field. A field that is specific to one product stays in that product's `data-model.md` and is added here only when a second module needs it.
 
 Kinds of value: text, number, money, date, date and time, yes/no, a choice from a list, a link to another record. The code type is the module's choice; the kind is what a person sees.
 

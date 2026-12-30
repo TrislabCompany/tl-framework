@@ -232,7 +232,7 @@ public sealed class TenantThemeTests : IAsyncLifetime
     public async Task UpdateTheme_Should_NotLeakAcrossTenants_When_RootOperatorReadsThroughHeader()
     {
         // Arrange — tenant A's own admin sets a distinctive primary color. The root operator only reads
-        // inside a tenant (D-44), so the write is the tenant's.
+        // inside a tenant (ADR-015), so the write is the tenant's.
         var rootToken = await _auth.GetRootAdminTokenAsync();
         const string marker = "#9911AA";
 

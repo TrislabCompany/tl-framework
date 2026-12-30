@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Trislab.Modules.Identity.Contracts.v1.Impersonation;
 
-/// <summary>An operator's request to impersonate a user, and the user's answer (D-44).</summary>
+/// <summary>An operator's request to impersonate a user, and the user's answer (ADR-015).</summary>
 public sealed record ImpersonationRequestDto(
     Guid Id,
     string ActorUserId,
