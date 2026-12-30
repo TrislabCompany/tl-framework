@@ -1,6 +1,10 @@
 {
-  "_generated": "Generated from `tl-product-ideas` (kits/*/kit.yaml), do not edit here.",
+  "_generated": "Generated from `tl-framework, tl-product-ideas` (kits/*/kit.yaml), do not edit here.",
   "mcpServers": {
+    "microsoft-learn": {
+      "type": "http",
+      "url": "https://learn.microsoft.com/api/mcp"
+    },
     "playwright": {
       "command": "npx",
       "args": [

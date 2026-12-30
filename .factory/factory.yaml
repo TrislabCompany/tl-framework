@@ -8,7 +8,7 @@ headquarters: tl-product-ideas
 
 # The GitHub logins of the team factory-owners: only their answer to a UAT counts. A list here, and not the team, because
 # the checks of a pull request cannot read an organisation's teams.
-owners: [tl-janskof]
+owners: [tl-janskof, trislabinfo]
 
 # How many heavy runs (integration tests, browser suites, image builds) may run at once on this computer.
 slots: 2
