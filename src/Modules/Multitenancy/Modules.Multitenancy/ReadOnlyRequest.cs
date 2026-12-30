@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Trislab.Modules.Multitenancy;
 
 /// <summary>
-/// What a root operator may send while reading inside another tenant through the <c>tenant</c> header (D-44):
+/// What a root operator may send while reading inside another tenant through the <c>tenant</c> header (ADR-015):
 /// the safe methods, and the few POST endpoints that change no data. Routing runs before module middleware,
 /// so the matched endpoint is known here.
 /// </summary>

@@ -3,7 +3,7 @@ milestone: m3
 title: Framework index for AI agents
 steps: [0.2.10, 0.2.11]
 fixes: []
-decisions: [D-45]
+decisions: [ADR-012]
 ---
 
 # M3 Framework index for AI agents

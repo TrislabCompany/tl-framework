@@ -4,7 +4,7 @@ namespace Trislab.Modules.InvoiceDocuments.Domain;
 
 /// <summary>
 /// What InvoiceDocuments knows about a party that it invoices: a 1:1 profile keyed by the <c>PartyId</c> of the
-/// Parties module (D-45). The name, address, tax number and e-mail live on the party and are read through
+/// Parties module (ADR-012). The name, address, tax number and e-mail live on the party and are read through
 /// <c>IPartyReader</c>; an issued document keeps its own copy of them (<see cref="DocumentParty"/>).
 /// </summary>
 public sealed class CustomerProfile : AggregateRoot<Guid>

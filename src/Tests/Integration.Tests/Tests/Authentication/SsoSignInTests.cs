@@ -10,7 +10,7 @@ using Trislab.Modules.Identity.Data;
 namespace Integration.Tests.Tests.Authentication;
 
 /// <summary>
-/// D-46 of tl-product-ideas: single sign-on. The BFF sends the provider's ID token to <c>POST /token/sso</c>; the
+/// ADR-015 of tl-product-ideas: single sign-on. The BFF sends the provider's ID token to <c>POST /token/sso</c>; the
 /// API signs in only with a valid, fresh, unused token, links the account by a verified e-mail address at the first
 /// sign-in and by the provider's subject after that, and never creates an account.
 /// </summary>

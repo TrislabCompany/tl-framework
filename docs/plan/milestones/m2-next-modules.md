@@ -3,7 +3,7 @@ milestone: m2
 title: Payments, chat, tickets, presentation pages and own code
 steps: [0.2.5, 0.2.6, 0.2.7, 0.2.8]
 fixes: []
-decisions: [D-02, D-05, D-39, D-44, D-55]
+decisions: [ADR-002, ADR-007, ADR-011, ADR-015, ADR-009]
 ---
 
 # M2 Payments, chat, tickets, presentation pages and own code

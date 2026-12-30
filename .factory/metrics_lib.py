@@ -94,7 +94,7 @@ def by_bot(author, branch, conf):
 def pull(repo, node, conf):
     """`empty` is the commit that a session opened its draft with, or None."""
     ready, branch = node["timelineItems"]["nodes"], node["headRefName"]
-    step, final, _ = G.step_of({"number": node["number"], "body": node["body"], "branch": branch})
+    step, final, _ = G.step_of({"number": node["number"], "title": node.get("title"), "body": node["body"], "branch": branch})
     first = [n["commit"] for n in node["start"]["nodes"]]
     return {"repo": repo, "number": node["number"], "branch": branch, "bot": by_bot(node["author"], branch, conf),
             "step": step, "final": final,

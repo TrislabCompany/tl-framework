@@ -13,6 +13,7 @@ import tempfile
 import gates_lib
 import github_lib as G
 
+RECORDS_BRANCH = "records-"
 VERIFIER_APP = "trislab-verifier[bot]"
 CI_OK = G.GREEN
 PASSES = {"behind": 0, "ci": [("-", "SUCCESS")], "main_green": True, "touched": [], "person": [],
@@ -34,13 +35,106 @@ def reasons(pull, conf, switch, facts):
         why.append("CI is not green on its head" + (" (no check has run)" if not facts["ci"] else ""))
     if not facts["main_green"]:
         why.append("main is not green")
-    if not any(c == "verifier" and s == "success" and who == VERIFIER_APP for c, s, who in facts["statuses"]):
+    records = "records" in facts  # `factory records` writes these: the plan's check judges them, not a verifier
+    if records:
+        why += facts["records"]
+    elif not _verified(facts["statuses"]):
         why.append(f"no green `verifier` status posted by {VERIFIER_APP}")
     if facts["touched"]:
         why.append("it touches a path that a person owns: " + ", ".join(facts["touched"][:3]))
     if facts["person"]:
         why.append("a person decides: " + "; ".join(facts["person"][:3]))
     return why
+
+
+def _verified(statuses):
+    return any(c == "verifier" and s == "success" and who == VERIFIER_APP for c, s, who in statuses)
+
+
+def merge_reasons(repo, pull, conf, switch, facts):
+    """Why `factory merge` does not hand a pull request to the merge queue; [] when it may. `facts`: ci [(check, answer)],
+    main_red [check], statuses, touched [path] or None when the repository has no gates.yaml, window (text or None)."""
+    why = []
+    if (switch or "").strip().lower() != "on":
+        why.append("FACTORY_AUTO_MERGE is not on")
+    if repo in conf["person_merges"]:
+        why.append(f"a person merges everything in {repo}")
+    if repo == conf["headquarters"]:
+        why.append(f"{repo} has no merge queue: its auto-merge workflow merges")
+    if pull["draft"]:
+        why.append("it is a draft")
+    if pull["author"] not in conf["auto_merge_authors"]:
+        why.append(f"opened by {pull['author']}, not by the factory")
+    ci = [(name.split(" / ")[-1], answer) for name, answer in facts["ci"]]  # two workflows may name a check alike
+    bad = sorted({n for n, a in ci if a not in CI_OK})
+    if bad or not ci:
+        why.append("CI is not green on its head: " + (", ".join(bad) if bad else "no check has run"))
+    proof = (conf.get("proof_checks") or {}).get(repo) or conf["acceptance_check"]
+    proven = [a for n, a in ci if n == proof]
+    if not proven or any(a != "SUCCESS" for a in proven):
+        why.append(f"the check `{proof}` has not passed")
+    if not _verified(facts["statuses"]):
+        why.append(f"no green `verifier` status posted by {VERIFIER_APP}")
+    if pull.get("mergeable") is False:
+        why.append("it conflicts with main")
+    if facts["main_red"] and "fix-main" not in pull["labels"]:
+        why.append("main is red: " + ", ".join(facts["main_red"][:3]))
+    if facts["touched"] is None:
+        why.append("the repository has no .factory/gates.yaml, so nothing says what a person owns")
+    elif facts["touched"]:
+        why.append("it touches a path that a person owns: " + ", ".join(facts["touched"][:3]))
+    if facts["window"]:
+        why.append(facts["window"])
+    return why
+
+
+def red_checks(gh, repo, conf):
+    """The red checks of main's head. A check that still runs is not red."""
+    return sorted(n for n, a in gh.checks(repo, gh.head(repo))
+                  if a in G.RED and n.split(" / ")[-1] not in conf["breaker"]["ignore_checks"])
+
+
+def hand_over(repo, number, conf, gh, window=None, switch=None, dry=False):
+    """(line, done): `factory merge`. `window(repo, task)` says why a release window holds the task's merge."""
+    pull = gh.verify_pull(repo, number)
+    if switch is None:
+        switch = gh.variable(conf["headquarters"], "FACTORY_AUTO_MERGE")
+    text = gh.file(repo, ".factory/gates.yaml")
+    task = G.step_of({"number": number, "branch": pull["branch"], "title": pull["title"], "body": pull["body"]})[0]
+    facts = {"ci": [(n, a) for n, a in gh.checks(repo, pull["head"])
+                    if n.split(" / ")[-1] not in conf["breaker"]["ignore_checks"]],
+             "main_red": red_checks(gh, repo, conf), "statuses": gh.statuses(repo, pull["head"]),
+             "touched": [f for f, _ in gates_lib.owned(gates_lib.load(text)[1], gh.pull_files(repo, number))]
+                        if text else None,
+             "window": window(repo, task) if window and task else None}
+    why = merge_reasons(repo, pull, conf, switch, facts)
+    if why:
+        return f"{repo}#{number}: not handed over, " + "; ".join(why), False
+    if pull.get("auto"):
+        return f"{repo}#{number}: it is with the merge queue already", False
+    if dry:
+        return f"{repo}#{number}: would hand it to the merge queue (dry run)", False
+    gh.hand_over(repo, pull["id"])
+    return f"{repo}#{number}: handed to the merge queue", True
+
+
+def _records_facts(folder, repo, pull, gh, run):
+    """Why the pull request is not a true records change. main's checker judges the pull request's files as data."""
+    import records_lib as R
+
+    def show(ref, path):
+        r = run(["git", "-C", folder, "show", f"{ref}:{path}"], capture_output=True, text=True, encoding="utf-8",
+                timeout=60)
+        return r.stdout if r.returncode == 0 else None
+    changes = {p: (show("origin/main", p), show(pull["head"], p)) for p in gh.pull_files(repo, pull["number"])}
+    why = R.not_records(changes)
+    if why:
+        return why
+    r = run(["python", os.path.join(folder, ".factory", "factory.py"), "plan", "check", "--base", "origin/main"],
+            capture_output=True, text=True, encoding="utf-8", timeout=600)
+    if r.returncode:
+        return ["`factory plan check --base` fails: " + " ".join((r.stdout + r.stderr).split())[-300:]]
+    return []
 
 
 def gather(repo, pull, conf, gh, trusted, entries, run=subprocess.run):
@@ -52,7 +146,10 @@ def gather(repo, pull, conf, gh, trusted, entries, run=subprocess.run):
     facts = {"behind": gh.behind(repo, head), "ci": ci, "main_green": all(a in CI_OK for _, a in main),
              "statuses": gh.statuses(repo, head),
              "touched": [f for f, _ in gates_lib.owned(entries, gh.pull_files(repo, pull["number"]))], "person": []}
-    if facts["touched"]:
+    records = pull.get("branch", "").startswith(RECORDS_BRANCH)
+    if records:
+        facts["touched"] = []  # the plan and the evidence are a person's, but for exactly these fields
+    elif facts["touched"]:
         return facts  # it waits anyway
     folder = tempfile.mkdtemp(prefix="auto-merge-")
     try:
@@ -61,8 +158,12 @@ def gather(repo, pull, conf, gh, trusted, entries, run=subprocess.run):
                     ["git", "-C", folder, "checkout", "-q", head]):
             run(cmd, check=True, capture_output=True, timeout=300)
         shutil.rmtree(os.path.join(folder, ".factory"), ignore_errors=True)  # main's checker, never the pull request's
+        # a records check compares the tree with main, so there nothing of main's .factory may be left out
         shutil.copytree(os.path.join(trusted, ".factory"), os.path.join(folder, ".factory"),
-                        ignore=shutil.ignore_patterns("__pycache__", "tests", "log"))
+                        ignore=shutil.ignore_patterns("__pycache__", "log", *([] if records else ["tests"])))
+        if records:
+            facts["records"] = _records_facts(folder, repo, pull, gh, run)
+            return facts
         r = run(["python", os.path.join(folder, ".factory", "factory.py"), "check"], capture_output=True, text=True,
                 encoding="utf-8", timeout=600)
         out = r.stdout.splitlines()
@@ -76,7 +177,10 @@ def gather(repo, pull, conf, gh, trusted, entries, run=subprocess.run):
 
 def auto_merge(repo, conf, gh, trusted, entries, gather=gather):
     """(lines, failed): every open pull request is judged, and those with no reason against them are merged."""
-    switch, out, failed = gh.variable(repo, "FACTORY_AUTO_MERGE"), [], False
+    # A workflow's own token may not read a variable through the API, so the workflow hands the value in.
+    switch, out, failed = os.environ.get("FACTORY_AUTO_MERGE"), [], False
+    if switch is None:
+        switch = gh.variable(repo, "FACTORY_AUTO_MERGE")
     for p in gh.open_pulls(repo):
         pull = gh.verify_pull(repo, p["number"])
         why = reasons(pull, conf, switch, PASSES)  # the cheap reasons first: no clone for a draft or a switch that is off

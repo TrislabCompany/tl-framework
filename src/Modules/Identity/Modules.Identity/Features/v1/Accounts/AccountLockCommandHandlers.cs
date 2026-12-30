@@ -34,7 +34,7 @@ public sealed class UnlockAccountCommandValidator : AbstractValidator<UnlockAcco
 }
 
 /// <summary>
-/// The product admin's lock of a global account (D-46 of tl-product-ideas). The account is global, so it is read past
+/// The product admin's lock of a global account (ADR-015 of tl-product-ideas). The account is global, so it is read past
 /// the membership filter; the lock holds in every tenant.
 /// </summary>
 public sealed partial class LockAccountCommandHandler(

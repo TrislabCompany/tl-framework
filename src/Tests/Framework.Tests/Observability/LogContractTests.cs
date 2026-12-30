@@ -11,7 +11,7 @@ using Trislab.Framework.Web.Observability.Logging.Serilog;
 namespace Framework.Tests.Observability;
 
 /// <summary>
-/// D-48: in a deployed environment the console writes JSON lines with the environment and the stamp, the trace id, and
+/// ADR-017: in a deployed environment the console writes JSON lines with the environment and the stamp, the trace id, and
 /// no personal data. The console is process-wide, so these tests never run together with another that writes to it.
 /// </summary>
 [Collection("Console")]

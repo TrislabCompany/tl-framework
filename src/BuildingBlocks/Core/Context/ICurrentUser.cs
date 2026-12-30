@@ -4,7 +4,7 @@ namespace Trislab.Framework.Core.Context;
 
 /// <summary>
 /// The signed-in user of the current request: their id, tenant and claims. The access token carries only ids
-/// (D-46 of tl-product-ideas): a name, an e-mail or the roles come from the Identity module (<c>IIdentityService</c>,
+/// (ADR-015 of tl-product-ideas): a name, an e-mail or the roles come from the Identity module (<c>IIdentityService</c>,
 /// <c>GET /identity/me</c>), never from here.
 /// </summary>
 public interface ICurrentUser

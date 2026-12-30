@@ -3,7 +3,7 @@ milestone: m1
 title: Upgrades by agents, the next features and their release
 steps: [0.2.1, 0.2.2, 0.2.3, 0.2.4]
 fixes: []
-decisions: [D-39, D-45, D-53]
+decisions: [ADR-023, ADR-012]
 ---
 
 # M1 Upgrades by agents, the next features and their release
@@ -33,4 +33,4 @@ After it, a framework release reaches the starters by agents, and it holds docum
 
 ## Open questions
 
-0.2.2 and 0.2.3 are built in the framework only once three products need them (decisions D-45, D-53). Whether they stay in this milestone before that is for the person who approves it.
+0.2.2 and 0.2.3 are built in the framework only once three products need them (decision ADR-012). Whether they stay in this milestone before that is for the person who approves it.

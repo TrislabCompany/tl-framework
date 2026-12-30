@@ -1,5 +1,5 @@
 # Generated from `tl-product-ideas` (.factory/gates_lib.py), do not edit here.
-"""The paths that a person owns (docs/v3/quality-gates.md section 4, D-59).
+"""The paths that a person owns (docs/v3/quality-gates.md section 4, ADR-034).
 
 `gates.yaml` is the one list. `CODEOWNERS` is generated from it, `factory check` fails when they differ, and
 `factory gates` says which of a pull request's files are on the list: those wait for a person.

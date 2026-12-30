@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Trislab.Modules.Identity.Features.v1.Tokens.Sso;
 
 /// <summary>
-/// Signs a user in with a provider's ID token (D-46 of tl-product-ideas), in this order:
+/// Signs a user in with a provider's ID token (ADR-015 of tl-product-ideas), in this order:
 /// <list type="number">
 /// <item>The token must be valid and fresh (<see cref="SsoTokenValidator"/>).</item>
 /// <item>The account is the one linked to the provider's subject, or at the first sign-in the one with the token's

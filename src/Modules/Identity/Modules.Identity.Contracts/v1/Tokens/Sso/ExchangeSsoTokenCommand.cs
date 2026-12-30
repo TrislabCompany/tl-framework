@@ -5,7 +5,7 @@ using Mediator;
 namespace Trislab.Modules.Identity.Contracts.v1.Tokens.Sso;
 
 /// <summary>
-/// Sign in with single sign-on (D-46 of tl-product-ideas): the front end's BFF ran the OpenID Connect code flow
+/// Sign in with single sign-on (ADR-015 of tl-product-ideas): the front end's BFF ran the OpenID Connect code flow
 /// with the identity provider and sends its ID token. The answer is the one of a password sign-in: tokens for a
 /// tenant, or the list to choose from.
 /// </summary>

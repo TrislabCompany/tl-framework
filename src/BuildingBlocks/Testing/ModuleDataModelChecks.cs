@@ -3,7 +3,7 @@ using System.Reflection;
 namespace Trislab.Framework.Testing;
 
 /// <summary>
-/// The data model check (D-51) a product runs in its architecture tests, next to <see cref="ModuleBoundaryChecks"/>:
+/// The data model check (ADR-032) a product runs in its architecture tests, next to <see cref="ModuleBoundaryChecks"/>:
 /// every module has a data model file, <c>data-model.md</c>, in its folder under the modules root
 /// (<c>&lt;modulesRoot&gt;/&lt;Name&gt;/data-model.md</c>), agreed before the module was built. The file has the
 /// sections <c>## Entities</c> and <c>## Demo data</c> (see docs/modules.md, "The data model file"). A module
@@ -72,7 +72,7 @@ public static class ModuleDataModelChecks
             {
                 if (!listed)
                 {
-                    problems.Add($"The module '{name}' has no data model file '{name}/{FileName}'. Draft it in business terms and get a yes before the build (D-51, the add-module skill).");
+                    problems.Add($"The module '{name}' has no data model file '{name}/{FileName}'. Draft it in business terms and get a yes before the build (ADR-032, the add-module skill).");
                 }
 
                 continue;

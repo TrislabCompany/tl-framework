@@ -4,7 +4,7 @@ using Trislab.Modules.Identity.Contracts.v1.Impersonation;
 namespace Trislab.Modules.Identity.Domain;
 
 /// <summary>
-/// An operator's request to impersonate one user, which that user approves or denies (D-44). Only an approved,
+/// An operator's request to impersonate one user, which that user approves or denies (ADR-015). Only an approved,
 /// unexpired request starts an impersonation, once; the user can deny it at any time, which also ends the
 /// impersonation it started. Every state change is a conditional update in its handler (approve, deny, start),
 /// so concurrent answers and starts can't overwrite each other.

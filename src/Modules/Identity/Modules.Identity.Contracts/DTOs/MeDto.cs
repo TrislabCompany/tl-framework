@@ -2,7 +2,7 @@ namespace Trislab.Modules.Identity.Contracts.DTOs;
 
 /// <summary>
 /// Who the signed-in user is in the token's tenant: what a front end shows in its header and checks before it
-/// asks for a permission (D-46 of tl-product-ideas). The access token carries only the ids; everything a person
+/// asks for a permission (ADR-015 of tl-product-ideas). The access token carries only the ids; everything a person
 /// reads is here, cached on the server per user and tenant and cleared on every change.
 /// </summary>
 public sealed record MeDto(

@@ -1,5 +1,5 @@
 # Generated from `tl-product-ideas` (.factory/key_lib.py), do not edit here.
-"""The keys of the two GitHub Apps, kept for this user on this computer (D-59).
+"""The keys of the two GitHub Apps, kept for this user on this computer (ADR-034).
 
 On Windows they are in the Credential Manager. On Linux and macOS each key is a file of its own, readable by this user
 only, in `$TL_FACTORY_KEYS`, or else `$XDG_CONFIG_HOME/tl-factory/keys`, or else `~/.config/tl-factory/keys`; the file's

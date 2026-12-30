@@ -1,5 +1,5 @@
 // Who is signed in, and what they may do, for every page and module package of a front end. It reads the BFF's
-// session, then `/identity/me` and `/identity/permissions` (the token carries only ids, D-46). A page hides what
+// session, then `/identity/me` and `/identity/permissions` (the token carries only ids, ADR-015). A page hides what
 // the permissions don't allow; the API still checks every call.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -17,7 +17,7 @@ export interface Me {
   imageUrl?: string | null;
   locale?: string | null;
   roles: string[];
-  /** Set while a product admin looks in as this user (read only, D-44). */
+  /** Set while a product admin looks in as this user (read only, ADR-015). */
   impersonation?: { actorUserId: string; actorTenantId: string; actorDisplayName: string } | null;
 }
 

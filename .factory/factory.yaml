@@ -6,15 +6,20 @@
 # The repository from which every wave is seen. In any other repository the commands see only its own wave.
 headquarters: tl-product-ideas
 
+# The GitHub logins of the team factory-owners: only their answer to a UAT counts. A list here, and not the team, because
+# the checks of a pull request cannot read an organisation's teams.
+owners: [tl-janskof]
+
 # How many heavy runs (integration tests, browser suites, image builds) may run at once on this computer.
 slots: 2
 
-# When the day's budget is used, running items finish and no new one starts. The tokens are of every kind, cache reads
-# included, and of everything done in the Claude profile in CLAUDE_CONFIG_DIR. When they cannot be counted, the steps
-# started that day are.
-budget:
-  tokens_per_day: 200000000  # the busiest day of v2 between 2026-12-09 and 2026-12-18 was 185M
-  steps_per_day: 20
+# What this computer can carry. `session` starts nothing new above a limit; running work is never stopped. Tokens are
+# counted and shown, and stop nothing (docs/v3/software-factory/resources.md).
+limits:
+  workers: 6              # builders at once, of every wave
+  load_per_thread: 1.0    # the load of the last minute, divided by the number of threads
+  free_memory_gb: 16      # measured only at a start; the workers and heavy runs grow after it
+  free_disk_gb: 20        # on the disk of the workspace
 
 # The circuit breaker stops an item after this many failures. A check to ignore is red for a reason outside the change:
 # merge-gate in the merge queue while the kill switch is off or main is red, verify-gate until the verifier has answered.
@@ -27,6 +32,17 @@ gate_workflows: [merge-gate, verifier]
 
 # The check of a pull request that runs the acceptance tests of its step.
 acceptance_check: acceptance
+
+# The repositories without an `acceptance` check: the check that proves their work, which `merge` asks for and the
+# evidence records.
+proof_checks: {tl-product-ideas: ci, tl-platform: check, tl-cloud-infrastructure: plan}
+
+# `tick` lists a builder as stuck when nothing in its worktree has changed for this long.
+stuck_minutes: 60
+
+# The local collector of tl-platform/observability, which shows the factory log on its Grafana board. The log stays a
+# file: a stack that is not running loses only the picture. Remove the line to send nothing.
+telemetry: http://127.0.0.1:14318
 
 # Pull requests with these branches belong to no step: releases and the generated sweeps. A spec pull request has the branch
 # spec-<milestone>-<topic>. In the headquarters and where a person merges, a pull request may have no step.
@@ -45,6 +61,9 @@ person_merges: [tl-cloud-infrastructure]
 
 # The starters, whose pull requests the verifier also gives the list of every product ids (starter-guard).
 starters: [tl-product-saas, tl-product-webapp, tl-product-website]
+
+# Repositories that a plan may name and that no catalog or list above holds.
+other_repos: [trislab-worker-form-handler]
 
 # The waves: a name, the repository, and the folder of its backlog when that is not docs/plan.
 # A product without a repository has its backlog in tl-product-ideas (folder: product-saas/<family>/<id>/plan).

@@ -37,7 +37,7 @@ public static class BffDefaults
 }
 
 /// <summary>
-/// The backend-for-frontend building block (D-46 of tl-product-ideas). A front end's host adds it, and the browser
+/// The backend-for-frontend building block (ADR-015 of tl-product-ideas). A front end's host adds it, and the browser
 /// then holds only a session cookie: the BFF signs in through the API, keeps the tokens, refreshes them, revokes the
 /// session at sign-out, and forwards <c>/api</c> with the session's bearer and the app's name.
 /// </summary>
@@ -68,7 +68,7 @@ public static partial class BffExtensions
     }
 
     /// <summary>
-    /// Maps <c>/bff/session</c>, <c>/bff/logout</c>, <c>/bff/client-errors</c> (the front end's errors, D-48), single sign-on (<c>/bff/sso/{provider}/login</c> and its
+    /// Maps <c>/bff/session</c>, <c>/bff/logout</c>, <c>/bff/client-errors</c> (the front end's errors, ADR-017), single sign-on (<c>/bff/sso/{provider}/login</c> and its
     /// callback) and the forwarding of <c>/api</c>.
     /// </summary>
     public static IEndpointRouteBuilder MapTrislabBff(this IEndpointRouteBuilder endpoints)

@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace Trislab.Modules.Identity.Features.v1.ServiceAccounts;
 
 /// <summary>
-/// Machine access (D-46 of tl-product-ideas). A service account is an account flagged <see cref="TrislabUser.IsServiceAccount"/>
+/// Machine access (ADR-015 of tl-product-ideas). A service account is an account flagged <see cref="TrislabUser.IsServiceAccount"/>
 /// with a membership in one tenant: it holds roles and groups like a member, so permissions, caching and
 /// <c>/identity/me</c> work unchanged. It has no password; it signs in only by exchanging an API key.
 /// </summary>

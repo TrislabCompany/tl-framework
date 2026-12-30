@@ -30,7 +30,7 @@ public static class SystemPermissions
     }
 
     /// <summary>
-    /// The OpenAPI documents and the Scalar reference page wherever they are on outside Development (D-46). Not Basic:
+    /// The OpenAPI documents and the Scalar reference page wherever they are on outside Development (ADR-015). Not Basic:
     /// the Admins of a tenant, who integrate with the API, and the product admin.
     /// </summary>
     public static class OpenApi

@@ -1,5 +1,5 @@
 # Generated from `tl-product-ideas` (.factory/identity_lib.py), do not edit here.
-"""Agents act as the `trislab-factory` app, not as the person at the computer (D-59).
+"""Agents act as the `trislab-factory` app, not as the person at the computer (ADR-034).
 
 A worktree gets the app's name, a credential helper that mints a token at every push, and the mark `factory.identity`,
 by which the guard hook knows it. All of it is in the worktree's own git config: the main clone and the person's commits

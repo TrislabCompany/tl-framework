@@ -27,7 +27,7 @@ public interface IIdentityService
 
     /// <summary>
     /// The name of a member in a tenant as people read it (the full name, else the e-mail), from the cached user
-    /// info; null when they aren't an active member there. The access token carries no name (D-46).
+    /// info; null when they aren't an active member there. The access token carries no name (ADR-015).
     /// </summary>
     Task<string?> GetDisplayNameAsync(string userId, string tenantId, CancellationToken ct = default);
 }

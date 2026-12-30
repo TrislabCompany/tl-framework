@@ -125,7 +125,7 @@ public sealed class TenantSignInService(
     }
 
     /// <summary>
-    /// The app boundary (D-46 of tl-product-ideas): in multitenant mode every sign-in and tenant choice names its app
+    /// The app boundary (ADR-015 of tl-product-ideas): in multitenant mode every sign-in and tenant choice names its app
     /// (<c>X-Trislab-App</c>, set by the front end's BFF), and a switch or refresh keeps its session's, so every
     /// session belongs to one app.
     /// Root accounts get tokens for the admin app only, tenant accounts never for it. Single-tenant mode has one app

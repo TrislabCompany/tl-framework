@@ -23,7 +23,7 @@ public static class Extensions
         // Resolve OTLP log export once (env-var/config), so the sink is only added when an endpoint is available.
         var otlp = ResolveOtlpLogExport(builder);
 
-        // The platform's contract (D-48): PLATFORM_ENVIRONMENT and PLATFORM_STAMP name where the app runs, and the
+        // The platform's contract (ADR-017): PLATFORM_ENVIRONMENT and PLATFORM_STAMP name where the app runs, and the
         // platform runs it only with the first set. Without it the run is local and readable.
         var platformEnvironment = builder.Configuration[LogContract.EnvironmentVariable];
         var json = !string.IsNullOrWhiteSpace(platformEnvironment);

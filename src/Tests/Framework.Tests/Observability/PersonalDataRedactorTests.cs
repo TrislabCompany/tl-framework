@@ -2,7 +2,7 @@ using Trislab.Framework.Core.Common;
 
 namespace Framework.Tests.Observability;
 
-/// <summary>D-48: the redaction policy that keeps personal data out of a log, a metric and a trace.</summary>
+/// <summary>ADR-017: the redaction policy that keeps personal data out of a log, a metric and a trace.</summary>
 public sealed class PersonalDataRedactorTests
 {
     [Theory]

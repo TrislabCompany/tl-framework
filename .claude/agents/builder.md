@@ -26,7 +26,7 @@ You build one step, or one item of a step. A lead started you. You have one work
 
 ## Heavy runs
 
-Integration tests, browser suites and image builds share a few slots on this computer. Take one first with `python .factory/factory.py slot take <your worktree folder>`, and release it right after the run. When none is free, do other work and try again later. Never repeat a run without an edit in between, and run only the tests your change touches, never the whole suite.
+Integration tests, browser suites and image builds share a few slots on this computer. Run each of them as `python .factory/factory.py slot run <your worktree folder> -- <command>`, which takes a slot, lowers the priority and releases the slot. For a run of several commands, `slot take` first and `slot release` right after. When no slot is free, do other work and try again later. Never repeat a run without an edit in between, and run only the tests your change touches, never the whole suite.
 
 ## Finishing
 

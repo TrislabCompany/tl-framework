@@ -14,7 +14,7 @@ namespace Trislab.Modules.Identity.Features.v1.Users.GetMe;
 public static class GetMeEndpoint
 {
     /// <summary>
-    /// <c>GET /identity/me</c>: who the caller is in the token's tenant (D-46 of tl-product-ideas). The access token
+    /// <c>GET /identity/me</c>: who the caller is in the token's tenant (ADR-015 of tl-product-ideas). The access token
     /// carries only ids; a front end reads the name, e-mail, image, language and roles here, and the permissions
     /// from <c>/identity/permissions</c>. Both are cached on the server per user and tenant, and the realtime event
     /// <c>UserInfoChanged</c> tells the front end when to fetch them again.

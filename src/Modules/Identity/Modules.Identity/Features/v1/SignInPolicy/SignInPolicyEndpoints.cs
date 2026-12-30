@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Trislab.Modules.Identity.Features.v1.SignInPolicy;
 
-/// <summary>A tenant's sign-in policy (D-46 of tl-product-ideas): whether its members must sign in with a provider.</summary>
+/// <summary>A tenant's sign-in policy (ADR-015 of tl-product-ideas): whether its members must sign in with a provider.</summary>
 public static class SignInPolicyEndpoints
 {
     public static RouteHandlerBuilder MapGetSignInPolicyEndpoint(this IEndpointRouteBuilder endpoints) =>

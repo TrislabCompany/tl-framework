@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace Trislab.Framework.Testing;
 
 /// <summary>
-/// The checks a product runs against its <see cref="ConfigManifest"/> (D-47). Each check returns one line per
+/// The checks a product runs against its <see cref="ConfigManifest"/> (ADR-016). Each check returns one line per
 /// problem; the <c>Assert</c> methods throw a <see cref="ConfigManifestException"/> listing all of them.
 /// </summary>
 public static partial class ConfigManifestChecks

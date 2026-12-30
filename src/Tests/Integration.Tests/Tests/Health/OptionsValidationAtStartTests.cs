@@ -6,7 +6,7 @@ using Trislab.Framework.Testing;
 namespace Integration.Tests.Tests.Health;
 
 /// <summary>
-/// D-47: every option of the framework is validated at start in every environment. Runs on the test host, which
+/// ADR-016: every option of the framework is validated at start in every environment. Runs on the test host, which
 /// registers every module, so a new options class that skips <c>ValidateOnStart()</c> fails here.
 /// </summary>
 [Collection(TrislabCollectionDefinition.Name)]

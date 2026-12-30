@@ -3,7 +3,7 @@ using Trislab.Framework.Core.Domain;
 namespace Trislab.Modules.Identity.Domain;
 
 /// <summary>
-/// How a tenant's members sign in (D-46 of tl-product-ideas): with <see cref="RequiredSsoProvider"/> set, only a
+/// How a tenant's members sign in (ADR-015 of tl-product-ideas): with <see cref="RequiredSsoProvider"/> set, only a
 /// session signed in by that provider opens the tenant; a password session never does. One row per tenant, keyed by
 /// the tenant's id. Global, because every sign-in step reads it before a tenant is chosen.
 /// </summary>

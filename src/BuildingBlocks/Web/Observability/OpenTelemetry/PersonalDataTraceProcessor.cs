@@ -5,7 +5,7 @@ using Trislab.Framework.Core.Common;
 namespace Trislab.Framework.Web.Observability.OpenTelemetry;
 
 /// <summary>
-/// The redaction policy (D-48) for spans, applied as a span ends and before any exporter sees it: the client's address
+/// The redaction policy (ADR-017) for spans, applied as a span ends and before any exporter sees it: the client's address
 /// is dropped, a query string keeps its parameter names and loses its values, a fragment is cut, a tag named like
 /// personal data is dropped, and an e-mail address, bearer token or JWT inside any text tag is replaced. Covers the
 /// ASP.NET Core and HttpClient instrumentation, a module's own tags and the status description. Span events

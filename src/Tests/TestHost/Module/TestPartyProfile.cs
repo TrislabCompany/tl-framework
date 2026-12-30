@@ -3,7 +3,7 @@ using Trislab.Framework.Core.Domain;
 namespace TestHost;
 
 /// <summary>
-/// The 1:1 profile a module keeps for a party (D-45): keyed by the <c>PartyId</c> of the Parties module, with
+/// The 1:1 profile a module keeps for a party (ADR-012): keyed by the <c>PartyId</c> of the Parties module, with
 /// the module's own field (<see cref="Nickname"/>). The party's data is read through <c>IPartyReader</c>, never
 /// copied here or queried from the party tables.
 /// </summary>

@@ -6,7 +6,7 @@ using Integration.Tests.Tests.Auditing;
 namespace Integration.Tests.Tests.Multitenancy;
 
 /// <summary>
-/// D-44: the operator's actions on a tenant's record run in root and are audited there, with the operator as the
+/// ADR-015: the operator's actions on a tenant's record run in root and are audited there, with the operator as the
 /// user. Every request is recorded by the HTTP audit middleware; this pins it for the tenant actions.
 /// </summary>
 [Collection(TrislabCollectionDefinition.Name)]

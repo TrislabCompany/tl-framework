@@ -17,7 +17,7 @@ namespace Trislab.Modules.Identity.Services;
 
 /// <summary>
 /// The signed-in user's name, e-mail, image, language and roles in one tenant, which the access token no longer
-/// carries (D-46 of tl-product-ideas). Cached per user and tenant under the user's tag, the same tag as their
+/// carries (ADR-015 of tl-product-ideas). Cached per user and tenant under the user's tag, the same tag as their
 /// permissions, so every role, group or membership change that clears the permissions clears this too.
 /// </summary>
 internal sealed class UserInfoService(HybridCache cache, IEventTenantScope tenantScope, IServiceScopeFactory scopeFactory)

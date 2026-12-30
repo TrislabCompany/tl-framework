@@ -1,7 +1,8 @@
 # Generated from `tl-product-ideas` (.factory/state_lib.py), do not edit here.
 """The state of every step, worked out from its plan and GitHub (docs/v3/backlog-layout.md, section 4). Writes nothing.
 
-A unit is what one builder does: a step, or one item of a step. Only a unit can be started.
+A unit is what one builder does: a step, or one item of a step. Only a unit can be started. In the central plan it is
+a task (read_central): there the phases stand where a wave has milestones.
 """
 import re
 
@@ -10,9 +11,10 @@ import plan_lib as P
 
 DONE, REVIEW, WORK, READY, BLOCKED, UNKNOWN = "done", "in review", "in progress", "ready", "blocked", "unknown"
 BUILT, TESTED, REJECTED, APPROVED = "built", "in UAT", "rejected", "approved"  # of a milestone
+MERGED, ACCEPTED = "merged", "tested"  # of a phase of the central plan
 ORDER = (REVIEW, WORK, READY, BLOCKED, UNKNOWN, DONE)
 MILESTONE_LINE = re.compile(r"^Milestone: (m\d+)[ \t]*\r?$", re.M)
-STOP_LINES = re.compile(r"^Step: (\d+\.\d+\.\d+)[ \t]*\r?$(?:\n^Item: ([\w-]+)[ \t]*\r?$)?", re.M)
+STOP_LINES = re.compile(r"^Step: (\d+\.\d+\.\d+(?:\.\d+)?)[ \t]*\r?$(?:\n^Item: ([\w-]+)[ \t]*\r?$)?", re.M)
 REQUEST_LINE = re.compile(r"^For: (\S+) (\S+)[ \t]*\r?$", re.M)
 
 
@@ -204,11 +206,21 @@ def _mark_stops(units, blocked):
                 u["state"] = BLOCKED
 
 
-def _mark_clashes(units, shared):
+def _clashes(a, b, shared):
+    """The overlapping paths of two units. Tasks of the central plan overlap only in the same repository, and a file is
+    free only when it is shared for both."""
+    if a.get("repo") != b.get("repo"):
+        return []
+    if "shared" in a:
+        shared = [s for s in a["shared"] if s in b["shared"]]
+    return P.clashes(a["paths"], b["paths"], shared)
+
+
+def mark_clashes(units, shared):
     """A ready unit that overlaps a running one, or a ready one before it, waits: `clash` says for which and where."""
     taken = [u for u in units if u["state"] in (WORK, REVIEW)]
     for u in (u for u in units if u["state"] == READY):
-        u["clash"] = [(label(t), *pair) for t in taken for pair in P.clashes(u["paths"], t["paths"], shared)[:1]]
+        u["clash"] = [(label(t), *pair) for t in taken for pair in _clashes(u, t, shared)[:1]]
         if not u["clash"]:
             taken.append(u)
 
@@ -221,7 +233,9 @@ def stages(plan, done):
         if sid in done or sid not in plan["steps"]:
             return 0
         if sid not in out:
-            before = [visit(n) for n in plan["steps"][sid]["needs"] if P.need(n)[0] == "step"]
+            step = plan["steps"][sid]
+            after = step["after"] if "after" in step else [n for n in step["needs"] if P.need(n)[0] == "step"]
+            before = [visit(n) for n in after]
             out[sid] = 1 + max(before, default=0)
         return out[sid]
 
@@ -261,7 +275,7 @@ def read(plan, repo, gh, hold=None, gate=True):
         by_step[sid] = _units(s, sorted(mine.get(sid, []), key=lambda p: p["number"]), done, why)
     units = [u for us in by_step.values() for u in us]
     _mark_stops(units, blocked)
-    _mark_clashes(units, plan["shared"])
+    mark_clashes(units, plan["shared"])
     return {"units": units, "steps": {sid: _of_step(us) for sid, us in by_step.items()}, "milestones": milestones,
             "stages": stages(plan, done), "holds": holds, "requests": [r for r in requests if r["repo"] == repo],
             "notes": notes, "error": None}
@@ -269,6 +283,95 @@ def read(plan, repo, gh, hold=None, gate=True):
 
 def startable(state):
     return [u for u in state["units"] if u["state"] == READY and not u["clash"]]
+
+
+# ---------------------------------------------------------------- the central plan
+def _task_need_open(text, task, plan, merged, failed, gh):
+    """need_open() for a need of the central plan: a task of the same phase is met when it is merged, a phase or a task
+    of another one when all the tasks of that phase are tested."""
+    kind, parts = P.central_need(text)
+    if kind not in ("task", "phase"):
+        return need_open(text, merged, gh)
+    other = plan["steps"].get(parts.get("task"))
+    if other and other["milestone"] == task["milestone"]:
+        if text in merged:
+            return None
+        if other["repo"] in failed:
+            return UNKNOWN, f"{text} cannot be read: {failed[other['repo']]}"
+        return BLOCKED, f"needs {text}"
+    phase = plan["milestones"].get(other["milestone"] if other else text)
+    steps = _counted(plan, phase) if phase else []
+    if steps and all(plan["steps"][s]["tested"] for s in steps) and (not other or other["tested"]):
+        return None
+    return BLOCKED, f"needs {text}" + (f": phase {phase['id']} has to be tested" if other else "")
+
+
+def _counted(plan, phase):
+    """The tasks that a phase is tested with: one that nobody approved, such as a wish from UAT, does not hold it."""
+    return [s for s in phase["steps"] if plan["steps"][s]["approved"]]
+
+
+def read_central(plan, gh, hold=None, back=None):
+    """read() for the central plan: every task is read in its own repository. A task is done when it has a `tested` date,
+    or a merged pull request and no open one, such as a fix. A branch of a task without a pull request is a claim: the task
+    is in progress. A repository that cannot be read makes its tasks unknown, and no others. `back` are the tasks that UAT
+    sent back to work (finish_lib.sent_back()): what has merged of them does not count."""
+    tasks, mine, blocked, failed, notes, claims = plan["steps"], {}, {}, {}, [], {}
+    for repo in sorted({t["repo"] for t in tasks.values()}):
+        try:
+            pulls, blocked[repo] = gh.pulls(repo), gh.issues(repo, "blocked")
+            used = {p["branch"] for p in pulls}
+            for name in gh.branches(repo):
+                m = G.TASK_BRANCH.match(name)
+                if m and name not in used and m.group(1) in tasks and tasks[m.group(1)]["repo"] == repo:
+                    claims[m.group(1)] = name
+        except G.GitHubError as e:
+            failed[repo] = str(e)
+            notes.append(f"{repo} cannot be read: {e}")
+            continue
+        for p in pulls:
+            number, _, problem = G.step_of(p)
+            if problem:
+                notes.append(f"{repo}: {problem}")
+                branch = G.TASK_BRANCH.match(p["branch"])  # an open one holds its task all the same: the branch is the claim
+                number = branch.group(1) if branch and not p["merged"] else None
+            if number in tasks and tasks[number]["repo"] == repo:
+                mine.setdefault(number, []).append(p)
+    merged = {n for n, t in tasks.items() if t["tested"] or any(p["merged"] for p in mine.get(n, []))}
+    back = {n: b for n, b in (back or {}).items() if n in merged and not tasks[n]["tested"]}
+    merged -= set(back)
+    done = {n for n in merged if tasks[n]["tested"] or all(p["merged"] for p in mine[n])}
+    units = []
+    for number, task in tasks.items():
+        why = []
+        if number not in done:
+            if hold:
+                why.append((BLOCKED, hold))
+            if task["repo"] in failed:
+                why.append((UNKNOWN, f"{task['repo']} cannot be read"))
+            if not task["approved"]:
+                why.append((BLOCKED, "is not approved"))
+            if task["condition"]:
+                why.append((BLOCKED, f"a person decides: {task['condition']}"))
+            if number in back and back[number]["wait"]:
+                why.append(back[number]["wait"])
+            why += [o for o in (_task_need_open(n, task, plan, merged, failed, gh) for n in task["needs"]) if o]
+        pulls = sorted(mine.get(number, []), key=lambda p: p["number"])
+        unit = _units(task, [p for p in pulls if not p["merged"]] if number in back else pulls, done, why)[0]
+        unit.update(repo=task["repo"], shared=task["shared"], pulls=pulls, reason=back.get(number, {}).get("reason", ""))
+        claim = claims.get(number)
+        if claim and number not in done and all(p["merged"] for p in pulls) and task["repo"] not in failed:
+            unit.update(state=WORK, claim=claim, why=[f"claimed: the branch {claim} has no pull request yet"])
+        _mark_stops([unit], blocked.get(task["repo"], []))
+        units.append(unit)
+    mark_clashes(units, [])
+    phases = {}
+    for pid, phase in plan["milestones"].items():
+        steps = _counted(plan, phase)
+        phases[pid] = (ACCEPTED if steps and all(tasks[s]["tested"] for s in steps)
+                       else MERGED if steps and all(s in done for s in steps) else None)
+    return {"units": units, "steps": {u["step"]: u["state"] for u in units}, "milestones": phases,
+            "stages": stages(plan, done), "holds": {}, "requests": [], "notes": notes, "error": None}
 
 
 # ---------------------------------------------------------------- text
@@ -312,7 +415,7 @@ def conflict_lines(name, plan, state):
     out = []
     for n, a in enumerate(live):
         for b in live[n + 1:]:
-            pairs = P.clashes(a["paths"], b["paths"], plan["shared"])
+            pairs = _clashes(a, b, plan["shared"])
             if pairs:
                 where = ", ".join(x if x == y else f"{x} and {y}" for x, y in pairs)
                 out.append(f"  {label(a)} and {label(b)}: {where}")
@@ -326,7 +429,7 @@ def board_lines(name, plan, state):
     counts = [(s, list(state["steps"].values()).count(s)) for s in ORDER]
     out = [f"{name}: " + (", ".join(f"{n} {s}" for s, n in counts if n) or "no steps")]
     groups = [(f"{m['id']} {m['title']}" + (f": {state['milestones'][m['id']]}" if state["milestones"][m["id"]] else ""),
-               m["steps"] + m["fixes"], state["holds"][m["id"]]) for m in plan["milestones"].values()]
+               m["steps"] + m["fixes"], state["holds"].get(m["id"], [])) for m in plan["milestones"].values()]
     loose = [sid for sid, s in plan["steps"].items() if not s["milestone"]]
     for title, sids, holds in groups + ([("in no milestone", loose, [])] if loose else []):
         out.append(f" {title}" + (f" ({'; '.join(holds)})" if holds else ""))

@@ -5,7 +5,7 @@ namespace Trislab.Framework.Shared.Identity.Claims;
 
 /// <summary>
 /// Reads the claims an access token carries: the user id, the tenant and the expiry. The token has no e-mail, name
-/// or role (D-46 of tl-product-ideas).
+/// or role (ADR-015 of tl-product-ideas).
 /// </summary>
 public static class ClaimsPrincipalExtensions
 {

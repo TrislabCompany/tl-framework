@@ -40,7 +40,7 @@ What the packages give a product, with no change:
 | .NET | SDK 11.0.100 (`global.json`); the test host image on `sdk:11.0.100-resolute` and `aspnet:11.0.0-resolute-chiseled` (Ubuntu 26.04) |
 | ASP.NET Core | 11.0.1 |
 | EF Core | 11.0.1, with Npgsql's provider 11.0.0 |
-| Finbuckle.MultiTenant | 11.0.0, under its Open Source Maintenance Fee EULA, accepted with `AcceptFinbuckleEULA` in `src/Directory.Build.props` (tl-product-ideas D-41); modules read and set the tenant through `ITenantAccessor` only |
+| Finbuckle.MultiTenant | 11.0.0, under its Open Source Maintenance Fee EULA, accepted with `AcceptFinbuckleEULA` in `src/Directory.Build.props` (tl-product-ideas ADR-018); modules read and set the tenant through `ITenantAccessor` only |
 | Hangfire | 1.8.23, stored in Postgres |
 | Redis-compatible cache | Optional; in-memory without it |
 | S3-compatible storage | rustfs 1.0.3 in the integration tests; AWS SDK for S3 4.0.104.8 |

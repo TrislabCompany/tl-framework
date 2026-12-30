@@ -169,7 +169,7 @@ public static class Extensions
                 }
             });
 
-        // Every module's meter and trace source (Trislab.Modules.<Name>, D-48): the module loader registers the
+        // Every module's meter and trace source (Trislab.Modules.<Name>, ADR-017): the module loader registers the
         // names, so a module is never listed by hand and none is missed.
         if (options.Metrics.Enabled)
         {

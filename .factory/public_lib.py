@@ -124,7 +124,8 @@ def find(text, private):
         if m:
             out.append((what, m.group(0)))
     out += [("an e-mail address", m.group(0)) for m in MAIL.finditer(text)
-            if not MAIL_FINE.search(m.group(1).lower()) and m.group(0).lower() not in SSH_USERS]
+            if not MAIL_FINE.search(m.group(1).lower()) and m.group(0).lower() not in SSH_USERS
+            and any(c.isalpha() for c in m.group(1).rsplit(".", 1)[-1])]  # not `package@1.2.3`
     out += [("a phone number", m.group(0)) for m in PHONE.finditer(text)]
     out += [("one of our prices", m.group(0).strip()) for m in MONEY.finditer(text)
             if amount(m.group("a") or m.group("b")) in private["amounts"]]

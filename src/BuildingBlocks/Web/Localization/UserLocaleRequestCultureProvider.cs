@@ -8,7 +8,7 @@ namespace Trislab.Framework.Web.Localization;
 
 /// <summary>
 /// Resolves the request culture from the language the signed-in user chose (<c>User.Locale</c>), read through
-/// <see cref="IUserLocaleSource"/> (cached), never from the token, which carries only ids (D-46 of tl-product-ideas).
+/// <see cref="IUserLocaleSource"/> (cached), never from the token, which carries only ids (ADR-015 of tl-product-ideas).
 /// Sits after the query-string provider and before the Accept-Language provider: a locale in one of the product's
 /// languages wins over the browser header; any other, none, or a host without a locale source falls through.
 /// </summary>

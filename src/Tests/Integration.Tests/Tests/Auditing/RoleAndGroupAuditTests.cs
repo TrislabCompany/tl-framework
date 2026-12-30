@@ -8,7 +8,7 @@ using Trislab.Modules.Auditing.Persistence;
 namespace Integration.Tests.Tests.Auditing;
 
 /// <summary>
-/// Every change to a role, its permissions, a group or its members is a security event (D-46 of tl-product-ideas):
+/// Every change to a role, its permissions, a group or its members is a security event (ADR-015 of tl-product-ideas):
 /// the tenant's audit trail names the action, the role or group, and who did it.
 /// </summary>
 [Collection(TrislabCollectionDefinition.Name)]

@@ -6,7 +6,7 @@ paths:
 
 # Configuration and secrets
 
-How a setting or a secret is added, named, defaulted and checked (D-47, tl-product-ideas). The options pattern itself is in `architecture.md`, "Configuration & options".
+How a setting or a secret is added, named, defaulted and checked (ADR-016, tl-product-ideas). The options pattern itself is in `architecture.md`, "Configuration & options".
 
 ## Add a setting or a secret
 

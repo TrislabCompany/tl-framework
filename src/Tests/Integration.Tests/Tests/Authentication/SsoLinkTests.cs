@@ -11,7 +11,7 @@ using Trislab.Modules.Identity.Data;
 namespace Integration.Tests.Tests.Authentication;
 
 /// <summary>
-/// D-46 of tl-product-ideas: a user's own linked sign-ins. <c>GET /sso-links</c> lists them; <c>DELETE</c> removes one,
+/// ADR-015 of tl-product-ideas: a user's own linked sign-ins. <c>GET /sso-links</c> lists them; <c>DELETE</c> removes one,
 /// ends the sessions it signed in and blocks linking it again by e-mail; <c>POST</c> (the BFF, after the code flow)
 /// links one while signed in, for the account's own verified address only, and lifts the block.
 /// </summary>

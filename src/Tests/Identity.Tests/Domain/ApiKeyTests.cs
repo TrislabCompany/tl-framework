@@ -3,7 +3,7 @@ using Trislab.Modules.Identity.Domain;
 namespace Identity.Tests.Domain;
 
 /// <summary>
-/// An API key (D-46 of tl-product-ideas): shown once as <c>tlk_&lt;prefix&gt;_&lt;secret&gt;</c>, stored only as a hash,
+/// An API key (ADR-015 of tl-product-ideas): shown once as <c>tlk_&lt;prefix&gt;_&lt;secret&gt;</c>, stored only as a hash,
 /// found by its prefix, refused when wrong, revoked or expired.
 /// </summary>
 public sealed class ApiKeyTests

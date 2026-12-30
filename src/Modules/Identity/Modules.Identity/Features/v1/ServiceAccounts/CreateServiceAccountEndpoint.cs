@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Trislab.Modules.Identity.Features.v1.ServiceAccounts;
 
-/// <summary>Creates a service account (D-46 of tl-product-ideas): a machine identity in the tenant.</summary>
+/// <summary>Creates a service account (ADR-015 of tl-product-ideas): a machine identity in the tenant.</summary>
 public static class CreateServiceAccountEndpoint
 {
     public static RouteHandlerBuilder MapCreateServiceAccountEndpoint(this IEndpointRouteBuilder endpoints) =>

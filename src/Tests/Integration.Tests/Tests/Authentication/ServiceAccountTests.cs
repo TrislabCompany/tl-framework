@@ -15,7 +15,7 @@ using ServiceAccountDto = Trislab.Modules.Identity.Contracts.DTOs.ServiceAccount
 namespace Integration.Tests.Tests.Authentication;
 
 /// <summary>
-/// Machine access (D-46 of tl-product-ideas): a tenant admin creates a service account with roles and an API key,
+/// Machine access (ADR-015 of tl-product-ideas): a tenant admin creates a service account with roles and an API key,
 /// shown once; the key buys a short access token that acts with exactly those roles. Revoking the key or deleting
 /// the account stops it, every step is audited, and a service account is never a person.
 /// </summary>
@@ -186,7 +186,7 @@ public sealed class ServiceAccountTests
     private static async Task<string> CreateRoleAsync(HttpClient admin, params string[] permissions)
     {
         var name = $"SvcRole-{Guid.NewGuid().ToString("N")[..8]}";
-        using var created = await admin.PostAsJsonAsync($"{Base}/roles", new { id = string.Empty, name, description = "D-46" });
+        using var created = await admin.PostAsJsonAsync($"{Base}/roles", new { id = string.Empty, name, description = "ADR-015" });
         created.IsSuccessStatusCode.ShouldBeTrue(await created.Content.ReadAsStringAsync());
         var role = await created.DeserializeAsync<RoleDto>();
         using var granted = await admin.PutAsJsonAsync($"{Base}/{role.Id}/permissions", new { roleId = role.Id, permissions });

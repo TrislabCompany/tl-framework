@@ -12,7 +12,7 @@ using Trislab.Framework.Bff;
 namespace Integration.Tests.Tests.Bff;
 
 /// <summary>
-/// D-46 of tl-product-ideas: single sign-on runs through the BFF. The OpenID Connect code flow with PKCE goes
+/// ADR-015 of tl-product-ideas: single sign-on runs through the BFF. The OpenID Connect code flow with PKCE goes
 /// between the BFF and the provider (here a fake token endpoint), the API signs the user in with the ID token, and the
 /// browser ends up with the session cookie only.
 /// </summary>

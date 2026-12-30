@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Trislab.Framework.Testing;
 
 /// <summary>
-/// The settings manifest of one app (D-47): every setting with its type, default, whether it is required
+/// The settings manifest of one app (ADR-016): every setting with its type, default, whether it is required
 /// and secret, who sets it and in which environments. A product keeps it as a JSON file
 /// (<c>config-manifest.json</c>) and checks it with <see cref="ConfigManifestChecks"/>.
 /// </summary>

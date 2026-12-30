@@ -218,7 +218,7 @@ public sealed class TenantHeaderOverrideTests : IAsyncLifetime
         page.Items.ShouldContain(u => u.Email == _tenantAAdminEmail);
     }
 
-    // ─── D-44: the operator only reads inside another tenant ────────────
+    // ─── ADR-015: the operator only reads inside another tenant ────────────
 
     [Fact]
     public async Task RootOperator_Should_BeRefused_When_WritingThroughHeader()

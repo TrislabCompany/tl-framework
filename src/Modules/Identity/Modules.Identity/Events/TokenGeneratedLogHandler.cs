@@ -24,7 +24,7 @@ public sealed class TokenGeneratedLogHandler
 
         if (_logger.IsEnabled(LogLevel.Information))
         {
-            // No personal data in a log (D-48): the pseudonymous UserId, never the e-mail address or the IP address.
+            // No personal data in a log (ADR-017): the pseudonymous UserId, never the e-mail address or the IP address.
             _logger.LogInformation(
                 "Token generated for user {UserId} with client {ClientId}, UserAgent {UserAgent}, expires at {ExpiresAtUtc} (fingerprint: {Fingerprint})",
                 @event.UserId,

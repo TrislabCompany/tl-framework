@@ -1,7 +1,7 @@
 namespace Trislab.Modules.Identity.Contracts.DTOs;
 
 /// <summary>
-/// A tenant's machine identity (D-46 of tl-product-ideas): it holds roles like a member and signs in only with an
+/// A tenant's machine identity (ADR-015 of tl-product-ideas): it holds roles like a member and signs in only with an
 /// API key, which it exchanges for a short access token. It has no password and no e-mail.
 /// </summary>
 public sealed record ServiceAccountDto(

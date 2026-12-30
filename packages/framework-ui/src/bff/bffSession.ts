@@ -7,7 +7,7 @@ import { apiErrorFrom, asApiError, CSRF_HEADER } from "./apiClient";
 /** What `/bff/session` says about this browser. */
 export interface BffSession {
   isSignedIn: boolean;
-  /** A product admin is looking in as a user (read only, D-44); the BFF holds the impersonation's token. */
+  /** A product admin is looking in as a user (read only, ADR-015); the BFF holds the impersonation's token. */
   impersonating: boolean;
   /** After an SSO sign-in, a user with several tenants and no default chooses one (`/identity/token/select`). */
   tenantSelection: unknown;

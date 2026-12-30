@@ -11,7 +11,7 @@ using Trislab.Framework.Bff;
 namespace Integration.Tests.Tests.Bff;
 
 /// <summary>
-/// D-46 of tl-product-ideas: a front end talks to its BFF, and the browser holds only a session cookie. These tests
+/// ADR-015 of tl-product-ideas: a front end talks to its BFF, and the browser holds only a session cookie. These tests
 /// run a real BFF in memory in front of the test API.
 /// </summary>
 [Collection(TrislabCollectionDefinition.Name)]

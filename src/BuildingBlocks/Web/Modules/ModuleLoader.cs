@@ -53,7 +53,7 @@ public static class ModuleLoader
                 _telemetryNames.Add(TelemetryNameOf(moduleType));
             }
 
-            // A meter and a trace source per module, named Trislab.Modules.<Name> (D-48). The loader makes them, and
+            // A meter and a trace source per module, named Trislab.Modules.<Name> (ADR-017). The loader makes them, and
             // AddTrislabOpenTelemetry listens to exactly these names: a module registers nothing by hand.
             builder.Services.AddSingleton(sp => new ModuleTelemetryRegistry(_telemetryNames.Distinct().ToArray(), sp.GetRequiredService<IMeterFactory>()));
 

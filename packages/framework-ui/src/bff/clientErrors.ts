@@ -1,4 +1,4 @@
-// The browser's way to report an error it hit (D-48): a small POST to the product's BFF (`/bff/client-errors`), which
+// The browser's way to report an error it hit (ADR-017): a small POST to the product's BFF (`/bff/client-errors`), which
 // logs it. The report holds the message, the stack, the component stack, where it happened and the app's version, and
 // nothing else: no cookie value, no form data, no query string. It never throws, never reports its own failure and
 // sends at most a few reports per page load, so a broken page can't flood the BFF.

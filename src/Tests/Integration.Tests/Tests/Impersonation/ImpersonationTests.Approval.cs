@@ -12,7 +12,7 @@ using Trislab.Modules.Identity.Data;
 namespace Integration.Tests.Tests.Impersonation;
 
 /// <summary>
-/// D-44: impersonation starts only from a request its user approved, once, and only reads. The user can
+/// ADR-015: impersonation starts only from a request its user approved, once, and only reads. The user can
 /// deny a request, take an approval back, or end the impersonation the request started.
 /// </summary>
 public sealed partial class ImpersonationTests

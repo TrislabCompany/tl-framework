@@ -4,16 +4,23 @@ work and the capacity, and open a terminal with the lead of each chosen wave."""
 import os
 import shutil
 import subprocess
+import sys
 
 import budget_lib as U
+import github_lib as G
 import inbox_lib as I
-import log_lib as L
+import resource_lib as Q
 import run_lib as R
-import slot_lib
 import state_lib as S
 import waves_lib as W
+import work_lib as K
 
 ROLE = os.path.join(".claude", "agents", "wave-lead.md")
+
+# Linux: the first that is installed, with what stands before the command it runs
+TERMINALS = (("gnome-terminal", "--"), ("konsole", "-e"), ("x-terminal-emulator", "-e"))
+# A window that closes at once would hide why the command in it failed
+STAY = '"$@" || { echo "It ended with an error, exit code $?. Press Enter to close this window."; read -r _; }'
 
 
 def cleanup_lines(lines):
@@ -45,44 +52,85 @@ def why_not(ws, wave, state, held):
     return None
 
 
-def capacity(ws, conf, used, free):
-    """What this computer and the subscription can still take today."""
+def capacity(conf, used, seen):
+    """What this computer and the subscription can still take. `seen` is resource_lib.measure()."""
     left = f"used up until {used['limited']['until']:%Y-%m-%d %H:%M}" if used and used["limited"] else \
         "what is left of the 5-hour and weekly windows cannot be read here; `/usage` in Claude Code shows it"
-    return [f" heavy runs: {free} of {conf['slots']} slots free", f" budget: {R.budget(ws, conf, used)[1]}",
-            f" subscription: {left}"]
+    return [*Q.lines(seen, conf), f" today: {R.tokens(used)}", f" subscription: {left}"]
 
 
-def open_lead(ws, wave):
-    """Opens a terminal of its own with the wave's lead, in the Claude profile of this terminal."""
+def terminal(command, cwd, env, which=None):
+    """The command that runs `command` in a terminal window of its own on Linux. A terminal may be served by a process
+    that is already there, with its own folder and environment, so `env` sets both inside the window."""
+    if not (env.get("WAYLAND_DISPLAY") or env.get("DISPLAY")):
+        raise OSError("a terminal needs a graphical session")
+    which = which or shutil.which  # read here, so that a test can set it: a computer without a terminal runs them too
+    found = next(((path, sep) for name, sep in TERMINALS if (path := which(name))), None)
+    if not found:
+        raise OSError(f"no terminal is installed: {', '.join(name for name, _ in TERMINALS)}")
+    keep = [f"{name}={env[name]}" for name in ("PATH", "CLAUDE_CONFIG_DIR") if env.get(name)]
+    return [*found, "env", "-C", cwd, "-u", "CLAUDECODE", *keep, "sh", "-c", STAY, "sh", *command]
+
+
+def _claude():
+    """claude, in the Claude profile of this terminal."""
     exe = shutil.which("claude")
     if not exe:
         raise OSError("claude is not installed")
     if not U.profile():
         raise OSError("CLAUDE_CONFIG_DIR is not set: set it to the Claude profile the factory works with")
-    if os.name != "nt":
-        raise OSError("a terminal is opened only on Windows")
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}  # the lead is no part of a session that starts it
-    subprocess.Popen([exe, "--agent", "wave-lead", f"run wave {wave['name']}"], cwd=os.path.join(ws, wave["repo"]),
-                     env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
+    return exe
 
 
-def start(conf, ws, gh, named, clean, dry=False, opens=open_lead, say=print):
-    """Returns whether something failed. A dry run removes, changes and opens nothing. `clean` is the cleanup."""
+def open_lead(ws, wave):
+    """Opens a terminal of its own with the wave's lead."""
+    exe = _claude()
+    _open([exe, "--agent", "wave-lead", f"run wave {wave['name']}"], os.path.join(ws, wave["repo"]))
+
+
+def open_orchestrator(clone, wave):
+    """Opens a terminal of its own with the orchestrator of a wave of the central plan (work_lib.orchestrate)."""
+    _claude()
+    _open([sys.executable, os.path.join(clone, ".factory", "factory.py"), "orchestrate", str(wave)], clone)
+
+
+def _open(command, cwd):
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}  # no part of the session that starts it
+    if os.name == "nt":
+        subprocess.Popen(command, cwd=cwd, env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
+    else:
+        subprocess.Popen(terminal(command, cwd, env), cwd=cwd, env=env, start_new_session=True)
+
+
+def start(conf, ws, gh, named, clean, dry=False, opens=open_lead, say=print, clone=None,
+          orchestrator=open_orchestrator, alive=K.alive):
+    """Returns whether something failed. A dry run removes, changes and opens nothing. `clean` is the cleanup. A number is a
+    wave of the central plan, whose orchestrator runs in `clone`."""
+    numbers = [int(n) for n in dict.fromkeys(named) if n.isdigit()]
+    central = W.CENTRAL in named or bool(numbers)
+    named = [n for n in named if n != W.CENTRAL and not n.isdigit()]
+    if central and not dry and R.go(conf, gh, W.CENTRAL):  # the central plan has one stop switch
+        say(f"{W.CENTRAL}: its stop is taken away")
     chosen = [W.waves(conf, conf["headquarters"], n)[0] for n in dict.fromkeys(named)]
     say("\n".join(["cleanup" + (" (dry run: nothing is removed)" if dry else ""), *cleanup_lines(clean(not dry)), ""]))
-    used, freed = U.today(), {w["name"] for w in chosen if L.stopped(ws, conf, w["name"])}
+    used, freed = U.today(), set()
+    for wave in chosen:
+        try:
+            if R.stopped(conf, gh, wave["name"]):
+                freed.add(wave["name"])
+        except G.GitHubError:
+            pass  # hold() says that the switch cannot be read
     if not dry:
         R.log_limits(ws, conf, used)
         for name in sorted(freed):
-            L.go(ws, conf, name)
-            say(f"{name}: its stop flag is taken away")
+            R.go(conf, gh, name)
+            say(f"{name}: its stop is taken away")
     lines, failed = I.inbox(conf, gh)
     say("\n".join([*lines, "", "work"]))
     cannot, empty = {}, []
     for wave in W.waves(conf, conf["headquarters"]):
         name, (_, state) = wave["name"], W.read(wave, ws, gh)
-        held = R.hold(ws, conf, name, used, flag=name not in freed)
+        held = R.hold(conf, gh, name, used, flag=name not in freed)
         cannot[name] = why_not(ws, wave, state, held)
         if state is None:
             empty.append(name)
@@ -91,10 +139,22 @@ def start(conf, ws, gh, named, clean, dry=False, opens=open_lead, say=print):
         say("\n".join(S.next_lines(name, state, held)))
     if empty:
         say(f"no backlog in the v3 layout yet: {', '.join(empty)}")
-    free = conf["slots"] - len(slot_lib.held(ws, conf["slots"]))
-    say("\n".join(["", "capacity", *capacity(ws, conf, used, free), ""]))
-    if not chosen:
-        can = [n for n, why in cannot.items() if not why][:max(free, 1)]
+    seen = Q.measure(ws, conf, Q.running(ws, gh, on_end=None if dry else lambda w, why: R.log_end(ws, conf, w, why)))
+    say("\n".join(["", "capacity", *capacity(conf, used, seen), ""]))
+    for number in numbers:
+        why = R.hold(conf, gh, W.CENTRAL, used, flag=False) or ("its orchestrator runs already" if alive(ws, number)
+                                                               else None)
+        if not why and not dry:
+            try:
+                orchestrator(clone, number)
+            except OSError as e:
+                why = str(e)
+        failed = failed or bool(why)
+        say(f"wave {number}: " + (f"not started: {why}" if why else
+                                  "would start" if dry else "its orchestrator starts in a new terminal"))
+    if not chosen and not numbers:
+        free = max(conf["slots"] - seen["slots"], 1)
+        can = [] if Q.over(seen, conf["limits"]) else [n for n, why in cannot.items() if not why][:free]
         say(f"proposal: start {' '.join(can)}" if can else "proposal: no wave can start now")
     for wave in chosen:
         why = cannot[wave["name"]]

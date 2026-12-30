@@ -95,7 +95,7 @@ export function UserDetailPage() {
   const [pending, setPending] = useState<Map<string, boolean>>(new Map());
 
   const canImpersonate = can("Permissions.Users.Impersonate");
-  // The actor's own requests to impersonate: one for this user decides the header action (D-44).
+  // The actor's own requests to impersonate: one for this user decides the header action (ADR-015).
   const sentRequestsQuery = useQuery({
     queryKey: ["impersonation-requests", "sent"],
     queryFn: () => listSentImpersonationRequests(),
@@ -253,7 +253,7 @@ export function UserDetailPage() {
     onError: (err) => toast.error(t("sessions.revokeAllFailed"), { description: describe(err) }),
   });
 
-  // Impersonation: ask the user first, start once they approved (D-44). It only reads.
+  // Impersonation: ask the user first, start once they approved (ADR-015). It only reads.
   const requestAccess = useMutation({
     mutationFn: ({ targetUserId, reason }: { targetUserId: string; reason: string }) => {
       if (!me) throw new Error("Not signed in");

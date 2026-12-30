@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging;
 namespace Trislab.Modules.Identity.Features.v1.Tenants.RestoreAdminAccess;
 
 /// <summary>
-/// The operator's "restore admin access" (D-44). Runs in the target tenant's own scope, so the tenant filters
+/// The operator's "restore admin access" (ADR-015). Runs in the target tenant's own scope, so the tenant filters
 /// isolate roles and memberships, and changes one thing: the Admin role of one address.
 /// </summary>
 public sealed partial class RestoreAdminAccessCommandHandler(

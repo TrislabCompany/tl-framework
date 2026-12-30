@@ -5,7 +5,7 @@ using Trislab.Framework.Web.Modules;
 namespace Integration.Tests.Tests.Health;
 
 /// <summary>
-/// D-48: the module loader gives every module of the host its meter and trace source, <c>Trislab.Modules.&lt;Name&gt;</c>.
+/// ADR-017: the module loader gives every module of the host its meter and trace source, <c>Trislab.Modules.&lt;Name&gt;</c>.
 /// Runs on the test host, which loads every module.
 /// </summary>
 [Collection(TrislabCollectionDefinition.Name)]

@@ -45,7 +45,7 @@ You end the session, and say why in one line, when:
 
 - the milestone is built and handed to UAT;
 - everything left waits for a person: open or update one `needs-human` issue with the right label first (`spec-approval`, `uat`, `blocked`, `question`, `infra-approval`, `gate-approval`);
-- `next` says that the day's budget is used, or that a stop flag is set: let running builders finish, start none.
+- `next` says that the subscription's window is used up or a person stopped the wave, or `session` says that the computer is full: let running builders finish, start none.
 
 When no command has logged the stop, run `python .factory/factory.py log add stop --cause "<why>"`. Nothing is lost when a session ends: the state is in git and on GitHub, and the next lead goes on from there.
 

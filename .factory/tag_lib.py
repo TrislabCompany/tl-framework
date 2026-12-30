@@ -1,5 +1,5 @@
 # Generated from `tl-product-ideas` (.factory/tag_lib.py), do not edit here.
-"""`factory tag`: a module's release tag, made by the factory app (D-59).
+"""`factory tag`: a module's release tag, made by the factory app (ADR-034).
 
 An agent never pushes a tag with git. This command makes one only when nothing speaks against it: the form
 `<module>/v<x.y.z>[-rc.<n>]`, a commit that a merged pull request put on main with green checks, a version that is higher

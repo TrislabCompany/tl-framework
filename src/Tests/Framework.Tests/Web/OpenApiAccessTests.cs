@@ -13,7 +13,7 @@ using Xunit;
 namespace Framework.Tests.Web;
 
 /// <summary>
-/// The OpenAPI documents and the Scalar page (D-46 of tl-product-ideas): on by default only in Development, where they
+/// The OpenAPI documents and the Scalar page (ADR-015 of tl-product-ideas): on by default only in Development, where they
 /// are public for the developer's browser; anywhere they are turned on otherwise, they need
 /// <see cref="SystemPermissions.OpenApi.View"/>.
 /// </summary>

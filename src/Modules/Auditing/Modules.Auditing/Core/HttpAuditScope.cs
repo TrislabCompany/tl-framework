@@ -47,7 +47,7 @@ public sealed class HttpAuditScope : IAuditScope
         ?? _http.HttpContext?.User?.FindFirstValue("sub")
         ?? NullIfEmpty(_currentUser?.GetUserId().ToString());
 
-    // Access tokens carry no name (D-46 of tl-product-ideas): a record names the user by UserId. A token from
+    // Access tokens carry no name (ADR-015 of tl-product-ideas): a record names the user by UserId. A token from
     // another issuer that has a name still fills it.
     public string? UserName =>
         _http.HttpContext?.User?.Identity?.Name

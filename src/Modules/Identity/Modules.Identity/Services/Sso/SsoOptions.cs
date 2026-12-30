@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Trislab.Modules.Identity.Services.Sso;
 
 /// <summary>
-/// Single sign-on (config section <c>"SsoOptions"</c>, D-46 of tl-product-ideas): the identity providers whose
+/// Single sign-on (config section <c>"SsoOptions"</c>, ADR-015 of tl-product-ideas): the identity providers whose
 /// ID tokens the API accepts. None by default: SSO is off until a provider is configured. The front end's BFF runs
 /// the code flow with the same provider name and client id.
 /// </summary>

@@ -8,7 +8,7 @@ using Trislab.Framework.Core.Common;
 namespace Trislab.Framework.Bff;
 
 /// <summary>
-/// Takes the front end's errors (<c>POST /bff/client-errors</c>, D-48) and writes them to the log: the browser never
+/// Takes the front end's errors (<c>POST /bff/client-errors</c>, ADR-017) and writes them to the log: the browser never
 /// reaches a log store. A report is JSON with <c>message</c> (required) and optionally <c>stack</c>,
 /// <c>componentStack</c>, <c>source</c>, <c>route</c> and <c>appVersion</c>; every text is cut to a fixed length,
 /// stripped of query strings and e-mail addresses (the redaction policy), and logged as one structured line.

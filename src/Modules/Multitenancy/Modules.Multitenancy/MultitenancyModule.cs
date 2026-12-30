@@ -101,7 +101,7 @@ public sealed class MultitenancyModule : IModule
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        // ── Root-operator header override (read only, D-44) ────────────
+        // ── Root-operator header override (read only, ADR-015) ────────────
         // A "root"-claim caller scopes one request to another tenant via the `tenant` header. The claim strategy has
         // already resolved that caller to root, so the switch happens here, post-auth. Gated on claim==root +
         // header set != root + target exists. The operator only reads inside another tenant: any write through the

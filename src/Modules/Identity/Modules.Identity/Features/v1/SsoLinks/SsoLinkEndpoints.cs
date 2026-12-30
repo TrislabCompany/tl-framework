@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 namespace Trislab.Modules.Identity.Features.v1.SsoLinks;
 
 /// <summary>
-/// The signed-in user's own linked sign-ins (D-46 of tl-product-ideas): list them, link a provider while signed in, and
+/// The signed-in user's own linked sign-ins (ADR-015 of tl-product-ideas): list them, link a provider while signed in, and
 /// remove one. Every signed-in user manages their own; nobody manages another's.
 /// </summary>
 public static class SsoLinkEndpoints

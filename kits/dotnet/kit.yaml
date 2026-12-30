@@ -9,3 +9,9 @@ files:
   - {from: ".claude/agents/perf-reviewer.md", to: ".claude/agents/"}
 
 triggers: kits/dotnet/review-triggers.yaml
+
+# Microsoft's own documentation of .NET and Azure, read over HTTP: nothing is installed, and it needs no key.
+mcp:
+  microsoft-learn:
+    type: http
+    url: https://learn.microsoft.com/api/mcp

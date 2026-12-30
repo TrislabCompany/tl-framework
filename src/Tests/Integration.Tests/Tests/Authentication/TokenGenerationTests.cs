@@ -92,7 +92,7 @@ public sealed class TokenGenerationTests
         jwt.Issuer.ShouldBe(TestConstants.JwtIssuer);
         jwt.Audiences.ShouldContain(TestConstants.JwtAudience);
 
-        // Only ids: the e-mail, name and roles come from GET /identity/me (D-46).
+        // Only ids: the e-mail, name and roles come from GET /identity/me (ADR-015).
         jwt.Claims.Select(c => c.Type).ShouldNotContain("email");
         jwt.Claims.Single(c => c.Type == "tenant").Value.ShouldBe(TestConstants.RootTenantId);
         SlimTokenTests.AssertSlim(token.AccessToken);

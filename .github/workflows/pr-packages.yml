@@ -17,7 +17,7 @@ name: pr-packages
 # the metadata each restore downloads, and GitHub Packages data transfer is capped, so the prereleases are kept few:
 # after a publish the pull request's older ones are deleted (job prune); when it is closed without a merge all of
 # them are deleted, and when it is merged the newest one stays, because a starter's main may pin it until the first
-# product built on the starters is in production (job cleanup, tl-product-ideas D-50). The labeled event of any other label does not publish.
+# product built on the starters is in production (job cleanup, tl-product-ideas ADR-023). The labeled event of any other label does not publish.
 
 on:
   pull_request:

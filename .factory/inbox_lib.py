@@ -37,7 +37,7 @@ def inbox(conf, gh):
     rows, errors = [], []
     try:
         for i in gh.needs_human():
-            kind = next((k for k in KINDS if k in i["labels"]), "other")
+            kind = "urgent" if "urgent" in i["labels"] else next((k for k in KINDS if k in i["labels"]), "other")
             rows.append((kind, i["created"], f"{i['repo']}#{i['number']}", i["title"], i["url"], ""))
     except G.GitHubError as e:
         errors.append(f"the needs-human issues cannot be read: {e}")
@@ -52,7 +52,7 @@ def inbox(conf, gh):
         except G.GitHubError as e:
             errors.append(f"the pull requests of {repo} cannot be read: {e}")
     out = [f"inbox: {len(rows)} for a person" + (", and not everything could be read" if errors else "")]
-    for kind in (*KINDS, "other"):
+    for kind in ("urgent", *KINDS, "other"):  # the most blocking first
         mine = sorted(r for r in rows if r[0] == kind)
         if mine:
             out.append(f" {kind}: {len(mine)}")

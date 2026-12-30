@@ -6,7 +6,7 @@ using Trislab.Framework.Core.Common;
 namespace Trislab.Framework.Web.Observability.Logging.Serilog;
 
 /// <summary>
-/// The log contract of D-48. Every line carries these properties; the console writes them as JSON lines when the
+/// The log contract of ADR-017. Every line carries these properties; the console writes them as JSON lines when the
 /// platform runs the app (<c>PLATFORM_ENVIRONMENT</c> is set), and as readable text on a developer's machine.
 /// </summary>
 public static class LogContract

@@ -27,16 +27,16 @@ public static class IdentityPermissions
         public const string Impersonate   = $"Permissions.{Resource}.Impersonate";
         public const string ConfirmEmail  = $"Permissions.{Resource}.ConfirmEmail";
         /// <summary>
-        /// Give a tenant with no active Admin one again (D-44): an existing member becomes Admin, or an address is
+        /// Give a tenant with no active Admin one again (ADR-015): an existing member becomes Admin, or an address is
         /// invited as Admin. Root only.
         /// </summary>
         public const string RestoreAdmin  = $"Permissions.{Resource}.RestoreAdmin";
         /// <summary>
-        /// Lock or unlock a global account (D-46 of tl-product-ideas): its sessions end and it can't sign in anywhere
+        /// Lock or unlock a global account (ADR-015 of tl-product-ideas): its sessions end and it can't sign in anywhere
         /// until it is unlocked. Root only.
         /// </summary>
         public const string Lock          = $"Permissions.{Resource}.Lock";
-        /// <summary>Invite an address into a customer's tenant in the tenant's name (D-46 of tl-product-ideas). Root only.</summary>
+        /// <summary>Invite an address into a customer's tenant in the tenant's name (ADR-015 of tl-product-ideas). Root only.</summary>
         public const string InviteToTenant = $"Permissions.{Resource}.InviteToTenant";
     }
 
@@ -73,7 +73,7 @@ public static class IdentityPermissions
     }
 
     /// <summary>
-    /// Machine access (D-46 of tl-product-ideas): a tenant's service accounts and their API keys. Not basic: a key
+    /// Machine access (ADR-015 of tl-product-ideas): a tenant's service accounts and their API keys. Not basic: a key
     /// acts with the roles its account holds, so only an administrator manages them.
     /// </summary>
     public static class ServiceAccounts
@@ -84,7 +84,7 @@ public static class IdentityPermissions
     }
 
     /// <summary>
-    /// Whether the tenant's members must sign in with a single sign-on provider (D-46 of tl-product-ideas). Not basic:
+    /// Whether the tenant's members must sign in with a single sign-on provider (ADR-015 of tl-product-ideas). Not basic:
     /// requiring a provider ends every other session of the tenant.
     /// </summary>
     public static class SignInPolicy
@@ -111,7 +111,7 @@ public static class IdentityPermissions
         public const string View   = $"Permissions.{Resource}.View";
         /// <summary>Revoke an active impersonation grant before its natural expiry.</summary>
         public const string Revoke = $"Permissions.{Resource}.Revoke";
-        /// <summary>Approve or deny the requests to impersonate yourself, or take an approval back (D-44).</summary>
+        /// <summary>Approve or deny the requests to impersonate yourself, or take an approval back (ADR-015).</summary>
         public const string Respond = $"Permissions.{Resource}.Respond";
     }
 

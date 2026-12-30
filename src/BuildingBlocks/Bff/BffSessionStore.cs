@@ -8,7 +8,7 @@ using Microsoft.Extensions.Caching.Distributed;
 namespace Trislab.Framework.Bff;
 
 /// <summary>
-/// The tokens of one signed-in browser. They never leave the BFF. While the user is impersonating (D-44, D-46), the
+/// The tokens of one signed-in browser. They never leave the BFF. While the user is impersonating (ADR-015), the
 /// impersonation's access token sits beside the user's own tokens and is the one the BFF sends; ending it brings the
 /// user's own session back. A session that only holds an impersonation (the dashboard's, after a handoff from the
 /// admin console) has no refresh token and ends with the impersonation.

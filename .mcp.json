@@ -1,0 +1,14 @@
+{
+  "_generated": "Generated from `tl-product-ideas` (kits/*/kit.yaml), do not edit here.",
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.88",
+        "--headless",
+        "--isolated"
+      ]
+    }
+  }
+}

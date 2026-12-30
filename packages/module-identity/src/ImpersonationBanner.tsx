@@ -6,7 +6,7 @@ import { endImpersonation } from "./api/identity";
 import { describe } from "./lib/format";
 
 /**
- * A strip for the top of the app's layout, shown only while a product admin looks in as a user (D-44): who is looking
+ * A strip for the top of the app's layout, shown only while a product admin looks in as a user (ADR-015): who is looking
  * in, as whom, and a button that ends it. Ending it ends the impersonation in the API (audited) and the BFF brings
  * the user's own session back, or, in the app that only holds the impersonation (the dashboard, after a handoff
  * from the admin console), ends the session; either way the page then reloads. Render it inside `IdentityProvider`.

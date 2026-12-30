@@ -7,7 +7,7 @@ public sealed class OpenApiOptions
 {
     /// <summary>
     /// Whether the host serves its OpenAPI documents and the Scalar reference page: <c>OpenApiOptions:Enabled</c> when
-    /// it is set, otherwise only in Development (D-46 of tl-product-ideas). Outside Development they need
+    /// it is set, otherwise only in Development (ADR-015 of tl-product-ideas). Outside Development they need
     /// <see cref="Trislab.Framework.Shared.Constants.SystemPermissions.OpenApi.View"/>.
     /// </summary>
     public static bool IsEnabled(IConfiguration configuration, IHostEnvironment environment)
