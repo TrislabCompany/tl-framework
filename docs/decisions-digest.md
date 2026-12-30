@@ -1,7 +1,7 @@
 # Decisions digest
 
 The decisions that bind this repository, each in one or two sentences. `factory digest` writes this file: never edit it.
-The full texts are in the private repository `tl-product-ideas`, in `docs/v3/decisions/`.
+The full texts are with the factory's headquarters, which is private.
 
 ## ADR-001: Personal apps: one app per idea, and a household is the tenant
 
@@ -33,7 +33,7 @@ Households pay through a merchant of record, which handles EU VAT; companies and
 
 ## ADR-008: Invoicing: who issues which invoice
 
-A SaaS product never issues Trislab's invoices: at the end of a tenant's billing period it sends a usage statement to `trislab-billing-hub`, and shows the bill it gets back. A tenant's invoices to its own clients come from the `invoice-documents` module; `construction` issues its own that way. The two stay apart.
+A SaaS product never issues Trislab's invoices: at the end of a tenant's billing period it sends a usage statement to Trislab's billing app, and shows the bill it gets back. A tenant's invoices to its own clients come from the `invoice-documents` module. The two stay apart.
 
 ## ADR-009: Every sold or public product has a presentation page in its own web app
 
