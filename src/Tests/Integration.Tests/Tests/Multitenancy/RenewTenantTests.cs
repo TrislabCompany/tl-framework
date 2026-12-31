@@ -87,7 +87,7 @@ public sealed class RenewTenantTests
         status.Plan.ShouldBe(annual);
     }
 
-    [Fact(Skip = "Depends on today's date: month-end clamping can make two monthly terms shorter than 58 days.")]
+    [Fact]
     public async Task RenewTenant_Should_Stack_Two_Terms_When_RenewedTwice()
     {
         using var rootClient = await _auth.CreateRootAdminClientAsync();
@@ -102,9 +102,9 @@ public sealed class RenewTenantTests
         await RenewAsync(rootClient, tenantId, planKey);
 
         var after = (await GetStatusAsync(rootClient, tenantId)).ValidUpto!.Value;
-        // Two monthly terms stacked onto the validity present before the renewals.
-        after.ShouldBeGreaterThan(before.AddDays(58));
-        after.ShouldBeLessThan(before.AddDays(64));
+        // Each renewal adds one calendar month to the validity it finds. Added one at a time, because a
+        // month-end date is clamped: 31 January gives 28 March, not 31 March.
+        after.ShouldBe(before.AddMonths(1).AddMonths(1), tolerance: TimeSpan.FromSeconds(1));
     }
 
     [Fact]
