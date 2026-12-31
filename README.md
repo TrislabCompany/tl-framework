@@ -60,7 +60,7 @@ Renovate keeps the versions current.
 | `packages/` | The npm packages, starting with `framework-ui` ([packages.md](docs/packages.md)); `framework-ui-prototype` builds a UI prototype of a product before its backend ([how](packages/framework-ui-prototype/README.md)) |
 | `src/Tests/` | `Architecture.Tests`, a test project per module and building block, `Integration.Tests`, and `TestHost`, the test-only host |
 | `.github/` | The workflows of the checks and releases, the PR template and the code owners |
-| `.factory/`, `docs/plan/`, `kits/` | The factory's command line (a generated copy), this repository's backlog, and the .NET and UI kits that the starters and products get |
+| `.factory/`, `kits/` | The factory's command line (a generated copy), and the .NET and UI kits that the starters and products get |
 | `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, `.claude/` (rules, skill pointers, subagents, settings) | How coding agents work in this codebase |
 | `docs/` | The detail behind this README |
 
