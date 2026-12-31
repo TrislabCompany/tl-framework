@@ -23,7 +23,7 @@ The same block starts the `AGENTS.md` of every Trislab repository, so an agent i
   - a reusable infrastructure module, stamp template or app workflow: `tl-platform`;
   - a repository, environment or hostname: `tl-cloud-infrastructure`;
   - a product idea, plan, decision or hand-off plan: `tl-product-ideas` (private).
-- **Released as:** one lockstep train `vX.Y.Z` of NuGet and npm packages on GitHub Packages, from `v0.1.0` (not published yet; `docs/packages.md`). Both starters deploy each release to the sandbox and smoke-test it, which is the gate.
+- **Released as:** one lockstep train `vX.Y.Z` of NuGet and npm packages on GitHub Packages, from `v0.1.0` (not published yet; `docs/packages.md`). The gate is `ci / ci` of both starters on each release. A starter can also be deployed to the sandbox, for demos and to check the deploy process.
 - **Skills:** `.agents/skills/`, listed under [AI tooling resources](#ai-tooling-resources).
 - **Scripts:** `scripts/`, listed with when to use each in [`scripts/README.md`](scripts/README.md); read it first. Each script prints its help with `pwsh <script> -?`.
 
