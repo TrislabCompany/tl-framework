@@ -2,6 +2,8 @@
 
 The framework that Trislab's multi-tenant SaaS products and webapps are built on. It holds only packages and tests: the building blocks and modules a product references as NuGet and npm packages, and the tests that guard them. The apps built on them (the host, the migrator, the React apps and the sample modules) live in the starters, `tl-product-saas` and `tl-product-webapp`. Read this first; the detail is in [`docs/`](docs/).
 
+What it lets people do, without the technical detail: [docs/product/](docs/product/README.md).
+
 ## What it is
 
 The packages of a modular .NET 11 monolith: multi-tenancy, identity and the building blocks a SaaS product needs, and the React package `framework-ui`. It is derived from an MIT-licensed open-source starter kit ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)) and adapted to the platform. Nothing here runs by itself except the test host, `src/Tests/TestHost`, which the integration, performance and security tests use.
