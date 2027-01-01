@@ -57,6 +57,9 @@ Other sessions work at the same time. **Yours** is what you, or the workers you 
 | Identity | An agent acts on GitHub as `trislab-factory`, not as the person: `factory session` sets a step's worktree up, `factory identity <folder>` any other. There, write with `factory gh pr\|issue\|label ...`; `gh` alone is for reading. `trislab-verifier` only judges: `factory verify` |
 | Releases | release-please tags what it releases, when its release pull request merges. A module without it gets its tag from `factory tag <repository> <module>/v<x.y.z>`, run in the factory's headquarters; never `git tag` and push |
 | Merging | An agent never merges, approves or pushes to `main`. A pull request merges by itself once CI and the verifier are green; one that touches what a person owns waits for that person |
+| Pull requests | Fewer, not smaller: related work travels in one pull request, with the input files it uses, the records it changes and the links it breaks. Do not open one for a single page or step; while yours waits, add to it. Separate ones only for another repository, for a part that must merge before the rest can start, for each task of the plan, for a workflow change in a code repository, and for those the factory opens itself |
+| Modules | A module holds only its own domain: no words, fields or logic of another module or product. It uses another only through its `Contracts` and events, and keeps the other's id and a small snapshot, never reading its tables. What several modules share sits below them, and each adds its own 1:1 profile |
+| Invented names | In a product's repository, demo data and demo profiles use invented names, never a client's |
 | Roles | The lead plans and starts builders, a builder builds one step, the verifier judges it. Nobody judges their own work |
 | Refusals | When a hook, a rule or the permission mode refuses an action, report it; never try it another way |
 | Changing files | Only with Edit and Write, never with a shell command |
@@ -143,7 +146,7 @@ the integration, performance and security tests; a product runs them in its own 
 
 ## Git and review
 
-- Branch from `main` with a short kebab-case topic (`billing-proration`). One change per PR; a workflow change goes in its own PR.
+- Branch from `main` with a short kebab-case topic (`billing-proration`). Related work travels in one PR, as *Pull requests* above says; a workflow change goes in its own PR.
 - **Worktrees and cleanup** follow [Working on a change](#working-on-a-change): one worktree per parallel change, removed with its branches as soon as it is merged.
 - The PR title is an imperative plain sentence of 72 characters or fewer; it becomes the squash commit. The body follows `.github/pull_request_template.md`.
 - A PR merges with its required checks green; one that touches what a person owns (`.factory/gates.yaml`) also needs a code owner's approval, never your own. The author resolves the threads.
