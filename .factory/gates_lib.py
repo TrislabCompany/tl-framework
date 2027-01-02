@@ -1,8 +1,10 @@
 # Generated from `tl-product-ideas` (.factory/gates_lib.py), do not edit here.
-"""The paths that a person owns (docs/v3/quality-gates.md section 4, ADR-034).
+"""The gate files (docs/v3/quality-gates.md section 4, ADR-034 and ADR-038).
 
-`gates.yaml` is the one list. `CODEOWNERS` is generated from it, `factory check` fails when they differ, and
-`factory gates` says which of a pull request's files are on the list: those wait for a person.
+Where a person approves (`person_approves` in factory.yaml), `gates.yaml` is the list, and what is on it waits for that
+person. In every other repository the list is GATE_FILES, to which its `gates.yaml` may add and from which it takes
+nothing away: there an approved task has to name the file. `CODEOWNERS` is generated from `gates.yaml`, `factory check`
+fails when they differ, and `factory gates` says which of a pull request's files are on it.
 """
 import re
 
@@ -10,6 +12,46 @@ import yaml
 
 KINDS = ("spec", "gate", "business")
 LINE = re.compile(r"^(\S+)\s+(@\S+)$")
+PERSON_APPROVES = ("tl-product-ideas", "tl-cloud-infrastructure")  # when factory.yaml does not say it
+ACCEPTANCE = "tests/acceptance/"
+GATE_FILES = (
+    ".github/**", ".factory/**", ".claude/agents/**", ".claude/hooks/**", ".claude/settings.json", ".mcp.json",
+    "renovate.json", "renovate/**", "kits/**", "tests/acceptance/**", "docs/plan/**",
+    # what the scans accept
+    ".gitleaks.toml", ".gitleaksignore", ".security-accepted", ".audit-accepted", ".trivyignore",
+    # what selects the tests
+    "scripts/affected-tests.*", "scripts/ci-scope.mjs", "src/Tests/affected-map.json",
+    # what the factory runs on its own computer, next to its keys
+    "scripts/update-from-template.mjs", ".template-version")
+
+
+def person_approves(conf):
+    """The repositories where a person approves. The headquarters and those where a person merges always belong to them,
+    so a setting that forgets one of them opens nothing."""
+    return {*(conf.get("person_approves") or PERSON_APPROVES), conf["headquarters"], *(conf.get("person_merges") or [])}
+
+
+def kit_sources(text):
+    """The paths, also as patterns, that a kit.yaml copies into other repositories."""
+    try:
+        kit = yaml.safe_load(text)
+        return [str(f["from"]) for f in kit.get("files") or []] + [str(kit[k]) for k in ("block", "triggers") if kit.get(k)]
+    except (yaml.YAMLError, AttributeError, KeyError, TypeError) as e:
+        raise ValueError(f"a kit.yaml cannot be read: {e}") from None
+
+
+def gate_files(files, gates=None, kits=()):
+    """Which of these files are gate files outside `person_approves`. `gates` is the text of the repository's gates.yaml on
+    its main, `kits` the texts of its kit.yaml files there. The entry `**` of a gates.yaml says that a person approves
+    everything, which holds there no more."""
+    added = [e["path"] for e in load(gates)[1] if e["path"] != "**"] if gates else []
+    patterns = [pattern(p) for p in (*GATE_FILES, *added, *(s for k in kits for s in kit_sources(k)))]
+    return [f for f in dict.fromkeys(files) if any(p.match(f.replace("\\", "/")) for p in patterns)]
+
+
+def named(paths, file):
+    """Whether the `paths` of a task name a file. A path without a wildcard is the file itself, or a folder."""
+    return any(pattern(p).match(file) or "*" not in p and pattern(p.rstrip("/") + "/").match(file) for p in paths)
 
 
 def load(text):
@@ -38,7 +80,7 @@ def load(text):
 
 def pattern(path):
     """The regular expression of a path: a folder (ending in /) holds everything below it, `*` stays within one folder,
-    `**` goes across folders, also none."""
+    `**` goes across folders, also none. Git allows a line break in a name, and with it the file is still in its folder."""
     out, i = "", 0
     while i < len(path):
         if path.startswith("**/", i):
@@ -49,7 +91,7 @@ def pattern(path):
             out, i = out + "[^/]*", i + 1
         else:
             out, i = out + re.escape(path[i]), i + 1
-    return re.compile(out + (".*" if path.endswith("/") else "") + r"\Z")
+    return re.compile(out + (".*" if path.endswith("/") else "") + r"\Z", re.S)
 
 
 def owned(entries, files):
@@ -61,7 +103,8 @@ def owned(entries, files):
 def codeowners(team, entries, org):
     """The text of .github/CODEOWNERS. One line per path, in the order of gates.yaml."""
     head = ("# Generated from .factory/gates.yaml by `factory gates --write`. Never edited by hand: `factory check` fails\n"
-            "# when this file and the list differ. A pull request that touches one of these paths waits for the team.\n")
+            "# when this file and the list differ. Where a person approves (`person_approves` in .factory/factory.yaml), a pull\n"
+            "# request that touches one of these paths waits for the team. Elsewhere an approved task has to name the path.\n")
     return head + "".join(f"/{e['path']} @{org}/{team}\n" for e in entries)
 
 

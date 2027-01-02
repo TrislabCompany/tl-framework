@@ -46,6 +46,9 @@ triggers:
       - "**/.npmrc"
       - "**/.trivyignore"
       - ".audit-accepted"
+      - ".gitleaks.toml"
+      - ".gitleaksignore"
+      - ".security-accepted"
 
   - reviewer: data-reviewer
     why: stored data can be lost or cross tenants

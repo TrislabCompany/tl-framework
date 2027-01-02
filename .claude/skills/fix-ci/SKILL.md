@@ -6,9 +6,9 @@ description: How a worker repairs one failure of its pull request — a red chec
 
 # Repair one failure
 
-You were given one failure. Repair that and nothing else, in the worktree of your task.
+You were given one failure; a red verdict is one, however many findings it has. Repair that and nothing else, in the worktree of your task.
 
-1. **See it yourself.** `gh pr checks <n>` names the red check; `gh run view <run> --log-failed` shows why, so search it and read only the lines you need. A finding is in the verifier's comment on the pull request.
+1. **See it yourself.** `gh pr checks <n>` names the red check; `gh run view <run> --log-failed` shows why, so search it and read only the lines you need. What the verifier found is in `TASK.md`, under "What the verifier found"; repair every finding there that blocks. When that part is missing, the verdict came from another computer: say so, and repair what you were told.
 2. **Find the cause before you change a file.** Then:
 
    | It is | You do |

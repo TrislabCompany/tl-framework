@@ -29,7 +29,7 @@ Your lane is the tasks whose numbers start with its number. The orchestrator gav
 ## When a worker ends
 
 - **Ready:** nothing more to do. `factory tick` has it verified and merged; you verify and merge nothing.
-- **A failure** that it names and can be repaired: `factory work <task> --tell "<the one failure>"`. The failure only: the check or the finding, never a log. `factory breaker <wave>` counts the failures and stops a task that has failed too often.
+- **A failure** that it names and can be repaired: `factory work <task> --tell "<the one failure>"`. The failure only, never a log: the red check, or "the verifier's verdict is red", because its findings are in the worker's `TASK.md`. `factory breaker <wave>` counts the failures and stops a task that has failed too often.
 - **It cannot finish:** `factory breaker <wave> --step <task> --cause "<why>"`, which stops the task and tells a person.
 - **A question:** answer it only from the task, its phase, the data models, the contracts and the rules, and name where the answer is written. Send it with `--tell`. **Do not guess.** When the answer is not written, stop the task with the question: `factory breaker <wave> --step <task> --cause "Question: <the question>. Recommended: <your answer>"`. The issue can be public, so it holds no private data. The task waits and the others go on. A person writes the answer into the task's text in the plan (its "Notes") and closes the issue; then `factory tick` resumes the task, and its worker finds the answer in `TASK.md`.
 

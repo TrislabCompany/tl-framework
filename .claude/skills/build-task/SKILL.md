@@ -17,12 +17,14 @@ You have one worktree, one branch and one pull request, which is open as a draft
 ## While you build
 
 - **Stay inside the allowed paths.** A change outside them, or to a contract or a data model, is a question to whoever started you.
-- **Never change an acceptance test, a file of the plan or a gate file.** You may run them. When you think one is wrong, say which and why, and go on with what does not depend on it.
+- **Never change an acceptance test or a file of the plan.** You may run the tests. When you think one is wrong, say which and why, and go on with what does not depend on it.
+- **Change a gate file only when the allowed paths of `TASK.md` name it:** a workflow, `.factory/`, an agent, a hook, a setting. Otherwise the pull request is refused. Never remove or weaken a check unless the task asks for exactly that.
 - **Do not guess.** Ask with `SendMessage`: one question, what you looked at and what you propose. Go on with what does not depend on the answer. When you are a session of your own, with nobody to message, end with the question as your report: the answer comes with the next start.
 - **Write the tests with the code.** Every rule gets one that fails without it.
 - **Replace old code.** No product is in production: no compatibility layer, no feature flag, no second version.
 - **Commit with the identity this worktree has.** No AI attribution in a commit or a pull request.
 - **Read narrowly.** Search first, then read the lines you need.
+- **Read GitHub** with `gh pr|issue view|list`, `gh pr checks|diff` and `gh run view|list`. For anything else, such as the rules of `main` or the statuses of a commit: `python .factory/factory.py api repos/TrislabCompany/<repository>/rules/branches/main --jq '<filter>'`. `gh api` is refused.
 
 ## Heavy runs
 

@@ -135,8 +135,8 @@ def work(folder, role, told=None, run=run_session, exe=None):
     """Runs one worker to its end and returns what it reported."""
     if not os.path.isfile(os.path.join(folder, ".claude", "agents", f"{role}.md")):
         raise OSError(f"this repository has no role {role}: bring it up to date with `factory update-from-template`")
-    command = [exe or claude(), "-p", prompt(folder, told),*session_args(role), "--output-format", "json",
-               "--max-turns", TURNS]
+    command = [exe or claude(), "-p", prompt(folder, told), *session_args(role), *B.model_args(folder),
+               "--output-format", "json", "--max-turns", TURNS]
     try:
         r = run(command, cwd=folder, env=environment(), timeout=WORKER_SECONDS, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:

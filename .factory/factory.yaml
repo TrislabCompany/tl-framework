@@ -23,19 +23,20 @@ limits:
 
 # The circuit breaker stops an item after this many failures. A check to ignore is red for a reason outside the change:
 # merge-gate in the merge queue while the kill switch is off or main is red, verify-gate until the verifier has answered.
+# `approved` (approval.yml of tl-product-ideas) only signals an owner's approval: it must never count as green CI.
 breaker:
   failures: 3
-  ignore_checks: [merge-gate, verify-gate]
+  ignore_checks: [merge-gate, verify-gate, approved]
 
-# The workflow files of those two checks, which `metrics` leaves out of the CI first pass. Nothing else may be in them.
+# The workflow files of the first two checks, which `metrics` leaves out of the CI first pass. Nothing else may be in them.
 gate_workflows: [merge-gate, verifier]
 
 # The check of a pull request that runs the acceptance tests of its step.
 acceptance_check: acceptance
 
 # The repositories without an `acceptance` check: the check that proves their work, which `merge` asks for and the
-# evidence records.
-proof_checks: {tl-product-ideas: ci, tl-platform: check, tl-cloud-infrastructure: plan}
+# evidence records. A repository whose main has no .factory/ needs no line: there it is `ci`.
+proof_checks: {tl-product-ideas: ci, tl-platform: check, tl-cloud-infrastructure: plan, tl-product-website: ci}
 
 # `tick` lists a builder as stuck when nothing in its worktree has changed for this long.
 stuck_minutes: 60
@@ -54,6 +55,10 @@ own_packages: {"Trislab.*": tl-framework, "@trislabcompany/*": tl-framework}
 
 # The ids of the two GitHub Apps, which are public. An installation is found for each repository when a token is made.
 apps: {trislab-factory: 6287765, trislab-verifier: 6287762}
+
+# The repositories where a person approves (ADR-038): in the headquarters what its gates.yaml lists, and everything where a
+# person merges. In every other one an approved task takes the place of that approval.
+person_approves: [tl-product-ideas, tl-cloud-infrastructure]
 
 # The apps whose pull requests merge by themselves, and the repositories where a person merges every pull request.
 auto_merge_authors: [trislab-factory]

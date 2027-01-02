@@ -45,13 +45,17 @@ def merged_plan(clone, conf):
 
 
 def approval_of(clone, conf, gh, entries, number):
-    """{by, date, pull} of the merge that approved a task, or None."""
-    entry = entries[number]
+    """{by, date, pull} of the merge that approved a task, or None. `by` is the owner who merged it, or the one whose
+    approval of the merged commit let `auto-merge` merge it: then GitHub names the workflow as the one who merged."""
+    entry, home = entries[number], conf["headquarters"]
     sha = W.git(clone, "log", "-1", "--format=%H", "-G^approved: ", "origin/main", "--", f"{PS.PLAN}/{entry['path']}")
-    pull = sha.strip() and gh.pull_of_commit(conf["headquarters"], sha.strip())
+    pull = sha.strip() and gh.pull_of_commit(home, sha.strip())
     if not pull:
         return None
-    by = gh.merged(conf["headquarters"], pull)["by"]
+    merged = gh.merged(home, pull)
+    by = merged["by"]
+    if by not in conf["owners"]:
+        by = next((who for who in gh.approvers(home, pull, merged["head"]) if who in conf["owners"]), by)
     return {"by": by, "date": entry["fields"]["approved"], "pull": pull}
 
 

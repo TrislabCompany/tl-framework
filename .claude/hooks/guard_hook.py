@@ -1012,8 +1012,8 @@ MAY_START = {
 # The roles that only coordinate run only these: {role: the factory's subcommands}. Everything else they run only reads.
 FACTORY_OF = {
     "orchestrator": {"next", "board", "conflicts", "tick", "verify", "merge", "release", "resources", "context", "breaker",
-                     "log", "inbox", "gh", "uat", "slot", "end"},
-    "lane-agent": {"next", "board", "conflicts", "session", "work", "resources", "context", "breaker", "log", "gh"},
+                     "log", "inbox", "gh", "api", "uat", "slot", "end"},
+    "lane-agent": {"next", "board", "conflicts", "session", "work", "resources", "context", "breaker", "log", "gh", "api"},
 }
 READS = {"cd", "pwd", "ls", "cat", "head", "tail", "wc", "grep", "echo"}
 GIT_READS = {"status", "log", "diff", "show", "fetch", "rev-parse", "ls-files", "ls-tree"}

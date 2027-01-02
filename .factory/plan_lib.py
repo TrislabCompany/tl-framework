@@ -299,7 +299,7 @@ def central(entries):
         wave, phase = entries[number.split(".")[0]]["fields"], number.rsplit(".", 1)[0]
         phases[phase]["steps"].append(number)
         tasks[number] = {"id": number, "title": fields["title"], "milestone": phase, "repo": fields["repo"],
-                         "type": fields["type"], "priority": fields["priority"],
+                         "type": fields["type"], "priority": fields["priority"], "model": fields.get("model"),
                          "shared": wave.get("shared", []) if fields["repo"] == wave["repo"] else [],
                          "needs": list(dict.fromkeys([*phases[phase]["needs"], *fields["needs"]])),
                          "condition": fields.get("condition", ""), "paths": fields["paths"],
