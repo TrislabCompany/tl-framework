@@ -116,6 +116,16 @@ describe("findRawColors", () => {
     expect(findRawColors(css, "a.css")).toEqual([]);
   });
 
+  it("finds a colour next to a reference in CSS", () => {
+    const css = [
+      "a { background: url(#abc) #fff; }",
+      "b { mask: url(#abc), url(#def); }",
+      "c { background: url(#abc), url(#def), #fff; }",
+      "d { background: #fff url(; }",
+    ].join("\n");
+    expect(findRawColors(css, "a.css").map((h) => h.line)).toEqual([1, 3, 4]);
+  });
+
   it("finds a hex value, a colour function and Tailwind's palette in a script", () => {
     const tsx = [
       'const style = { color: "#c62828" };',

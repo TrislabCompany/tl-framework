@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ApiClient } from "@trislabcompany/framework-ui";
+import { trimTrailingSlashes, type ApiClient } from "@trislabcompany/framework-ui";
 import { createContext, useContext, type ReactNode } from "react";
 import { setPartiesApiClient } from "./api/http";
 
@@ -34,7 +34,7 @@ const BasePathContext = createContext("/parties");
 export function PartiesProvider({ client, queryClient, basePath = "/parties", children }: PartiesProviderProps) {
   setPartiesApiClient(client);
   return (
-    <BasePathContext.Provider value={basePath.replace(/\/+$/, "")}>
+    <BasePathContext.Provider value={trimTrailingSlashes(basePath)}>
       <QueryClientProvider client={queryClient ?? moduleQueryClient()}>{children}</QueryClientProvider>
     </BasePathContext.Provider>
   );

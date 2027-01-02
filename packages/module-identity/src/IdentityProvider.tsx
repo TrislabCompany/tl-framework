@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ApiClient } from "@trislabcompany/framework-ui";
+import { trimTrailingSlashes, type ApiClient } from "@trislabcompany/framework-ui";
 import { createContext, useContext, type ReactNode } from "react";
 import { setIdentityApiClient } from "./api/http";
 
@@ -57,7 +57,7 @@ const ImpersonationTargetContext = createContext<string | undefined>(undefined);
 export function IdentityProvider({ client, queryClient, basePath = "/identity", ssoProviders = NO_PROVIDERS, signInPath = "/login", impersonationTarget, children }: IdentityProviderProps) {
   setIdentityApiClient(client);
   return (
-    <BasePathContext.Provider value={basePath.replace(/\/+$/, "")}>
+    <BasePathContext.Provider value={trimTrailingSlashes(basePath)}>
       <SsoProvidersContext.Provider value={ssoProviders}>
         <SignInPathContext.Provider value={signInPath}>
           <ImpersonationTargetContext.Provider value={impersonationTarget}>

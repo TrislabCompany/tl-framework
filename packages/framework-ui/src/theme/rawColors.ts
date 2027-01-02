@@ -34,7 +34,7 @@ export function findRawColors(content: string, fileName: string): RawColor[] {
     const [code, stillInComment] = withoutComments(text, inComment);
     inComment = stillInComment;
     if (text.includes(RAW_COLOR_ALLOWED) || /^\s*import\s/.test(code)) return;
-    const value = isCss ? code.replace(/url\([^)]*\)/g, "") : code;
+    const value = isCss ? withoutUrls(code) : code;
     if (patterns.some((p) => p.test(value))) found.push({ line: index + 1, text: text.trim() });
   });
   return found;
@@ -43,6 +43,20 @@ export function findRawColors(content: string, fileName: string): RawColor[] {
 /** The files that set the colours, and so may hold raw ones: a `theme.css`. */
 export function isThemeFile(fileName: string): boolean {
   return /(?:^|[\\/])theme\.css$/.test(fileName);
+}
+
+// The line without its `url(…)` references, each up to the first `)`. A search, not /url\([^)]*\)/g: that expression
+// takes quadratic time on many `url(` that are never closed.
+function withoutUrls(line: string): string {
+  let code = "";
+  let from = 0;
+  for (;;) {
+    const start = line.indexOf("url(", from);
+    const end = start < 0 ? -1 : line.indexOf(")", start);
+    if (end < 0) return code + line.slice(from);
+    code += line.slice(from, start);
+    from = end + 1;
+  }
 }
 
 // The line without its /* … */ comments (which may span lines) and without a // comment, and whether a block

@@ -1,0 +1,9 @@
+# False alarms of the secret scan (security-scan / security-scan), accepted by fingerprint: commit:file:rule:line.
+# Each has the reason right above it. A real secret never goes here: replace it where it is used, it counts as leaked.
+
+# The name of a constant (`JwtSigningKeys.Hs256`, the signing algorithm), not a key.
+3b63e3f695644c42f4a3788a9c1bb3e5b65d967c:src/Modules/Identity/Modules.Identity/Authorization/Jwt/JwtOptions.cs:generic-api-key:47
+# A sample token for a validator test: subject 1234567890, no other claims. The validator never checks its signature.
+5748a0e3551d2bbe394088bea14717ab0c4b23cf:src/Tests/Identity.Tests/Validators/RefreshTokenCommandValidatorTests.cs:jwt:79
+# A made-up value that a unit test protects and unprotects again. No webhook uses it.
+5748a0e3551d2bbe394088bea14717ab0c4b23cf:src/Tests/Webhooks.Tests/Services/WebhookSecretProtectorTests.cs:generic-api-key:33
