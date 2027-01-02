@@ -24,6 +24,7 @@ You have one worktree, one branch and one pull request, which is open as a draft
 - **Replace old code.** No product is in production: no compatibility layer, no feature flag, no second version.
 - **Commit with the identity this worktree has.** No AI attribution in a commit or a pull request.
 - **Read narrowly.** Search first, then read the lines you need.
+- **Read GitHub** with `gh pr|issue view|list`, `gh pr checks|diff` and `gh run view|list`. For anything else, such as the rules of `main` or the statuses of a commit: `python .factory/factory.py api repos/TrislabCompany/<repository>/rules/branches/main --jq '<filter>'`. `gh api` is refused.
 
 ## Heavy runs
 

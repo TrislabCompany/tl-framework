@@ -268,6 +268,28 @@ private: it is not repeated in a commit, a pull request or a comment.
 
 {}
 """
+FOUND = """
+## What the verifier found
+
+Its verdict on the last pushed commit, `{}`, is red. Repair what blocks (skill `fix-ci`); a note is for you to weigh. This
+text is private: it is not repeated in a commit, a pull request or a comment.
+
+{}
+"""
+
+
+def verdict_text(workspace, repo, pull):
+    """The findings of the verifier that verify_lib.keep() left on this computer, when they are about the last commit of
+    this pull request on GitHub; else nothing. Each is one line, so that none can be read as a line of the task."""
+    kept = Q.remembered(workspace, "verdict", f"{repo}-{pull['number']}")
+    if not kept or kept.get("head") != pull.get("head"):
+        return ""
+    lines = []
+    for f in sorted(kept["findings"], key=lambda f: f.get("severity") != "blocking"):
+        at = (f.get("file") or "the pull request") + (f":{f['line']}" if f.get("line") else "")
+        fix = f" Fix: {f['fix']}" if f.get("fix") else ""
+        lines.append(" ".join(f"- {f.get('severity')}, {at}: {f.get('problem')}{fix}".split()))
+    return FOUND.format(kept["head"][:10], "\n".join(lines))
 
 
 def task_names(task):
@@ -499,8 +521,9 @@ def run_central(plan, state, workspace, gh, number, resume=False, kind=None, bre
         elif not still:
             _take_over(plan, state, task, clone, branch, workspace)
         folder = _worktree(clone, branch, folder, True, made, say)
-        # the reason stays on this computer: the pull request, which holds the rest of TASK.md, can be public
-        _write_task(folder, task_md + (REJECTED.format(unit["reason"]) if unit.get("reason") else ""))
+        # both stay on this computer: the pull request, which holds the rest of TASK.md, can be public
+        _write_task(folder, task_md + (REJECTED.format(unit["reason"]) if unit.get("reason") else "")
+                    + (verdict_text(workspace, repo, still[-1]) if still else ""))
         say("TASK.md written (git ignores it)")
         if identify:
             identify(folder, task_md)

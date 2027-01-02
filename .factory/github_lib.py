@@ -53,6 +53,9 @@ HAND_OVER = ("mutation($id:ID!,$head:GitObjectID!){enablePullRequestAutoMerge(in
 WORKFLOWS = ".github/workflows/"  # GitHub may refuse the app's ordinary token for a change there
 LISTED = 3000  # GitHub names no more files of a pull request than this
 OFF = "mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){pullRequest{number}}}"
+DEQUEUE = "mutation($id:ID!){dequeuePullRequest(input:{id:$id}){mergeQueueEntry{id}}}"
+QUEUED = ("query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){"
+          "pullRequest(number:$number){isInMergeQueue}}}")
 BASE_CHANGED = ("base_ref_changed", "automatic_base_change_succeeded")  # by a person, or because the old base was deleted
 GREEN = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 RED = {"FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE"}  # a cancelled run says nothing about the change
@@ -64,6 +67,22 @@ class GitHubError(RuntimeError):
 
 class NotFound(GitHubError):
     pass
+
+
+def take_back(pull, queued, ask):
+    """Takes a pull request back from GitHub: its auto-merge goes off and it leaves the merge queue. In the queue GitHub
+    shows no auto-merge any more, so `queued()` is asked by itself, and only after the switch-off: else it could go into
+    the queue between the two. `ask(mutation)` sends one for the pull request and raises when GitHub refuses it."""
+    refused = None
+    if pull.get("auto"):
+        try:
+            ask(OFF)
+        except RuntimeError as e:  # it may have gone on into the queue since it was read
+            refused = e
+    if queued():
+        ask(DEQUEUE)
+    elif refused:
+        raise refused
 
 
 def _gh(*args, token=None):
@@ -480,6 +499,16 @@ class GitHub:
 
     def auto_merge_off(self, pull_id):
         self._gh("api", "graphql", "-f", f"query={OFF}", "-f", f"id={pull_id}")
+
+    def queued(self, repo, number):
+        """Whether a pull request is in the merge queue now. Never kept: it goes in and out by itself."""
+        return self._gh("api", "graphql", "-f", f"query={QUEUED}", "-f", f"owner={ORG}", "-f", f"repo={repo}", "-F",
+                        f"number={number}")["data"]["repository"]["pullRequest"]["isInMergeQueue"]
+
+    def take_back(self, repo, pull):
+        """take_back() as the factory app, which handed it over."""
+        take_back(pull, lambda: self.queued(repo, pull["number"]), lambda mutation: self._as_app(
+            repo, "api", "graphql", "-f", f"query={mutation}", "-f", f"id={pull['id']}"))
 
     @functools.lru_cache(maxsize=None)
     def issues(self, repo, label):

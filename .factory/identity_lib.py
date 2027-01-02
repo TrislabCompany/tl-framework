@@ -6,6 +6,7 @@ by which the guard hook knows it. All of it is in the worktree's own git config:
 stay as they are. No token is written to a file.
 """
 import os
+import re
 import sys
 
 import github_lib as G
@@ -76,6 +77,34 @@ def credential(action, asked, workflows, mint):
     if got.get("protocol") != "https" or got.get("host") != "github.com" or not repo:
         return "quit=true\n"
     return f"username=x-access-token\npassword={mint(repo, workflows)}\n"
+
+
+# What `factory api` reads. Not there: what shows a secret (secret-scanning, actions/secrets, keys, hooks)
+READS = ("rules", "rulesets", "branches", "commits", "compare", "contents", "git", "pulls", "issues", "releases", "tags",
+         "labels", "actions/runs", "actions/jobs", "actions/workflows", "actions/variables")
+READ_PATH = re.compile(rf"/?repos/{G.ORG}/([\w.-]+)(?:/({'|'.join(READS)})((?:/[\w.,:@+-]+)*))?(?:\?[\w.,:=&%+@/-]*)?", re.I)
+
+
+def api_read(args, origin_repo, headquarters):
+    """The arguments of `gh` for `factory api <path> [--jq <filter>] [--paginate]`. It always asks with GET, so it changes
+    nothing. The private headquarters are read only from there: what a worker elsewhere writes is public."""
+    path, options, words = None, [], list(args)
+    while words:
+        word = words.pop(0)
+        if word in ("-q", "--jq") and words:
+            options += ["--jq", words.pop(0)]
+        elif word == "--paginate":
+            options.append(word)
+        elif word.startswith("-") or path is not None:
+            raise IdentityError(f"only `api <path> [--jq <filter>] [--paginate]`, not {word}")
+        else:
+            path = word
+    m = READ_PATH.fullmatch(path or "")
+    if not m or {".", ".."} & {m.group(1), *(m.group(3) or "").split("/")}:
+        raise IdentityError(f"it reads only repos/{G.ORG}/<repository>, and there: {', '.join(READS)}")
+    if m.group(1).lower() == headquarters.lower() != (origin_repo or "").lower():
+        raise IdentityError(f"{headquarters} is private: it is not read from another repository")
+    return ["api", "--method", "GET", path, *options]
 
 
 def gh_target(args, origin_repo):

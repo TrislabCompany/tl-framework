@@ -161,6 +161,9 @@
   python .factory/factory.py gh <pr|issue|label> <action> ...
       Runs one writing `gh` command as trislab-factory: pr create|edit|ready|comment|close, issue
       create|edit|comment|close, label create. Reading stays with plain `gh`.
+  python .factory/factory.py api repos/TrislabCompany/<repository>/<what> [--jq <filter>] [--paginate]
+      Reads from GitHub what `gh pr|issue|run view` does not show, such as the rules of main (rules/branches/main) or the
+      statuses of a commit. Only reads, and nothing that shows a secret. For a worker, which may not run `gh api`.
   python .factory/factory.py credential get
       git's credential helper of such a worktree. Not for a person.
   python .factory/factory.py tag <repository> <module>/v<x.y.z>[-rc.<n>] [--sha <commit>] [--dry-run]
@@ -462,6 +465,17 @@ def cmd_gh(rest):
     for label in labels:  # `gh` refuses a label that the repository does not have; one that is there stays as it is
         subprocess.run(["gh", "label", "create", label, "-R", f"{G.ORG}/{repo}"], env=env, capture_output=True)
     sys.exit(subprocess.run(["gh", *rest], env=env).returncode)
+
+
+def cmd_api(rest):
+    """Not through argparse either: a filter may begin with a dash."""
+    import identity_lib as I
+    import waves_lib as W
+    try:
+        command = I.api_read(rest, _origin(), W.settings(HERE)["headquarters"])
+    except (I.IdentityError, ValueError, OSError) as e:
+        sys.exit(f"api: {e}")
+    sys.exit(subprocess.run(["gh", *command]).returncode)
 
 
 TASK_NUMBER = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
@@ -1789,6 +1803,7 @@ def main(argv=None):
     c.add_argument("action")
     c.set_defaults(run=cmd_credential)
     commands.add_parser("gh", help="a writing gh command as the factory app: gh pr|issue|label ...")
+    commands.add_parser("api", help="read from GitHub's API: api repos/TrislabCompany/<repository>/...")
     g = commands.add_parser("tag", help="a module's release tag, made by the factory app")
     g.add_argument("repo")
     g.add_argument("name")
@@ -1828,6 +1843,8 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["gh"]:
         cmd_gh(argv[1:])
+    if argv[:1] == ["api"] and not {"-h", "--help"} & set(argv):
+        cmd_api(argv[1:])
     args = parser.parse_args(argv)
     args.run(args)
 

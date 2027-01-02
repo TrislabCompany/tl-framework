@@ -24,6 +24,7 @@ import gates_lib
 import github_lib as G
 import lane_lib
 import log_lib as L
+import resource_lib as Q
 import token_lib as T
 import yaml
 
@@ -195,9 +196,14 @@ def _headers(token):
 
 def auto_merge(node_id, head, token, request=T._request):
     """Turns auto-merge on for the commit that was judged, and for no later one."""
-    got = request("POST", f"{T.API}/graphql", _headers(token), {"query": G.HAND_OVER, "variables": {"id": node_id, "head": head}})
+    _graphql(G.HAND_OVER, {"id": node_id, "head": head}, token, "did not turn on auto-merge", request)
+
+
+def _graphql(query, variables, token, what, request):
+    """Sends one change. `what` says what GitHub did not do when it refuses."""
+    got = request("POST", f"{T.API}/graphql", _headers(token), {"query": query, "variables": variables})
     if got.get("errors"):  # GraphQL answers a refusal with 200
-        raise T.TokenError("GitHub did not turn on auto-merge: " + " ".join(str(got["errors"][0].get("message")).split())[:200])
+        raise T.TokenError(f"GitHub {what}: " + " ".join(str(got["errors"][0].get("message")).split())[:200])
 
 
 def approve(repo, pull, gh, token, request=T._request):
@@ -344,13 +350,31 @@ def verify(repo, number, conf, gh, workspace, now, find_key, session_run=session
         token, _ = T.mint(T.VERIFIER, repo, conf, find_key, now, internal=True, request=request)
         post(repo, pull, verdict, findings, token, request)
         note(workspace, conf, repo, pull, verdict)
+        keep(workspace, repo, pull, verdict, findings)
         out = [f"#{number}: {verdict} on {pull['head'][:10]}"
                + (f", reviewers: {', '.join(reviewers)}" if reviewers else "")
                + (f", a generated sweep: exactly the copies that {conf['headquarters']} makes at {made[:10]}" if made else "")]
         out += [f"  {f.get('severity')}: {where(f)} {f.get('problem')}" for f in findings]
         if verdict == "pass":
             out += _after_pass(repo, pull, latest, files, lane, person, conf, gh, now, find_key, token, request, held)
+        elif not person:
+            out += _after_fail(repo, latest, conf, gh, now, find_key, request)
     return out, verdict == "pass"
+
+
+def _after_fail(repo, pull, conf, gh, now, find_key, request):
+    """An earlier green verdict on the same commit may have handed the pull request over, and a queue that runs asks nobody
+    again: it is taken back at once, because the next tick can come after the merge. Returns the lines that say so."""
+    name = f"#{pull['number']}"
+    try:
+        if not pull.get("auto") and not gh.queued(repo, pull["number"]):
+            return []
+        token, _ = T.mint(T.FACTORY, repo, conf, find_key, now, request=request)
+        G.take_back(pull, lambda: gh.queued(repo, pull["number"]), lambda mutation: _graphql(
+            mutation, {"id": pull["id"]}, token, "did not take it back from the merge queue", request))
+    except (G.GitHubError, T.TokenError) as e:  # the verdict stands, and the next tick tries again
+        return [f"{name} may still merge: take it out of the merge queue by hand ({e})"]
+    return [f"{name} was handed over by an earlier verdict: it is taken back from the merge queue"]
 
 
 def _after_pass(repo, pull, latest, files, lane, person, conf, gh, now, find_key, token, request, held):
@@ -406,6 +430,17 @@ def note(workspace, conf, repo, pull, verdict):
         L.write(workspace, conf, "verdict", repo, step, f"#{pull['number']}: {verdict}")
     except (OSError, KeyError):
         pass
+
+
+def keep(workspace, repo, pull, verdict, findings):
+    """Keeps the findings of a red verdict on this computer, for the TASK.md of whoever repairs them (builder_lib). GitHub
+    gets only the first 140 characters: a finding can quote the private plan, and the pull request can be public."""
+    name = f"{repo}-{pull['number']}"
+    with contextlib.suppress(OSError):
+        if verdict == "pass":
+            Q.forget_remembered(workspace, "verdict", name)
+        else:
+            Q.remember(workspace, "verdict", name, {"head": pull["head"], "findings": findings})
 
 
 def _gates(gh, repo):

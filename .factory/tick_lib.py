@@ -16,6 +16,7 @@ import sys
 import time
 
 import finish_lib as F
+import gates_lib
 import github_lib as G
 import notify_lib as N
 import plan_lib as P
@@ -25,7 +26,7 @@ import resource_lib as Q
 import run_lib
 import state_lib as S
 import waves_lib as W
-from automerge_lib import RECORDS_BRANCH, VERIFIER_APP, on, red_checks
+from automerge_lib import RECORDS_BRANCH, VERIFIER_APP, on, red_checks, verified
 
 FIX_MAIN = "fix-main"
 HEAL_MINUTES = 60  # a red main that is green again within this time needs no person
@@ -342,29 +343,46 @@ def _work(ws, conf, gh, do, entries, repo, unit, workers, now, boot, limited, dr
     full = gh.verify_pull(repo, pulls[-1]["number"])
     if full["draft"]:
         return [], [] if alive else [f"resume {number}: no sign of its builder: {again}"]
-    what, why = judge(full, gh.checks(repo, full["head"]), gh.statuses(repo, full["head"], G.about(full)),
-                      conf["breaker"]["ignore_checks"])
+    # asked before the verdict: `verify` posts a green one first and hands over then, so what is with GitHub here has one
+    handed = full["auto"] or gh.queued(repo, full["number"])
+    statuses = gh.statuses(repo, full["head"], G.about(full))
+    what, why = judge(full, gh.checks(repo, full["head"]), statuses, conf["breaker"]["ignore_checks"])
+    out = []
+    if handed and not verified(statuses) and repo not in gates_lib.person_approves(conf):
+        out, handed = [_take_back(gh, repo, full, dry)], False
     if what == "fix":
-        return [], [] if alive else [f"fix {number} (#{full['number']}): {why}: {again}"]
+        return out, [] if alive else [f"fix {number} (#{full['number']}): {why}: {again}"]
     # a pull request that was handed over before the window opened merges as soon as CI is green: take it back first
-    window = R.hold(entries, conf, gh, repo, number) if full["auto"] or what == "merge" else None
+    window = R.hold(entries, conf, gh, repo, number) if handed or what == "merge" else None
     if window:
-        if full["auto"] and not dry:
-            gh.auto_merge_off(full["id"])
-        return [f"{repo}#{full['number']}: waits, {window}"], []
+        if handed and not dry:
+            gh.take_back(repo, full)
+        return [*out, f"{repo}#{full['number']}: waits, {window}"], []
     if what == "wait":
-        return [], []
+        return out, []
     if what == "stuck":
-        return [], [f"look at {number} (#{full['number']}): {why}"]
+        return out, [f"look at {number} (#{full['number']}): {why}"]
     if what == "verify":
         if limited:
-            return [f"{repo}#{full['number']}: not verified, the subscription's window is used up"], []
-        return [_verify(ws, conf, repo, unit, full, gh, do, dry)], []
+            return [*out, f"{repo}#{full['number']}: not verified, the subscription's window is used up"], []
+        return [*out, _verify(ws, conf, repo, unit, full, gh, do, dry)], []
     if dry:
-        return [] if full["auto"] else [f"{repo}#{full['number']}: would be merged, or handed to the merge queue"], []
+        return [] if handed else [f"{repo}#{full['number']}: would be merged, or handed to the merge queue"], []
     # a review that could not be posted with the verdict; one that is with the queue waits for it too
     line = do.approve(repo, full["number"]) if do.approve else None
-    return [x for x in (line, None if full["auto"] else do.merge(repo, full["number"])) if x], []
+    return [x for x in (line, None if handed else do.merge(repo, full["number"])) if x], []
+
+
+def _take_back(gh, repo, pull, dry):
+    """The line for a pull request that waits at GitHub to merge, but whose last commit has no green verdict (any more)."""
+    name = f"{repo}#{pull['number']}"
+    if dry:
+        return f"{name}: would be taken back from the merge queue, it has no green verdict"
+    try:
+        gh.take_back(repo, pull)
+    except G.GitHubError as e:  # what has to be repaired is listed all the same
+        return f"{name}: has no green verdict, and could NOT be taken back from the merge queue: {e}"
+    return f"{name}: taken back from the merge queue, it has no green verdict"
 
 
 def stale_records(gh, conf, dry):
