@@ -2,6 +2,7 @@
 """What waits for a person, and the kill switch (docs/v3/running-the-factory.md, sections 3 and 4)."""
 import gates_lib
 import github_lib as G
+import lane_lib
 
 KINDS = ("spec-approval", "uat", "blocked", "question", "infra-approval", "gate-approval")
 
@@ -10,19 +11,24 @@ def repos(conf):
     return list(dict.fromkeys(w["repo"] for w in conf["waves"]))
 
 
-def waits(repo, pull, conf, touched=()):
+def waits(repo, pull, conf, touched=(), rules=()):
     """Why a pull request waits for a person, as (kind, reason), or None. `touched`: its files that a person owns, which
-    only the headquarters lists, because GitHub requires no review in a private repository."""
+    only the headquarters lists, because GitHub requires no review in a private repository. `rules`: those of main
+    elsewhere. An owned path holds nothing there, but until an owner has changed the rules GitHub may still ask for a
+    code owner; and where they ask for an approval, the verifier gives it only to a pull request of a task."""
     if pull["draft"]:
         return None  # a builder still works on it
     if repo in conf["person_merges"]:
         return "infra-approval", "a person merges and applies every change here"
-    if pull["owner_review"]:  # reviewDecision stays empty when only a code owner must approve (C3.4)
-        return "gate-approval", "GitHub requires a person's approval"
-    if touched:
+    asked = [r.get("parameters") or {} for r in rules if r["type"] == "pull_request"]
+    if pull["owner_review"] and any(p.get("require_code_owner_review") for p in asked):
+        return "gate-approval", "GitHub requires a person's approval"  # reviewDecision stays empty then (C3.4)
+    if touched and repo in gates_lib.person_approves(conf):
         return "gate-approval", f"it touches {touched[0]}" + (f" and {len(touched) - 1} more" if len(touched) > 1 else "")
     if not pull["bot"] or pull["author"] not in conf["auto_merge_authors"]:
         return "other", f"opened by {pull['author']}, not by the factory"
+    if any(p.get("required_approving_review_count") for p in asked) and not any(n for _, n in lane_lib.names(pull)):
+        return "gate-approval", "it belongs to no task, so the verifier does not approve it"
     return None
 
 
@@ -44,9 +50,12 @@ def inbox(conf, gh):
     for repo in repos(conf):
         try:
             entries = owned_paths(conf, gh) if repo == conf["headquarters"] else []
-            for p in gh.open_pulls(repo):
+            pulls = gh.open_pulls(repo)
+            ruled = pulls and repo != conf["headquarters"] and repo not in conf["person_merges"]
+            rules = gh.branch_rules(repo) if ruled else []
+            for p in pulls:
                 files = gh.pull_files(repo, p["number"]) if entries and not p["draft"] else []
-                why = waits(repo, p, conf, [f for f, _ in gates_lib.owned(entries, files)])
+                why = waits(repo, p, conf, [f for f, _ in gates_lib.owned(entries, files)], rules)
                 if why:
                     rows.append((why[0], p["created"], f"{repo}#{p['number']}", p["title"], p["url"], f"  ({why[1]})"))
         except G.GitHubError as e:

@@ -283,6 +283,20 @@ def task_title(task, kind=None, breaking=False):
             f"[{' / '.join(task_names(task))}]")
 
 
+MODEL = "- **Model:** "
+
+
+def model_args(folder):
+    """The arguments of `claude` for the model that the task in this worktree names; none when it leaves it to the role."""
+    try:
+        with open(os.path.join(folder, "TASK.md"), encoding="utf-8") as f:
+            head = f.read().split("\n## ", 1)[0]  # the task's own text comes after it and may say anything
+    except OSError:
+        return []
+    found = re.search("^" + re.escape(MODEL) + "(opus|sonnet)$", head, re.M)
+    return ["--model", found.group(1)] if found else []
+
+
 def central_task_text(plan, task, context):
     """TASK.md of a task: its own text from the plan, and what to read. Nothing of this computer."""
     paths = _with_docs([*task["paths"], *(s for s in task["shared"] if s not in task["paths"])])
@@ -295,6 +309,7 @@ def central_task_text(plan, task, context):
         f"# Task: {task['id']} {task['title']}", "",
         f"- **Task:** {task['id']}, of type {task['type']}, in the phase {plan['milestones'][task['milestone']]['title']}",
         f"- **Goal:** {task['title']}",
+        *([f"{MODEL}{task['model']}"] if task.get("model") else []),
         f"- **Allowed paths:** {', '.join(paths)}; a change outside them is a question to whoever started you",
         "- **Never change:** the acceptance tests and the plan",
         "- **Must pass:**", *(f"  - {a}" for a in task["acceptance"]),
@@ -514,5 +529,7 @@ def worker(kind):
 
 def commands(folder, role="builder"):
     """How to start the builder: as a session of its own, or as a teammate of the lead."""
-    return [f"a session: cd \"{folder}\" && claude --agent {role} \"{PROMPT}\"",
-            f"a teammate: agent type {role}, name {os.path.basename(folder)}, prompt: Work only in {folder}. {PROMPT}"]
+    model = model_args(folder)
+    return [f"a session: cd \"{folder}\" && claude --agent {role} {' '.join([*model, ''])}\"{PROMPT}\"",
+            f"a teammate: agent type {role}, name {os.path.basename(folder)}, {f'model {model[1]}, ' if model else ''}"
+            f"prompt: Work only in {folder}. {PROMPT}"]

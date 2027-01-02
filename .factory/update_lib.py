@@ -4,23 +4,33 @@
 It replaces the `template-update.yml` workflow of the starters (C3.10b). A person runs it on their computer; no workflow
 holds a key that may change workflow files. It makes a `trislab-factory` token for the one repository, with workflow
 rights (only a token with them may change `.github/workflows/`; a pull request of the workflow's own token would not
-start `ci / ci`). The repository's own `scripts/update-from-template.mjs` chooses the next release, applies it by the
-template's ownership rules and writes the pull request text. This module clones, commits as the app, pushes and opens
-the pull request, the same steps the workflow had.
+start `ci / ci`). The script `update-from-template.mjs` chooses the next release, applies it by the template's ownership
+rules and writes the pull request text. It runs on this computer, next to the keys, so it is never the copy in the
+product, which a pull request there can change: it is the one of the starter's newest release whose tag is on the
+starter's main, and its environment holds no token and no path of the key store. This module clones, commits as the app,
+pushes and opens the pull request, the same steps the workflow had.
 
 Every call to git, node and gh goes through `Shell`, so the tests need no network. No message holds the token.
 """
 import base64
 import os
+import re
 import shutil
 import stat
 import subprocess
 import tempfile
 
+import yaml
+
 import github_lib as G
 
 BOT = "trislab-factory"
 BASE = "main"
+SCRIPT = "scripts/update-from-template.mjs"
+# The repository of each template, whose releases are the tags <template>/vX.Y.Z there.
+STARTERS = {"template-website": "tl-product-website", "template-webapp": "tl-product-webapp",
+            "template-saas": "tl-product-saas"}
+SECRET = re.compile(r"TOKEN|SECRET|PASSWORD|CREDENTIAL|KEY|^XDG_CONFIG_HOME$|^SSH_AUTH_SOCK$", re.I)  # also TL_FACTORY_KEYS
 
 
 class UpdateError(RuntimeError):
@@ -56,7 +66,7 @@ class Shell:
         return self._run(cmd + list(args), cwd, os.environ)
 
     def node(self, cwd, *args):
-        return self._run(["node", *args], cwd, os.environ)
+        return self._run(["node", *args], cwd, {k: v for k, v in os.environ.items() if not SECRET.search(k)})
 
     def gh(self, *args):
         return self._run(["gh", *args], None, dict(os.environ, GH_TOKEN=self.token))
@@ -70,6 +80,31 @@ def outputs(path):
         return dict(line.rstrip("\n").split("=", 1) for line in f if "=" in line)
 
 
+def starter_script(sh, work, clone):
+    """The path of the update script of the starter's newest release, outside the clone of the product."""
+    with open(os.path.join(clone, ".template-version"), encoding="utf-8") as f:
+        try:
+            template = (yaml.safe_load(f) or {}).get("template")
+        except (yaml.YAMLError, AttributeError):
+            template = None
+    if template not in STARTERS:
+        raise UpdateError(f".template-version names no template that is known: {template}")
+    for folder in ("", "web"):  # the script would load a package from there
+        if os.path.exists(os.path.join(clone, folder, "node_modules")):
+            raise UpdateError("the repository holds a node_modules folder, whose code would run here: remove it first")
+    starter = os.path.join(work, "starter")
+    sh.git(None, "clone", "--quiet", f"https://github.com/{G.ORG}/{STARTERS[template]}.git", starter)
+    tags = sh.git(starter, "tag", "--list", f"{template}/v*", "--merged", f"origin/{BASE}").split()
+    found = [(tuple(map(int, m.groups())), t) for t in tags
+             if (m := re.fullmatch(re.escape(template) + r"/v(\d+)\.(\d+)\.(\d+)", t))]
+    if not found:
+        raise UpdateError(f"{STARTERS[template]} has no release on its {BASE}")
+    path = os.path.join(os.path.realpath(work), os.path.basename(SCRIPT))  # node compares its own path with the real one
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(sh.git(starter, "show", f"{max(found)[1]}:{SCRIPT}"))
+    return path
+
+
 def run(repo, sh, work, dry_run=False):
     """Opens the update PR of `repo`; returns the lines to show. `work` is an empty folder of ours."""
     url = f"https://github.com/{G.ORG}/{repo}.git"
@@ -77,11 +112,10 @@ def run(repo, sh, work, dry_run=False):
     sh.git(None, "clone", "--quiet", url, clone, auth=True)
     if not os.path.exists(os.path.join(clone, ".template-version")):
         raise UpdateError(f"{repo} has no .template-version: it does not update from a template")
-    if not os.path.exists(os.path.join(clone, "scripts", "update-from-template.mjs")):
-        return [f"{repo}: no scripts/update-from-template.mjs; take the update with the update-from-template skill"]
+    script = starter_script(sh, work, clone)
 
     plan_file = os.path.join(work, "plan.txt")
-    sh.node(clone, "scripts/update-from-template.mjs", "--wait-for-canary", "--outputs", plan_file)
+    sh.node(clone, script, "--wait-for-canary", "--outputs", plan_file)
     plan = outputs(plan_file)
     if plan.get("state") != "ready":
         more = f", {plan['target']}" if plan.get("target") else ""
@@ -96,7 +130,7 @@ def run(repo, sh, work, dry_run=False):
 
     sh.git(clone, "switch", "-c", branch)
     body, applied = os.path.join(work, "body.md"), os.path.join(work, "apply.txt")
-    sh.node(clone, "scripts/update-from-template.mjs", "--apply", "--report", body, "--outputs", applied)
+    sh.node(clone, script, "--apply", "--report", body, "--outputs", applied)
     needs_agent = outputs(applied).get("needs_agent") == "true"
 
     bot_id = sh.gh("api", f"users/{BOT}%5Bbot%5D", "--jq", ".id").strip()

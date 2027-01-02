@@ -78,7 +78,9 @@
 
   python .factory/factory.py merge <pr> [--repo <repository>] [--dry-run]
       Hands a pull request to the repository's merge queue, as trislab-factory. Refused unless CI, the verifier and the
-      acceptance check are green, main is not red, no file of a person is changed and no release window holds it.
+      acceptance check are green, main is not red and no release window holds it; where a person approves, also when a
+      file of that person is changed, and elsewhere when its approved task does not let it change a gate file. Without a
+      merge queue it only says what is missing: `tick` merges there, once the verifier's review is on the last commit.
   python .factory/factory.py release [<repository> [<component>]] [--now] [--dry-run]
       Tags the next version of each part (the `release:` of a phase) whose merged tasks are all tested. Refused while one
       is untested or rejected, or main is not green. --now first opens the release window: phases that have merged
@@ -167,17 +169,22 @@
       the tag is there, and for a module that release-please releases, which its release pull request tags.
   python .factory/factory.py update-from-template <repository> [--dry-run]
       Opens the next template update of one product repository as a pull request by trislab-factory: it makes a token with
-      workflow rights for that repository only, clones it, runs its scripts/update-from-template.mjs (which waits for the
-      canary), pushes the branch and opens the PR, with the label needs-agent when it has conflicts and with auto-merge
-      when it is clean. Nothing happens when a PR of that release exists. Replaces the template-update workflow. A
-      person or the factory lead runs it; --dry-run only says what it would open. Refused for tl-product-ideas.
+      workflow rights for that repository only, clones it, runs update-from-template.mjs of the starter's newest release
+      on it, never the product's own copy (it waits for the canary, and gets no token), pushes the branch and opens the
+      PR, with the label needs-agent when it has conflicts and with auto-merge when it is clean. Nothing happens when a
+      PR of that release exists. Replaces the template-update workflow. A person or the factory lead runs it; --dry-run
+      only says what it would open. Refused for tl-product-ideas.
   python .factory/factory.py verify <pr> [--repo <repository>]
       The independent check of a pull request, by the wave lead. Fills a folder outside the pull request, runs the verifier
-      role in a session of its own, and after it has ended posts its verdict as the verifier app. After pass the factory app
-      turns on auto-merge, in a repository with a merge queue and when no path of the pull request belongs to a person.
+      role in a session of its own, and after it has ended posts its verdict as the verifier app. Outside the repositories
+      where a person approves, a pull request of a task fails without a session when its branch, title and text do not name
+      one approved, unfinished task of that repository, or when it changes a gate file that the task does not name. After
+      pass it also gets the verifier's approving review there, when GitHub's rules take that away at a new commit, and
+      the factory app turns on auto-merge where there is a merge queue.
   python .factory/factory.py gates [--write]
       Reads the changed paths on its input, one a line (`gh pr diff <n> --name-only | python .factory/factory.py gates`),
-      and names those that a person owns, from .factory/gates.yaml. Exit 1 when there is one: the pull request waits.
+      and names those on the list of .factory/gates.yaml. Exit 1 when there is one: where a person approves, the pull
+      request waits for that person; elsewhere its approved task has to name the file.
       --write generates .github/CODEOWNERS from gates.yaml; `check` fails when the two differ.
   python .factory/factory.py auto-merge
       Run by .github/workflows/auto-merge.yml of tl-product-ideas, from main's copy. Merges each open pull request of the
@@ -1081,7 +1088,7 @@ def cmd_tick(args):
         def verify(repo, number):
             # `tick` hands over itself, after the same rules as `merge`: the verification turns nothing on
             return V.verify(repo, number, conf, G.GitHub(), workspace, dt.datetime.now(dt.timezone.utc).timestamp(),
-                            K.read, held=lambda target, pull: "`factory tick` hands it to the merge queue")[0]
+                            K.read, held=lambda target, pull: "`factory tick` hands it over")[0]
 
         import work_lib
         import repair_lib
@@ -1089,9 +1096,11 @@ def cmd_tick(args):
         def repair(repo, number):
             work_lib.apart(top, repair_lib.unit(repo, number), ["repair", repo, str(number)],
                            f"run `factory repair {repo} {number}`")
-        do = tick_lib.Actions(verify, lambda repo, number: A.hand_over(repo, number, conf, gh, hold)[0],
+        do = tick_lib.Actions(verify, lambda repo, number: A.hand_over(repo, number, conf, gh, hold, merges=True)[0],
                               lambda: _records(conf, top, gh, False), lambda wave: work_lib.alive(workspace, wave),
-                              lambda wave: work_lib.start_apart(top, wave), repair)
+                              lambda wave: work_lib.start_apart(top, wave), repair,
+                              lambda repo, number: V.approve_later(
+                                  repo, number, conf, gh, dt.datetime.now(dt.timezone.utc).timestamp(), K.read))
         used = U.today()
         held = Run.hold(conf, gh, W.CENTRAL, used)
         print("\n".join(tick_lib.tick(entries, plan, state, conf, workspace, gh, do, held, args.wave, args.dry_run,

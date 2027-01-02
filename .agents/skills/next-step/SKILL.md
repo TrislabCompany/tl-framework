@@ -10,7 +10,7 @@ The commands are `python .factory/factory.py <command>`, shown here as `factory 
 
 ## The central plan (the orchestrator)
 
-1. `factory tick <wave>`. It verifies, hands green pull requests to the merge queue, writes records, releases and stops what failed too often by itself. It reads the plan and GitHub each time, so keep no list of your own. What is left is under "To do" and "Problems".
+1. `factory tick <wave>`. It verifies, hands green pull requests to the merge queue or merges them where there is none, writes records, releases and stops what failed too often by itself. It reads the plan and GitHub each time, so keep no list of your own. What is left is under "To do" and "Problems".
 2. Act on each line:
 
    | It says | You do |
@@ -50,7 +50,7 @@ If it refuses, read why. Do not make the worktree by hand.
 When a builder reports and CI is green:
 
 1. `factory verify <pr>`. Only you run it, never the builder. It starts the verifier in a session of its own and posts the verdict.
-2. **Green:** there is nothing to do. The pull request merges by itself, or waits for a person where one owns a path.
+2. **Green:** there is nothing to do. The pull request of an approved task merges by itself. It waits for a person only in `tl-cloud-infrastructure`, and in `tl-product-ideas` when it touches what its `.factory/gates.yaml` lists. One that names no task gets no approval from the verifier, so it waits where GitHub asks for one.
 3. **Red:** go to 4.
 
 A new commit needs a new verdict: run it again after every push.

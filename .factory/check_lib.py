@@ -297,9 +297,24 @@ def gates(top, gates_file):
         if not os.path.exists(owners):
             return [], ["the repository has a gates.yaml but no .github/CODEOWNERS: `factory gates --write`"]
         bad = gates_lib.compare(team, entries, _read(owners), G.ORG)
+        free = unowned_sources(top, entries)
     except (ValueError, OSError) as e:
         return [], [str(e)]
-    return [f"{len(entries)} owned paths"], bad + (["run `factory gates --write`"] if bad else [])
+    return [f"{len(entries)} owned paths"], bad + (["run `factory gates --write`"] if bad else []) + free
+
+
+def unowned_sources(top, entries):
+    """The sources of the kits here that gates.yaml does not own. Their copies merge in other repositories without a
+    person, so a change of the source has to wait for one."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(top, "kits", "*", "kit.yaml"))):
+        kit = os.path.relpath(path, top).replace(os.sep, "/")
+        for source in gates_lib.kit_sources(_read(path)):
+            found = glob.glob(os.path.join(top, source), recursive=True, include_hidden=True)
+            files = [os.path.relpath(f, top).replace(os.sep, "/") for f in found if os.path.isfile(f)] or [source]
+            owned = {f for f, _ in gates_lib.owned(entries, files)}
+            out += [f"{kit} copies {f}, which gates.yaml does not own" for f in files if f not in owned]
+    return list(dict.fromkeys(out))
 
 
 def central_plan(top, conf):

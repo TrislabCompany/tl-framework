@@ -21,11 +21,12 @@ VERSION = re.compile(r"^(?:(?P<component>[\w.-]+)/)?v(?P<version>\d+\.\d+\.\d+)$
 
 PULLS = """query($owner:String!,$repo:String!,$state:PullRequestState!,$after:String){
 repository(owner:$owner,name:$repo){pullRequests(states:[$state],first:100,after:$after){
-pageInfo{hasNextPage endCursor} nodes{number url title body isDraft headRefName headRefOid}}}}"""
+pageInfo{hasNextPage endCursor} nodes{number url title body isDraft headRefName headRefOid baseRefName isCrossRepository
+author{login __typename}}}}}"""
 OPEN = """query($owner:String!,$repo:String!,$after:String){
 repository(owner:$owner,name:$repo){pullRequests(states:[OPEN],first:100,after:$after){
-pageInfo{hasNextPage endCursor} nodes{id number url title isDraft createdAt author{login __typename}
-reviewRequests(first:100){nodes{asCodeOwner}} autoMergeRequest{enabledAt}}}}}"""
+pageInfo{hasNextPage endCursor} nodes{id number url title isDraft createdAt headRefName baseRefName
+isCrossRepository author{login __typename} body reviewRequests(first:100){nodes{asCodeOwner}} autoMergeRequest{enabledAt}}}}}"""
 LABELLED = """query($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after){
 issueCount pageInfo{hasNextPage endCursor} nodes{... on Issue{number title body url createdAt repository{name}
 labels(first:50){nodes{name}}}}}}"""
@@ -46,9 +47,13 @@ DELETED = """query($owner:String!,$repo:String!,$after:String){repository(owner:
 issue(number:%d){timelineItems(first:100,after:$after,itemTypes:[COMMENT_DELETED_EVENT]){
 pageInfo{hasNextPage endCursor} nodes{... on CommentDeletedEvent{createdAt actor{login __typename}
 deletedCommentAuthor{login}}}}}}}"""
-HAND_OVER = ("mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH})"
-             "{pullRequest{number}}}")
+# Only while the last commit is still the one that was judged.
+HAND_OVER = ("mutation($id:ID!,$head:GitObjectID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH,"
+             "expectedHeadOid:$head}){pullRequest{number}}}")
+WORKFLOWS = ".github/workflows/"  # GitHub may refuse the app's ordinary token for a change there
+LISTED = 3000  # GitHub names no more files of a pull request than this
 OFF = "mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){pullRequest{number}}}"
+BASE_CHANGED = ("base_ref_changed", "automatic_base_change_succeeded")  # by a person, or because the old base was deleted
 GREEN = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 RED = {"FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE"}  # a cancelled run says nothing about the change
 
@@ -97,7 +102,10 @@ def result_lines(log, limit=30):
 
 def step_of(pull):
     """(step or task, final, problem) of a pull request. A step: its `Step:` line and its branch have to agree. A task:
-    its branch and its title have to, and each of its pull requests is final."""
+    its branch and its title have to, and each of its pull requests is final. One that the factory did not open, as
+    `pulls` marks it, counts for nothing."""
+    if pull.get("untrusted") and (TASK_BRANCH.match(pull["branch"]) or STEP_LINE.search(pull["body"] or "")):
+        return None, False, f"#{pull['number']} was opened by {pull['untrusted']}, not by the factory: it is not counted"
     m, branch = STEP_LINE.search(pull["body"] or ""), pull["branch"]
     task = TASK_BRANCH.match(branch)
     if task:
@@ -113,14 +121,40 @@ def step_of(pull):
     return m.group(1), bool(m.group(2)), None
 
 
+def trusted_author(n):
+    """The author of a pull request as GitHub's REST API gives it: the bare name of an app only when GitHub says it is one,
+    the branch is in the repository itself and the pull request goes to main. Anything else gets the reason behind the name,
+    so that it equals no name in `auto_merge_authors`. Anyone may clone a public repository and choose a user name."""
+    login = (n.get("user") or {}).get("login", "a deleted account")
+    app = (n.get("user") or {}).get("type") == "Bot" and login.endswith("[bot]")
+    here = (n["head"].get("repo") or {}).get("full_name") == n["base"]["repo"]["full_name"]
+    return _author(login.removesuffix("[bot]") if app else login, app, here, n["base"]["ref"])
+
+
+def _author(login, app, here, base):
+    """The name of an app, or the name with the reason why it does not count as one."""
+    if not app:
+        return f"{login} (a person)"
+    if not here:
+        return f"{login} (from a copy of the repository)"
+    return login if base == "main" else f"{login} (into {base}, not main)"
+
+
+def listed_author(n):
+    """trusted_author() of a pull request as GitHub's GraphQL API lists it: there an app's name has no `[bot]`."""
+    who = n.get("author") or {"login": "a deleted account", "__typename": ""}
+    return _author(who["login"], who["__typename"] == "Bot", n["isCrossRepository"] is False, n["baseRefName"])
+
+
 class GitHub:
     def __init__(self, gh=_gh, app=None, git_options=()):
         """`app(repo)` gives a token of the factory app: with it, pull requests, tags and issues are opened by the app
         and not by the person. `git_options` does the same for a push that is made without a worktree."""
         self._gh, self._app, self.git_options, self._kept = gh, app, git_options, {}
 
-    def _as_app(self, repo, *args):
-        token = self._app(repo) if self._app else None
+    def _as_app(self, repo, *args, workflows=False):
+        """`workflows`: with a token made for this one call that may also change workflow files. No session gets it."""
+        token = (self._app(repo, workflows=True) if workflows else self._app(repo)) if self._app else None
         return self._gh(*args, token=token) if token else self._gh(*args)
 
     def create_draft(self, repo, branch, title, body):
@@ -137,14 +171,19 @@ class GitHub:
 
     @functools.lru_cache(maxsize=None)
     def pulls(self, repo):
-        """The open and merged pull requests; a closed one that did not merge is no state of a step."""
+        """The open and merged pull requests; a closed one that did not merge is no state of a step. One from a copy of the
+        repository or into another branch is left out: anyone may give a branch the name of a task. An open one that no
+        app opened has its author in `untrusted`, and step_of() does not count it. A merged one counts whoever opened it:
+        its branch is in the repository, where only the owners and the apps can write."""
         out = []
         for state in ("OPEN", "MERGED"):
             for page in self._pages(PULLS, lambda d: d["repository"]["pullRequests"], owner=ORG, repo=repo, state=state):
                 out += [{"number": n["number"], "url": n["url"], "title": n["title"], "body": n["body"],
                          "draft": n["isDraft"], "branch": n["headRefName"], "head": n["headRefOid"],
-                         "merged": state == "MERGED"}
-                        for n in page["nodes"]]
+                         "merged": state == "MERGED",
+                         "untrusted": listed_author(n) if state == "OPEN" and (n["author"] or {}).get("__typename") != "Bot"
+                                      else None}
+                        for n in page["nodes"] if n["isCrossRepository"] is False and n["baseRefName"] == "main"]
         return out
 
     def closed(self, repo, branch):
@@ -167,15 +206,16 @@ class GitHub:
         return {"number": n["number"], "title": n["title"], "body": n["body"], "branch": n["head"]["ref"]}
 
     def open_pulls(self, repo):
-        """The open pull requests, with what decides who merges them."""
+        """Every open pull request, with what decides who merges it. `author` is as in trusted_author()."""
         out = []
         for page in self._pages(OPEN, lambda d: d["repository"]["pullRequests"], owner=ORG, repo=repo):
             for n in page["nodes"]:
-                who = n["author"] or {"login": "a deleted account", "__typename": ""}
                 out.append({"id": n["id"], "number": n["number"], "url": n["url"], "title": n["title"],
+                            "body": n["body"], "branch": n["headRefName"],
                             "draft": n["isDraft"], "created": n["createdAt"],
                             "owner_review": any(x["asCodeOwner"] for x in n["reviewRequests"]["nodes"]),
-                            "author": who["login"], "bot": who["__typename"] == "Bot", "auto": bool(n["autoMergeRequest"])})
+                            "author": listed_author(n), "bot": (n["author"] or {}).get("__typename") == "Bot",
+                            "auto": bool(n["autoMergeRequest"])})
         return out
 
     def org_repos(self):
@@ -486,21 +526,45 @@ class GitHub:
             return None
         return base64.b64decode(got["content"]).decode("utf-8").replace("\r\n", "\n")
 
+    @functools.lru_cache(maxsize=None)
+    def folder(self, repo, path):
+        """The names in a folder on main; none when it is not there."""
+        self._gh("api", f"repos/{ORG}/{repo}")
+        try:
+            return tuple(x["name"] for x in self._gh("api", f"repos/{ORG}/{repo}/contents/{path}?ref=main"))
+        except NotFound:
+            return ()
+
+    @functools.lru_cache(maxsize=None)
+    def tree(self, repo):
+        """The path of every file on main."""
+        got = self._gh("api", f"repos/{ORG}/{repo}/git/trees/main?recursive=1")
+        if got["truncated"]:
+            raise GitHubError(f"GitHub does not list every file of {repo}")
+        return tuple(x["path"] for x in got["tree"] if x["type"] == "blob")
+
+    def branch_rules(self, repo):
+        """The rules that hold on main, of every ruleset. Asked each time: an owner may change them."""
+        return self._gh("api", f"repos/{ORG}/{repo}/rules/branches/main?per_page=100") or []
+
     def verify_pull(self, repo, number):
         """One pull request, with what `verify` needs. Never cached: the head commit moves."""
         n = self._gh("api", f"repos/{ORG}/{repo}/pulls/{number}")
         return {"number": n["number"], "id": n["node_id"], "head": n["head"]["sha"], "draft": n["draft"],
                 "branch": n["head"].get("ref", ""), "mergeable": n.get("mergeable"), "auto": bool(n.get("auto_merge")),
-                "author": n["user"]["login"].removesuffix("[bot]"), "title": n["title"], "body": n["body"],
+                "author": trusted_author(n), "title": n["title"], "body": n["body"],
                 "labels": [x["name"] for x in n["labels"]]}
 
     def pull_files(self, repo, number):
-        """The paths that a pull request changes (also the old name of a renamed file)."""
+        """The paths that a pull request changes (also the old name of a renamed file). Where GitHub does not name them
+        all it is an error: one that is left out could be a gate file."""
         out, page = [], 1
         while True:
             got = self._gh("api", f"repos/{ORG}/{repo}/pulls/{number}/files?per_page=100&page={page}")
             for f in got:
                 out += [f["filename"]] + ([f["previous_filename"]] if f.get("previous_filename") else [])
+            if page * 100 >= LISTED and len(got) == 100:
+                raise GitHubError(f"{repo}#{number} changes {LISTED} files or more, and GitHub does not name them all")
             if len(got) < 100:
                 return out
             page += 1
@@ -564,24 +628,43 @@ class GitHub:
         return list(latest.values())
 
     def approvers(self, repo, number, sha):
-        """Who approves a pull request as it is at the commit `sha`: the logins whose last answer is an approval of it."""
-        last, page = {}, 1
+        """Who approves a pull request as it is at the commit `sha`: the logins whose last answer is an approval of it. One
+        from before the last change of the base branch does not count: the same commit then shows another difference."""
+        last = {}
+        for r in self._every(f"repos/{ORG}/{repo}/pulls/{number}/reviews"):  # oldest first
+            if r["state"] != "COMMENTED":  # a comment takes no approval back
+                last[(r.get("user") or {}).get("login", "")] = (r["state"], r.get("commit_id"), r.get("submitted_at") or "")
+        found = {who: when for who, (state, commit, when) in last.items() if (state, commit) == ("APPROVED", sha)}
+        if not found:
+            return []
+        moved = max((e["created_at"] for e in self._every(f"repos/{ORG}/{repo}/issues/{number}/timeline")
+                     if e.get("event") in BASE_CHANGED), default=None)
+        return sorted(who for who, when in found.items() if moved is None or when > moved)
+
+    def _every(self, path):
+        """Every entry of a list of GitHub's REST API."""
+        page = 1
         while True:
-            got = self._gh("api", f"repos/{ORG}/{repo}/pulls/{number}/reviews?per_page=100&page={page}") or []
-            for r in got:  # oldest first; a comment takes no approval back
-                if r["state"] != "COMMENTED":
-                    last[(r.get("user") or {}).get("login", "")] = (r["state"], r.get("commit_id"))
+            got = self._gh("api", f"{path}?per_page=100&page={page}") or []
+            yield from got
             if len(got) < 100:
-                return sorted(who for who, answer in last.items() if answer == ("APPROVED", sha))
+                return
             page += 1
 
     def merge(self, repo, number, sha):
         """Squash-merges a pull request, only when its head is still `sha`."""
         self._gh("api", "-X", "PUT", f"repos/{ORG}/{repo}/pulls/{number}/merge", "-f", "merge_method=squash", "-f", f"sha={sha}")
 
-    def hand_over(self, repo, pull_id):
-        """Gives a pull request to GitHub's merge queue, as the factory app: it merges when the required checks pass."""
-        self._as_app(repo, "api", "graphql", "-f", f"query={HAND_OVER}", "-f", f"id={pull_id}")
+    def merge_as_app(self, repo, number, sha):
+        """The same as the factory app, also when it changes a workflow file, where no merge queue does it."""
+        self._as_app(repo, "api", "-X", "PUT", f"repos/{ORG}/{repo}/pulls/{number}/merge", "-f", "merge_method=squash",
+                     "-f", f"sha={sha}", workflows=True)
+
+    def hand_over(self, repo, pull_id, head, workflows=False):
+        """Gives a pull request to GitHub's merge queue, as the factory app: it merges when the required checks pass.
+        Refused by GitHub when `head`, the commit that was judged, is not its last one any more."""
+        self._as_app(repo, "api", "graphql", "-f", f"query={HAND_OVER}", "-f", f"id={pull_id}", "-f", f"head={head}",
+                     workflows=workflows)
 
     def close_pull(self, repo, number):
         self._as_app(repo, "api", "-X", "PATCH", f"repos/{ORG}/{repo}/pulls/{number}", "-f", "state=closed")

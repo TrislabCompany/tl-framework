@@ -25,7 +25,7 @@ import resource_lib as Q
 import run_lib
 import state_lib as S
 import waves_lib as W
-from automerge_lib import RECORDS_BRANCH, VERIFIER_APP, red_checks
+from automerge_lib import RECORDS_BRANCH, VERIFIER_APP, on, red_checks
 
 FIX_MAIN = "fix-main"
 HEAL_MINUTES = 60  # a red main that is green again within this time needs no person
@@ -35,9 +35,10 @@ VERIFY_TRIES = 3
 class Actions:
     """What a tick does that changes something. The command gives the real ones, a test gives its own."""
 
-    def __init__(self, verify, merge, records, alive=None, orchestrate=None, repair=None):
+    def __init__(self, verify, merge, records, alive=None, orchestrate=None, repair=None, approve=None):
         self.verify = verify    # (repo, number) -> [lines]; raises when the verification did not finish
         self.merge = merge      # (repo, number) -> line
+        self.approve = approve  # (repo, number) -> line when a green verdict still lacked its review, else None
         self.records = records  # () -> [lines]
         self.alive = alive      # (wave) -> whether its orchestrator runs
         self.orchestrate = orchestrate  # (wave) starts one, apart from this process
@@ -358,10 +359,11 @@ def _work(ws, conf, gh, do, entries, repo, unit, workers, now, boot, limited, dr
         if limited:
             return [f"{repo}#{full['number']}: not verified, the subscription's window is used up"], []
         return [_verify(ws, conf, repo, unit, full, gh, do, dry)], []
-    if full["auto"]:
-        return [], []
-    return [f"{repo}#{full['number']}: would be handed to the merge queue" if dry
-            else do.merge(repo, full["number"])], []
+    if dry:
+        return [] if full["auto"] else [f"{repo}#{full['number']}: would be merged, or handed to the merge queue"], []
+    # a review that could not be posted with the verdict; one that is with the queue waits for it too
+    line = do.approve(repo, full["number"]) if do.approve else None
+    return [x for x in (line, None if full["auto"] else do.merge(repo, full["number"])) if x], []
 
 
 def stale_records(gh, conf, dry):
@@ -383,7 +385,7 @@ def tick(entries, plan, state, conf, ws, gh, do, held=None, wave=None, dry=False
     if state["error"]:
         raise F.FinishError(state["error"])
     now = now or time.time()
-    switch = (gh.variable(conf["headquarters"], "FACTORY_AUTO_MERGE") or "").strip().lower() == "on"
+    switch = on(gh.variable(conf["headquarters"], "FACTORY_AUTO_MERGE"))
     units = [u for u in state["units"] if wave is None or Q.wave_of(u["step"]) == wave]
     repos = sorted({u["repo"] for u in units if u["state"] != S.DONE} |
                    {plan["steps"][u["step"]]["repo"] for u in units if not plan["steps"][u["step"]]["tested"]})
