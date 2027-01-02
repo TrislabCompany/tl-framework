@@ -48,7 +48,7 @@ The spec is changed first, the code after it.
 | A step needs one more path, and `factory conflicts` shows no running step there | A pull request with the label `paths-widen` |
 | Anything else | The step stops. Open a `question` issue (labels `needs-human` and `question`) with a line `Milestone: m<n>`, then a spec pull request for the person |
 
-You open the first three yourself, one kind of change in each, and run `factory verify <pr>`; the verifier merges what passes. When in doubt, it is "anything else": the labels are for changes that decide nothing.
+You open the first three yourself, one kind of change in each, and run `factory verify <pr>`. Such a pull request names no task and changes only the files that its label is meant for, or the label does not count. The verifier only checks it and never merges: it gets no approval from the verifier, so it waits for a person where GitHub's rules ask for one. When in doubt, it is "anything else": the labels are for changes that decide nothing.
 
 ## After a rejected UAT
 

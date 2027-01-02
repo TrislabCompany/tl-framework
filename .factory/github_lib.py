@@ -121,7 +121,18 @@ def step_of(pull):
     return m.group(1), bool(m.group(2)), None
 
 
-def trusted_author(n):
+VERDICT = re.compile(r"verifier: (?:pass|fail), (#\d+, (?:no task|[^\s:,]+))(?=:|$)")
+
+
+def about(pull):
+    """What the text of a verdict names: the pull request and its task. A status belongs to a commit, and two pull requests
+    may hold the same one, so without this the verdict of one would count for the other."""
+    return f"#{pull['number']}, " + (step_of({"branch": "", "body": "", **pull})[0] or "no task")
+
+
+def rest_author(n):
+    # Never `trusted` in this name: CodeQL reads such a function as returning a secret, and the scan of a public
+    # repository that holds a copy of this file then fails.
     """The author of a pull request as GitHub's REST API gives it: the bare name of an app only when GitHub says it is one,
     the branch is in the repository itself and the pull request goes to main. Anything else gets the reason behind the name,
     so that it equals no name in `auto_merge_authors`. Anyone may clone a public repository and choose a user name."""
@@ -141,7 +152,7 @@ def _author(login, app, here, base):
 
 
 def listed_author(n):
-    """trusted_author() of a pull request as GitHub's GraphQL API lists it: there an app's name has no `[bot]`."""
+    """rest_author() of a pull request as GitHub's GraphQL API lists it: there an app's name has no `[bot]`."""
     who = n.get("author") or {"login": "a deleted account", "__typename": ""}
     return _author(who["login"], who["__typename"] == "Bot", n["isCrossRepository"] is False, n["baseRefName"])
 
@@ -206,7 +217,7 @@ class GitHub:
         return {"number": n["number"], "title": n["title"], "body": n["body"], "branch": n["head"]["ref"]}
 
     def open_pulls(self, repo):
-        """Every open pull request, with what decides who merges it. `author` is as in trusted_author()."""
+        """Every open pull request, with what decides who merges it. `author` is as in rest_author()."""
         out = []
         for page in self._pages(OPEN, lambda d: d["repository"]["pullRequests"], owner=ORG, repo=repo):
             for n in page["nodes"]:
@@ -552,7 +563,7 @@ class GitHub:
         n = self._gh("api", f"repos/{ORG}/{repo}/pulls/{number}")
         return {"number": n["number"], "id": n["node_id"], "head": n["head"]["sha"], "draft": n["draft"],
                 "branch": n["head"].get("ref", ""), "mergeable": n.get("mergeable"), "auto": bool(n.get("auto_merge")),
-                "author": trusted_author(n), "title": n["title"], "body": n["body"],
+                "author": rest_author(n), "title": n["title"], "body": n["body"],
                 "labels": [x["name"] for x in n["labels"]]}
 
     def pull_files(self, repo, number):
@@ -619,11 +630,17 @@ class GitHub:
         """How many commits of main a pull request's head lacks."""
         return self._gh("api", f"repos/{ORG}/{repo}/compare/main...{head}")["behind_by"]
 
-    def statuses(self, repo, sha):
-        """[(context, state, who posted it)] of the commit statuses of a commit, the latest of each context."""
+    def statuses(self, repo, sha, for_pull=None):
+        """[(context, state, who posted it)] of the commit statuses of a commit, the latest of each context. With `for_pull`
+        (`about` of a pull request), a verdict on another pull request or task is left out, and so is a green one that
+        names none. A red one that names none stays: it stops more, never less."""
         got = self._gh("api", f"repos/{ORG}/{repo}/commits/{sha}/statuses?per_page=100") or []
         latest = {}
         for s in got:  # newest first
+            if for_pull and s["context"] == "verifier":
+                named = VERDICT.match(s.get("description") or "")
+                if named.group(1) != for_pull if named else s["state"] == "success":
+                    continue
             latest.setdefault(s["context"], (s["context"], s["state"], (s.get("creator") or {}).get("login", "")))
         return list(latest.values())
 

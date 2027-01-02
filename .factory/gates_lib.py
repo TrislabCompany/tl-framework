@@ -80,7 +80,7 @@ def load(text):
 
 def pattern(path):
     """The regular expression of a path: a folder (ending in /) holds everything below it, `*` stays within one folder,
-    `**` goes across folders, also none."""
+    `**` goes across folders, also none. Git allows a line break in a name, and with it the file is still in its folder."""
     out, i = "", 0
     while i < len(path):
         if path.startswith("**/", i):
@@ -91,7 +91,7 @@ def pattern(path):
             out, i = out + "[^/]*", i + 1
         else:
             out, i = out + re.escape(path[i]), i + 1
-    return re.compile(out + (".*" if path.endswith("/") else "") + r"\Z")
+    return re.compile(out + (".*" if path.endswith("/") else "") + r"\Z", re.S)
 
 
 def owned(entries, files):

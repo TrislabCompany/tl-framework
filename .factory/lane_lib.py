@@ -22,6 +22,11 @@ LABELS = {"test-fixup": ("tests/acceptance/**",), "paths-widen": ("docs/plan/**"
           "additive-contract": ("docs/plan/contracts/**",)}
 
 
+def _listed(files):
+    """The files as lines of lane.txt. Git allows a line break in a name, and a name must not write a line of its own."""
+    return ["- " + "".join(c if c.isprintable() else "?" for c in f) for f in files]
+
+
 class Lane:
     """`task`: its number. `gates`: the gate files that it changes and the task names. `refused`: [(file, why)]; with one
     of them the pull request fails, and no session is spent on it."""
@@ -33,7 +38,19 @@ class Lane:
         """lane.txt, for the verifier."""
         return "\n".join(["lane: task", f"task: {self.task}, approved and open",
                           "gate files that it may change:" + ("" if self.gates else " none"),
-                          *(f"- {g}" for g in self.gates), ""])
+                          *_listed(self.gates), ""])
+
+
+class Person:
+    """Where a person approves: the changed files that do not merge without that person."""
+
+    def __init__(self, files):
+        self.files = list(dict.fromkeys(files))
+
+    def text(self):
+        """lane.txt, for the verifier."""
+        return "\n".join(["lane: person", "it merges only when a person approves these changed files:",
+                          *_listed(self.files), ""])
 
 
 def names(pull):

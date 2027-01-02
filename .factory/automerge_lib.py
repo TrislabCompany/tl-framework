@@ -39,8 +39,8 @@ def reasons(pull, conf, switch, facts):
     if not facts["main_green"]:
         why.append("main is not green")
     records = "records" in facts  # `factory records` writes these: the plan's check judges them, not a verifier
-    # what a person owns is theirs to judge: an owner's approval of this commit stands for the verdict too, because the
-    # verifier fails a pull request that changes a gate file
+    # what a person owns is theirs to judge: an owner's approval of this commit stands for the verdict too, also for
+    # a red or a missing one
     approved = bool(facts["touched"] or facts["person"]) and bool(facts.get("approved"))
     if records:
         why += facts["records"]
@@ -55,7 +55,7 @@ def reasons(pull, conf, switch, facts):
 
 
 def verified(statuses):
-    """Whether the verifier itself posted a green verdict."""
+    """Whether the verifier itself posted a green verdict. `statuses` were read for one pull request (GitHub.statuses)."""
     return any(c == "verifier" and s == "success" and who == VERIFIER_APP for c, s, who in statuses)
 
 
@@ -96,7 +96,7 @@ def merge_reasons(repo, pull, conf, switch, facts):
     if repo in conf["person_merges"]:
         why.append(f"a person merges everything in {repo}")
     if repo == conf["headquarters"]:
-        why.append(f"{repo} has no merge queue: its auto-merge workflow merges, within about 15 minutes, once the verifier "
+        why.append(f"{repo} has no merge queue: its auto-merge workflow merges once the verifier "
                    "passes it, or once an owner approves it on GitHub when it touches what a person owns")
     if pull["draft"]:
         why.append("it is a draft")
@@ -152,8 +152,8 @@ def hand_over(repo, number, conf, gh, window=None, switch=None, dry=False, merge
     queue = has_queue(rules)
     task = G.step_of({"number": number, "branch": pull["branch"], "title": pull["title"], "body": pull["body"]})[0]
     facts = {"ci": [(n, a) for n, a in gh.checks(repo, pull["head"])
-                    if n.split(" / ")[-1] not in conf["breaker"]["ignore_checks"]],
-             "main_red": red_checks(gh, repo, conf), "statuses": gh.statuses(repo, pull["head"]),
+                    if n.split(" / ")[-1] not in (*conf["breaker"]["ignore_checks"], "verifier")],  # `statuses` has it
+             "main_red": red_checks(gh, repo, conf), "statuses": gh.statuses(repo, pull["head"], G.about(pull)),
              "touched": [f for f, _ in gates_lib.owned(gates_lib.load(text)[1], files)] if text else [],
              "refused": [f"{w}: {f}" if f else w for f, w in lane.refused] if lane else [],
              "proof": proof_check(gh, repo, conf), "unready": unready(rules),
@@ -204,7 +204,7 @@ def gather(repo, pull, conf, gh, trusted, entries, run=subprocess.run):
     ci = [(n, a) for n, a in gh.checks(repo, head) if n not in (*conf["breaker"]["ignore_checks"], "verifier")]
     main = [(n, a) for n, a in gh.checks(repo, gh.head(repo)) if n not in conf["breaker"]["ignore_checks"]]
     facts = {"behind": gh.behind(repo, head), "ci": ci, "main_green": all(a in CI_OK for _, a in main),
-             "statuses": gh.statuses(repo, head),
+             "statuses": gh.statuses(repo, head, G.about(pull)),
              "touched": [f for f, _ in gates_lib.owned(entries, gh.pull_files(repo, pull["number"]))], "person": [],
              "check": []}
     records = pull.get("branch", "").startswith(RECORDS_BRANCH)

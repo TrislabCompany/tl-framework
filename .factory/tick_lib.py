@@ -83,8 +83,9 @@ def _red(answers):
 
 
 def judge(pull, checks, statuses, ignore):
-    """What a ready pull request waits for: ("fix", why), ("wait", why), ("verify", "") or ("merge", "")."""
-    answers = [(n, a) for n, a in checks if n.split(" / ")[-1] not in ignore]
+    """What a ready pull request waits for: ("fix", why), ("wait", why), ("verify", "") or ("merge", ""). GitHub lists the
+    status `verifier` among the checks too, whichever pull request it is about; `statuses` are those of this one."""
+    answers = [(n, a) for n, a in checks if n.split(" / ")[-1] not in (*ignore, "verifier")]
     mine = [s for c, s, who in statuses if c == "verifier" and who == VERIFIER_APP]
     if pull.get("mergeable") is False:
         return "fix", "it conflicts with main: merge origin/main and test again"
@@ -341,7 +342,7 @@ def _work(ws, conf, gh, do, entries, repo, unit, workers, now, boot, limited, dr
     full = gh.verify_pull(repo, pulls[-1]["number"])
     if full["draft"]:
         return [], [] if alive else [f"resume {number}: no sign of its builder: {again}"]
-    what, why = judge(full, gh.checks(repo, full["head"]), gh.statuses(repo, full["head"]),
+    what, why = judge(full, gh.checks(repo, full["head"]), gh.statuses(repo, full["head"], G.about(full)),
                       conf["breaker"]["ignore_checks"])
     if what == "fix":
         return [], [] if alive else [f"fix {number} (#{full['number']}): {why}: {again}"]

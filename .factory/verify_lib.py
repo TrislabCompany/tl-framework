@@ -64,12 +64,13 @@ def parse(text, head):
     return v["verdict"], v["findings"]
 
 
-def describe(verdict, findings):
-    """The text of the status, at most 140 characters (GitHub's limit)."""
+def describe(pull, verdict, findings):
+    """The text of the status, at most 140 characters (GitHub's limit). It names the pull request and its task, which
+    `statuses` in github_lib.py reads again."""
     if verdict == "pass":
-        return "verifier: pass"
+        return f"verifier: pass, {G.about(pull)}"
     first = next((f for f in findings if f.get("severity") == "blocking"), {})
-    return " ".join(f"verifier: fail, {where(first)} {first.get('problem', '')}".split())[:140]
+    return " ".join(f"verifier: fail, {G.about(pull)}: {where(first)} {first.get('problem', '')}".split())[:140]
 
 
 def where(finding):
@@ -126,9 +127,10 @@ def _roles(clone):
 def fill(folder, repo, pull, files, diff, workspace, triggers, ids=None, headquarters=None, lane=None, home=None,
          borrowed=False):
     """The folder that the verifier reads. `head/` and `spec/` come from git, never from the working tree. The plan of a
-    task of the central plan is in the headquarters, in whatever repository it is built. `lane` is the approved task that
-    code established; only lane.txt says so. Where the repository has no verifier, or has `borrowed` the review triggers of
-    the headquarters, `home`, because it has none, the roles that it lacks come from there too."""
+    task of the central plan is in the headquarters, in whatever repository it is built. `lane` is what code
+    established, the approved task or the files that wait for a person; only lane.txt says so. Where the repository has no
+    verifier, or has `borrowed` the review triggers of the headquarters, `home`, because it has none, the roles that it
+    lacks come from there too."""
     os.makedirs(folder)
     meta = (f"# #{pull['number']}\n\n- head: {pull['head']}\n- author: {pull['author']}\n- title: {pull['title']}\n"
             f"- labels: {', '.join(pull['labels']) or 'none'}\n\n{pull['body'] or ''}\n")
@@ -179,11 +181,11 @@ def session(folder, high, run=subprocess.run):
         raise VerifyError("the verifier session gave an answer that cannot be read") from None
 
 
-def post(repo, head, verdict, findings, token, request=T._request):
+def post(repo, pull, verdict, findings, token, request=T._request):
     """The `verifier` status, as the verifier app."""
     state = "success" if verdict == "pass" else "failure"
-    request("POST", f"{T.API}/repos/{G.ORG}/{repo}/statuses/{head}", _headers(token),
-            {"state": state, "context": "verifier", "description": describe(verdict, findings)})
+    request("POST", f"{T.API}/repos/{G.ORG}/{repo}/statuses/{pull['head']}", _headers(token),
+            {"state": state, "context": "verifier", "description": describe(pull, verdict, findings)})
 
 
 def _headers(token):
@@ -238,7 +240,7 @@ def approve_later(repo, number, conf, gh, now, find_key, request=T._request):
         return None
     pull, rules = gh.verify_pull(repo, number), gh.branch_rules(repo)
     if pull["draft"] or pull["author"] not in conf["auto_merge_authors"] or hold_review(repo, pull, conf, gh, rules) \
-            or not A.verified(gh.statuses(repo, pull["head"])) or A.VERIFIER_APP in gh.approvers(repo, number, pull["head"]):
+            or not A.verified(gh.statuses(repo, pull["head"], G.about(pull))) or A.VERIFIER_APP in gh.approvers(repo, number, pull["head"]):
         return None
     lane = lane_lib.of(gh, conf, repo, pull, gh.pull_files(repo, number))
     if not lane or lane.refused:
@@ -311,14 +313,22 @@ def verify(repo, number, conf, gh, workspace, now, find_key, session_run=session
         own = gh.file(repo, TRIGGERS)
         triggers = own or gh.file(home, TRIGGERS) or "triggers: []\n"
         reviewers, high = triggered(triggers, files)
-        if not person and (lane.gates if lane else lane_lib.gates_of(gh, repo, files)):
+        told = lane  # what lane.txt says
+        if person:
+            owned = gates_lib.owned(*_gates(gh, repo), files)
+            gates = [f for f, e in owned if e.get("kind") == "gate"]
+            waits = files if repo in conf["person_merges"] else [f for f, _ in owned]
+            told = lane_lib.Person(waits) if waits else None
+        else:
+            gates = lane.gates if lane else lane_lib.gates_of(gh, repo, files)
+        if gates:
             reviewers, high = list(dict.fromkeys([*reviewers, SECURITY])), True
         ids = gh.product_ids() if repo in conf.get("starters", []) else None
         folder = work(prefix="verify-")
         shutil.rmtree(folder)
         try:
             central = TASK_NUMBER.fullmatch(step_of(pull) or "")
-            fill(folder, repo, pull, files, diff, workspace, triggers, ids, home if central else None, lane, home, not own)
+            fill(folder, repo, pull, files, diff, workspace, triggers, ids, home if central else None, told, home, not own)
             answer = session_run(folder, high)
             ran = True
         finally:
@@ -328,10 +338,11 @@ def verify(repo, number, conf, gh, workspace, now, find_key, session_run=session
         latest = gh.verify_pull(repo, number)
         if latest["head"] != pull["head"]:
             return [f"#{number} has a new head commit since the check: nothing is posted, run verify again"], False
-        if latest["author"] != pull["author"] or lane and lane_lib.names(latest) != lane_lib.names(pull):
+        if (latest["author"], G.about(latest)) != (pull["author"], G.about(pull)) \
+                or lane and lane_lib.names(latest) != lane_lib.names(pull):
             return [f"#{number} has another base, title or text since the check: nothing is posted, run verify again"], False
         token, _ = T.mint(T.VERIFIER, repo, conf, find_key, now, internal=True, request=request)
-        post(repo, pull["head"], verdict, findings, token, request)
+        post(repo, pull, verdict, findings, token, request)
         note(workspace, conf, repo, pull, verdict)
         out = [f"#{number}: {verdict} on {pull['head'][:10]}"
                + (f", reviewers: {', '.join(reviewers)}" if reviewers else "")
@@ -362,8 +373,8 @@ def _after_pass(repo, pull, latest, files, lane, person, conf, gh, now, find_key
                 out.append(f"the approving review could not be posted: {e}")
     elif not person:
         out.append("it belongs to no task, so it gets no approving review: where the rules ask for one, a person gives it")
-    if lane and not A.has_queue(rules):
-        out.append("there is no merge queue here: `factory tick` merges it")
+    if not A.has_queue(rules):  # GitHub's auto-merge would ask neither the switch nor a green main there
+        out.append("there is no merge queue here: " + ("`factory tick` merges it" if lane else "a person merges it"))
     elif held and held(repo, pull):
         out.append(f"auto-merge is not turned on: {held(repo, pull)}")
     else:
