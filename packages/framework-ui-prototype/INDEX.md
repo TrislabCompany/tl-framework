@@ -55,7 +55,7 @@ building blocks. A product adds a module's package and registers it; it never wr
 | Translations, language switch | `createFrameworkI18n`, `namespacesFromGlob`, `LanguageSwitch` | `framework-ui/src/i18n/createI18n.ts`, `framework-ui/src/i18n/LanguageSwitch.tsx`, `framework-ui/src/i18n/languages.ts` |
 | Money, numbers, dates | `formatMoney`, `formatNumber`, `formatDate`, `formatDateTime` | `framework-ui/src/i18n/format.ts` |
 | Who is signed in and may do what | `SessionProvider`, `useSession`, `useCan`, `Can` | `framework-ui/src/session/SessionProvider.tsx` |
-| Calls to the API, sign-in routes | `createApiClient`, `ApiError`, `getBffSession`, `signOut` | `framework-ui/src/bff/apiClient.ts`, `framework-ui/src/bff/bffSession.ts` |
+| Calls to the API, sign-in routes | `createApiClient`, `ApiError`, `getBffSession`, `signOut`, `trimTrailingSlashes` | `framework-ui/src/bff/apiClient.ts`, `framework-ui/src/bff/bffSession.ts`, `framework-ui/src/bff/trimTrailingSlashes.ts` |
 | Browser error reports | `installClientErrorReporting`, `ClientErrorBoundary` | `framework-ui/src/bff/clientErrors.ts`, `framework-ui/src/bff/ClientErrorBoundary.tsx` |
 | Theme, font, Tailwind colours, dark mode | `theme.css`, `fonts.css`, `tailwind.css`, `applyColorScheme` | `framework-ui/src/theme/theme.css`, `framework-ui/src/theme/fonts.css`, `framework-ui/src/theme/tailwind.css`, `framework-ui/src/theme/colorScheme.ts` |
 

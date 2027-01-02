@@ -68,6 +68,7 @@ export {
   type QueryValue,
   type RequestOptions,
 } from "./bff/apiClient";
+export { trimTrailingSlashes } from "./bff/trimTrailingSlashes";
 export {
   acceptInvitationBySso,
   getBffSession,

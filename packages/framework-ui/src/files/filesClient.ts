@@ -1,6 +1,7 @@
 // A client of the Files module's endpoints (`/api/v1/files`), for the components of this package and for
 // the apps. The app passes its own `fetch`, the one that adds the user's token and tenant, so this client
 // never handles a token itself.
+import { trimTrailingSlashes } from "../bff/trimTrailingSlashes";
 
 /** Mirrors `Visibility` of `Trislab.Modules.Files.Contracts`; the API writes enums as their names. */
 export type FileVisibility = "Public" | "Private";
@@ -92,7 +93,7 @@ type ProblemDetails = { title?: string; detail?: string; traceId?: string };
 export function createFilesClient(options: FilesClientOptions = {}): FilesClient {
   const apiFetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const storageFetch = options.storageFetch ?? ((input, init) => globalThis.fetch(input, init));
-  const base = `${(options.baseUrl ?? "").replace(/\/+$/, "")}/api/v1/files`;
+  const base = `${trimTrailingSlashes(options.baseUrl ?? "")}/api/v1/files`;
 
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
